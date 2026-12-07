@@ -12,6 +12,18 @@
 
 ---
 
+## 0. Apify вместо Google
+
+Основной путь — **Apify** (`APIFY_TOKEN`). Google Places остаётся
+опциональным резервом, включается только если Apify не дал данных и задан
+`GOOGLE_MAPS_API_KEY`. Детали: [APIFY.md](APIFY.md).
+
+| Переменная `[vars]` | По умолчанию | Что значит |
+|---|---|---|
+| `APIFY_ACTOR_ID` | `fRSgBvgbsRB4o7t30` | Yandex Maps Scraper v4 (как в исходном проекте) |
+| `APIFY_MAX_PLACES` | `120` | сколько мест просить на анализ |
+| `APIFY_SYNC_WAIT_SEC` | `55` | сколько ждать запуск, потом отдаём кеш/снапшот |
+
 ## 1. Публичные переменные (`[vars]` в `wrangler.toml`, не секреты)
 
 | Переменная | Обязательна | Значение | Что делает |
@@ -35,7 +47,8 @@
 
 | Секрет | Обязателен | Где взять | Зачем |
 |---|---|---|---|
-| `GOOGLE_MAPS_API_KEY` | **да** | Google Cloud Console → APIs & Services → Credentials; включить **Places API (New)**, биллинг обязателен | статусы «открыто/закрыто навсегда», часы, рейтинги, отзывы |
+| `APIFY_TOKEN` | **да** | console.apify.com → Settings → Integrations → Personal API token | **основной источник**: скраперы Яндекс/Google карт — статусы, рейтинги, отзывы, часы |
+| `GOOGLE_MAPS_API_KEY` | нет | Google Cloud Console → Places API (New) + биллинг | резерв, если Apify не ответил |
 | `SUPABASE_SERVICE_KEY` | **да**, если нужен вход/PRO | Supabase → Project Settings → API → `service_role` | проверка сессии Supabase, VIP/PRO, OAuth |
 | `YANDEX_GEOCODER_KEY` | нет | Яндекс.Разработчики → Геокодер | геокодинг для РФ/СНГ (Бали работает и без него) |
 | `OPENROUTER_API_KEY` | нет | openrouter.ai → Keys | LLM вне Workers AI (если упёрлись в лимит) |
@@ -132,7 +145,7 @@ Supabase — он бесплатен на нашем объёме и уже ин
 npx wrangler kv namespace create PORTRAIT_KV      # id → wrangler.toml
 
 # 2. Секреты (минимум)
-npx wrangler secret put GOOGLE_MAPS_API_KEY
+npx wrangler secret put APIFY_TOKEN
 npx wrangler secret put SUPABASE_SERVICE_KEY
 
 # 3. Домен (когда есть): ALLOWED_ORIGINS в wrangler.toml = https://ваш-домен
@@ -143,9 +156,8 @@ npm run cf:deploy
 
 # 5. Проверка
 curl https://<worker>.workers.dev/api/health
-# ожидаем: {"status":"healthy","places_configured":true,"kv":true,...}
+# ожидаем: {"status":"healthy","apify_configured":true,"kv":true,...}
 ```
 
-Если `places_configured: false` — ключ Google не подхватился (не включён
-Places API (New) или не задан биллинг). Если `kv: false` — не вставлен `id`
-namespace'а в `wrangler.toml`.
+Если `apify_configured: false` — не задан `APIFY_TOKEN`. Если `kv: false` —
+не вставлен `id` namespace'а в `wrangler.toml`.

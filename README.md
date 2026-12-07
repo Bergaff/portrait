@@ -17,7 +17,8 @@ AI-отчёт и — главное — **что изменилось с про�
 ┌───────────────▼──────────────────────────────────────────────────┐
 │  worker/index.ts                                                 │
 │   ├─ api.ts          роутер: контракты старых эндпоинтов         │
-│   ├─ places.ts       Google Places API (New) — живые данные      │
+│   ├─ apify.ts        скраперы карт (Apify) — основной источник    │
+│   ├─ places.ts       Google Places (New) — опциональный резерв    │
 │   ├─ osm.ts          Overpass/OSM — бесплатный fallback          │
 │   ├─ snapshots.ts    KV: слепки районов + дифф «что изменилось»  │
 │   ├─ analysis.ts     метрики, алерты, «чего не хватает»          │
@@ -48,7 +49,7 @@ npm run cf:dev
 ```bash
 npx wrangler login
 npx wrangler kv namespace create PORTRAIT_KV     # id → wrangler.toml
-npx wrangler secret put GOOGLE_MAPS_API_KEY      # живые данные заведений
+npx wrangler secret put APIFY_TOKEN              # скраперы Яндекс/Google карт
 npx wrangler secret put SUPABASE_SERVICE_KEY     # статусы VIP/PRO
 npm run cf:deploy
 ```
@@ -101,7 +102,7 @@ npm run cf:deploy
 | Было (Railway + FastAPI) | Стало (Cloudflare) |
 |---|---|
 | Python/uvicorn-сервер, Docker | Worker, ноль серверов, деплой за секунды |
-| Парсер Яндекс.Карт через Apify (долго, платно, хрупко) | Google Places API (New): статус бизнеса, часы, рейтинги в одном ответе |
+| Парсер Яндекс.Карт через Apify (долго, платно, хрупко) | Apify-скраперы как основной путь + нормализация ответа любого актора, Google Places — опциональный резерв |
 | «Свежесть» никак не показывалась | Возраст данных всегда на экране + кнопка «Обновить» |
 | История — только в localStorage | Слепки районов в KV + дифф «открылось/закрылось» |
 | «Индекс 0/100», если данных нет | Понятная причина: вода/пустыня/пусто по категориям |
