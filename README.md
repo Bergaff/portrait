@@ -136,7 +136,7 @@ npm run cf:doctor        # проверка живого деплоя (или np
 
 Нет терминала — только дашборд? Соберите/возьмите `worker/standalone.js`
 (интерфейс вшит внутрь) и вставьте его в **Edit code** воркера:
-[docs/DASHBOARD.md](docs/DASHBOARD.md). Диагностика в браузере — `/diag` (или `/health`), без терминала.
+[docs/MVP.md](docs/MVP.md) · [docs/DASHBOARD.md](docs/DASHBOARD.md). Диагностика в браузере — `/diag` (или `/health`), без терминала.
 
 Если на сайте «Hello world» — это чужой демо-воркер, а не наш код.
 `npm run cf:doctor` покажет это и подскажет команды: см. раздел 4.1 в
