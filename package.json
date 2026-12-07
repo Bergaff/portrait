@@ -12,12 +12,13 @@
     "cf:kv": "wrangler kv namespace create PORTRAIT_KV",
     "cf:check": "tsc -p tsconfig.worker.json",
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/build-standalone.mjs",
     "start": "next start",
     "lint": "eslint .",
     "cf:doctor": "node scripts/doctor.mjs",
     "cf:doctor:local": "node scripts/doctor.mjs --local",
-    "cf:bundle": "node scripts/build-standalone.mjs"
+    "cf:bundle": "node scripts/build-standalone.mjs",
+    "build:next": "next build"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",
@@ -41,6 +42,7 @@
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "postcss": "^8.5",
     "tailwindcss": "^4.2.0",
     "typescript": "^5.7.3",

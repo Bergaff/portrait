@@ -15,8 +15,17 @@
 # ============================================================================
 
 name = "portrait"
-main = "worker/index.ts"
+# ВАЖНО для деплоя из GitHub (Workers Builds):
+# main указывает на СОБРАННЫЙ файл, который лежит в репозитории.
+# Раньше здесь стоял worker/index.ts — сборщик Cloudflare пытался собрать его
+# сам и падал, плюс build-команда по умолчанию делала лишний `next build`.
+# Теперь `npm run build` = `node scripts/build-standalone.mjs` (собирает этот
+# файл из worker/*.ts + frontend/), а wrangler просто загружает готовое.
+main = "worker/standalone.js"
 compatibility_date = "2025-11-01"
+
+# Не стирать переменные, добавленные в дашборде (секреты wrangler и так
+# сохраняет при каждом deploy).
 keep_vars = true
 
 # --- Статика: ровно тот же фронтенд (frontend/), что и раньше -------------
@@ -34,9 +43,18 @@ not_found_handling = "single-page-application"
 enabled = true
 
 # --- Хранилище: снапшоты, история изменений, подписки ---------------------
-[[kv_namespaces]]
-binding = "PORTRAIT_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+# --- KV: раскомментируйте и вставьте НАСТОЯЩИЙ id ---------------
+# Где взять id: дашборд → Workers & Pages → KV → ваш namespace → «ID».
+# Вставить можно прямо на GitHub: откройте этот файл → карандаш (Edit) →
+# замените строку ниже → Commit changes.
+#
+# Пока блок закомментирован, воркер работает, но без снапшотов и «что
+# изменилось» (/diag покажет «KV — ✗»). Деплой при этом не падает — это
+# специально, чтобы заглушка в id не ломала сборку.
+#
+# [[kv_namespaces]]
+# binding = "PORTRAIT_KV"
+# id = "вставьте-id-сюда"
 
 # --- Workers AI (бесплатный тир для чата и отчётов) -----------------------
 [ai]

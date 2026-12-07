@@ -7,17 +7,24 @@
 
 ## Шаг 0. Понять, куда вы смотрите
 
-Откройте в адресной строке:
+Откройте в адресной строке (вместо `портрет` — свой адрес):
 
 ```
-https://ваш-адрес.workers.dev/__diag
+https://портрет.tgmg.workers.dev/diag
+https://портрет.tgmg.workers.dev/health
+https://портрет.tgmg.workers.dev/ready
 ```
 
 | Что видно | Что это значит |
 |---|---|
-| Красивая страница «Atlas · самодиагностика» | это наш воркер, всё уже задеплоено → к шагу 2 |
-| `Hello world` | это **чужой демо-воркер**. Наш код туда не попал → шаг 1 |
-| Ошибка 404/522 и т.п. | адрес неверный → найдите настоящий в шаге 1 |
+| страница «Atlas · самодиагностика» | это наш воркер, всё уже задеплоено → к шагу 2 |
+| JSON `{"status":...}` на `/health` | воркер жив, смотри `checks` и `problems` |
+| `Hello world` | это **чужой демо-воркер** → шаг 1 |
+| `404 Неизвестный маршрут: /diag` | воркер **старый** (деплой не прошёл) → шаг 1 |
+| Ошибка 522/1016 | адрес не тот → найдите настоящий в шаге 1 |
+
+> Работают оба варианта адресов: короткие `/diag`, `/health`, `/ready` и
+> технические `/__diag`, `/api/health`, `/__portrait_ready__`.
 
 Настоящий адрес всегда написан в дашборде: **Workers & Pages → ваш воркер →
 Overview** (или **Settings → Domains & Routes**). Там же видно имя воркера —
@@ -36,31 +43,40 @@ Overview** (или **Settings → Domains & Routes**). Там же видно и
 2. Дашборд → **Workers & Pages → hello-world → Edit code**.
 3. В редакторе: Ctrl+A (выделить всё) → вставить скопированное → **Deploy**
    (кнопка справа сверху).
-4. Откройте свой адрес, добавьте в конце `/__diag`. Должна открыться страница
+4. Откройте свой адрес, добавьте в конце `/diag`. Должна открыться страница
    «Atlas · самодиагностика».
 
 В этом режиме интерфейс раздаётся из самого кода (тот же html/css/js), поэтому
 работает даже без static assets. KV и секреты добавляются в шаге 2–3.
 
-### Способ B. Через репозиторий (для полноценной сборки из исходников)
+### Способ B. Через репозиторий (деплой по кнопке, потом обновления сами)
 
-1. Дашборд → **Workers & Pages → Create → Continue with GitHub**.
+1. Дашборд → **Workers & Pages → Create → Import a repository / Continue with GitHub**.
 2. Выберите репозиторий **Bergaff/portrait** и ветку **arena/00cf7831-portrait**.
-3. В настройках сборки (Build settings) укажите **без сборки**, только воркер:
+3. Настройки сборки:
+   - **Build command**: `npm run build` (это `node scripts/build-standalone.mjs`,
+     он же пересобирает `worker/standalone.js` из `worker/*.ts` + `frontend/`)
    - **Deploy command**: `npx wrangler deploy`
    - **Root directory**: `/` (корень репозитория, там лежит `wrangler.toml`)
-4. **Save and Deploy**. Cloudflare соберёт по `wrangler.toml`:
-   `worker/index.ts` + статика из `frontend/`.
-5. После сборки откройте выданный адрес `https://portrait.<subdomain>.workers.dev/__diag`.
+4. **Save and Deploy**.
 
-Если Cloudflare просит «Build command» — оставьте пустым. Наш проект не
-требует сборки фронтенда: `frontend/` — это готовые файлы, а воркер —
-TypeScript, который собирает сам Wrangler.
+Почему это работает: `wrangler.toml` теперь указывает на **готовый**
+`worker/standalone.js` (он лежит в репозитории), а не на `worker/index.ts`.
+Поэтому Cloudflare не пытается собирать TypeScript сам.
+
+> ⚠️ Раньше было наоборот — и деплой падал с `Turbopack build failed
+> ./components/ui/button.tsx`. Причина: сборщик по умолчанию запускал
+> `npm run build` = `next build` (остатки старого Next-макета). Если увидите
+> такую ошибку снова — значит в настройках воркера стоит старый build command,
+> либо деплоится ветка без этих правок.
 
 > **Важно про `worker/bundle.js` и `worker/standalone.js`.**
 > `bundle.js` — код без интерфейса (статика берётся из `frontend/`, её в
 > дашборд не вставить). `standalone.js` — код **вместе** с интерфейсом, именно
-> его и нужно вставлять в редактор.
+> его и вставляют в редактор, и именно на него смотрит `wrangler.toml`
+> (`main = "worker/standalone.js"`).
+> При любом изменении `worker/*.ts` или `frontend/` пересоберите:
+> `npm run cf:bundle` — иначе деплой уедет со старым кодом.
 
 ---
 
@@ -77,7 +93,7 @@ TypeScript, который собирает сам Wrangler.
 
 **Save**. Затем **Deployments → последний деплой → Retry deploy** (или
 сделайте пустой коммит в ветку, если подключён GitHub) — биндинги применяются
-к новой версии. Проверка: `/__diag` показывает «KV — ✓».
+к новой версии. Проверка: `/diag` показывает «KV — ✓».
 
 ---
 
@@ -94,7 +110,7 @@ TypeScript, который собирает сам Wrangler.
 Переменные, которые уже приходят из `wrangler.toml` (`SUPABASE_URL`,
 `VIP_EMAILS`, `APIFY_ACTOR_ID` и т.д.), вручную добавлять не нужно.
 
-После добавления — **Retry deploy**. `/__diag` покажет ✓ у Apify/Supabase.
+После добавления — **Retry deploy**. `/diag` покажет ✓ у Apify/Supabase.
 
 ---
 
@@ -102,10 +118,11 @@ TypeScript, который собирает сам Wrangler.
 
 | Что открыть | Ожидаемо |
 |---|---|
-| `/__diag` | «Всё подключено» (или список, чего не хватает, с инструкцией) |
-| `/__diag?run=1` | запускает пробный анализ и показывает, сколько мест нашлось |
+| `/health` | JSON: `checks`, `problems`, версия (+ ссылки на остальные проверки) |
+| `/diag` | «Всё подключено» (или список, чего не хватает, с инструкцией) |
+| `/diag?run=1` | запускает пробный анализ и показывает, сколько мест нашлось |
+| `/ready` | `{"ok":true,"worker":"portrait",...}` — быстрый маркер «это наш код» |
 | `/` | наш интерфейс: карта, панель метрик, AI-чат |
-| `/api/health` | JSON: `checks`, `problems`, версия |
 
 ---
 
@@ -127,6 +144,19 @@ TypeScript, который собирает сам Wrangler.
 | Посмотреть адрес | Overview / **Settings → Domains & Routes** |
 | Удалить «Hello world» | список воркеров → `hello-world` → Settings → Delete |
 | Логи запросов | ваш воркер → **Logs** (или Observability) |
+
+## Если деплой падает (что читать в логах)
+
+Логи сборки открываются в дашборде: **Workers & Pages → ваш воркер →
+Deployments → выберите деплой → Build log**.
+
+| Строка в логе | Что значит | Что делать |
+|---|---|---|
+| `Turbopack build failed … components/ui/button.tsx` | запускался `next build` из старого Next-макета | Build command должен быть `npm run build` (он теперь собирает воркер), см. шаг 1Б |
+| `Could not resolve "worker/index.ts"` | в конфиге остался старый `main` | `wrangler.toml` → `main = "worker/standalone.js"` |
+| `npx esbuild: not found` | не установлен esbuild | он добавлен в `devDependencies`; перезапустите деплой (зависимости ставятся из `package-lock.json`) |
+| `assets directory ./frontend not found` | сборка запускается не из корня | **Root directory** = `/` |
+| Деплой зелёный, но на сайте `Hello world` | деплой ушёл в **другой** воркер/адрес | Overview → имя воркера; `/ready` должен отдавать `"worker":"portrait"` |
 
 ## Чего в дашборде сделать нельзя
 

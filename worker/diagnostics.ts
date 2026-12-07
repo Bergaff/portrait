@@ -78,10 +78,10 @@ export async function diagnosticsPage(env: Env, url: URL): Promise<Response> {
     status: kvOk ? 'ok' : 'fail',
     detail: kvOk
       ? 'Привязан: слепки районов и диффы сохраняются.'
-      : 'Не привязан: анализ работает, но «что изменилось» и дайджест будут пустыми.',
+      : 'Не привязан: анализ работает, но «что изменилось», история и дайджест будут пустыми.',
     fix: kvOk
       ? undefined
-      : 'Workers & Pages → KV → создать namespace «portrait» → ваш воркер → Settings → Bindings → Add → KV namespace, Variable name: PORTRAIT_KV.',
+      : 'Workers & Pages → KV → создать namespace → скопируйте его ID. Затем на GitHub откройте wrangler.toml → карандаш → раскомментируйте блок [[kv_namespaces]] и вставьте id → Commit. Деплой произойдёт сам.',
   })
   checks.push({
     id: 'apify',
@@ -206,10 +206,11 @@ export async function diagnosticsPage(env: Env, url: URL): Promise<Response> {
   ${analyzeBlock}
   <div class="links">
     <a href="/">Открыть интерфейс</a>
-    <a href="/api/health">/api/health (JSON)</a>
-    <a href="/__portrait_ready__">/__portrait_ready__ (JSON)</a>
-    <a href="?run=1">Запустить пробный анализ</a>
+    <a href="/health">/health (JSON)</a>
+    <a href="/ready">/ready (маркер воркера)</a>
+    <a href="/diag?run=1">Запустить пробный анализ</a>
   </div>
+  <div class="copy">Проверка одной строкой: /ready отдаёт <code>{"worker":"portrait"}</code> — значит адрес наш. Если приходит «Hello world», запрос попал в другой воркер: Workers &amp; Pages → ваш воркер → Overview / Settings → Domains &amp; Routes.</div>
   <div class="copy">Если открыт «Hello world» с этим адресом — это чужой воркер. Настоящий адрес виден в дашборде: Workers &amp; Pages → ваш воркер → вкладка «Overview»/«Settings → Domains &amp; Routes».</div>
 </div></body></html>`
 

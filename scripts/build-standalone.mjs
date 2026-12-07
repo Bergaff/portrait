@@ -69,6 +69,12 @@ execSync(
   { cwd: root, stdio: 'inherit' },
 )
 
+// --- Сборка для деплоя (то, что грузит Cloudflare из GitHub) ---------------
+// wrangler.toml указывает main = worker/standalone.js. Если человек деплоит
+// кнопкой из репозитория, wrangler сам подхватит этот файл. Если деплой идёт
+// через `wrangler deploy` из папки проекта — тоже. Отдельный dist/ не нужен,
+// чтобы не появилось двух «источников правды».
+
 const size = fs.statSync(out).size
 const kb = (size / 1024).toFixed(0)
 console.log(`\n✓ worker/standalone.js готов — ${kb} KiB`)

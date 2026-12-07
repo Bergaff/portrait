@@ -15,6 +15,23 @@ import { diagnosticsPage } from './diagnostics'
 const LANDING = '__portrait_ready__'
 
 /**
+ * Короткие адреса для проверки из адресной строки.
+ *
+ * Раньше служебные страницы жили только по /__diag и /api/health — угадать их
+ * невозможно, а в дашборде таких подсказок нет. Теперь работают и «человеческие»
+ * адреса: /health, /diag, /ready. Их же печатаем в ответе /health.
+ */
+const SHORT_API: Record<string, string> = {
+  '/health': '/api/health',
+  '/healthz': '/api/health',
+  '/api': '/api/health',
+}
+
+function shortApiPath(path: string): string | undefined {
+  return SHORT_API[path]
+}
+
+/**
  * Если static assets не привязаны (или в дашборде остался дефолтный
  * "Hello world"), страницу подменяем понятной диагностикой вместо 500.
  */
@@ -56,13 +73,31 @@ function assetsMissingHtml(env: Env, url: URL): Response {
 export default {
   async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
     const url = new URL(request.url)
+    const path = url.pathname.replace(/\/+$/, '') || '/'
+
+    // Страница самодиагностики для случая «есть только адресная строка».
+    // Оба адреса ведут в одно место: длинный технический и короткий /diag.
+    if (path === '/__diag' || path === '/diag') {
+      return diagnosticsPage(env, url)
+    }
+
+    // Короткие адреса проверки (/health, /ready) — переписываем путь и идём
+    // по обычному маршруту, чтобы не дублировать код.
+    // Важно: handleApi читает адрес из самого Request, поэтому недостаточно
+    // поменять url.pathname — нужен новый Request с новым адресом.
+    let req = request
+    if (path === '/ready' || path === '/__ready') {
+      url.pathname = `/${LANDING}`
+      req = new Request(url.toString(), request)
+    } else {
+      const alias = shortApiPath(path)
+      if (alias) {
+        url.pathname = alias
+        req = new Request(url.toString(), request)
+      }
+    }
 
     if (!url.pathname.startsWith('/api/')) {
-      // Страница самодиагностики для случая «есть только адресная строка».
-      if (url.pathname === '/__diag' || url.pathname === '/__diag/') {
-        return diagnosticsPage(env, url)
-      }
-
       // Служебный маркер: /__portrait_ready__ всегда отвечаем сами.
       // Если на этом адресе чужой ответ ("Hello world"), значит запрос попал
       // в другой воркер/маршрут, а не в наш.
@@ -83,7 +118,7 @@ export default {
       // Статика. SPA-fallback включён в wrangler.toml (not_found_handling).
       if (!env.ASSETS) return assetsMissingHtml(env, url)
       try {
-        return await env.ASSETS.fetch(request)
+        return await env.ASSETS.fetch(req)
       } catch (e) {
         console.error('assets fetch failed', String(e))
         return assetsMissingHtml(env, url)
@@ -92,7 +127,7 @@ export default {
 
     const cors = corsHeaders(env, request.headers.get('origin'))
     try {
-      const res = await handleApi(request, env, ctx)
+      const res = await handleApi(req, env, ctx)
       const headers = new Headers(res.headers)
       for (const [k, v] of Object.entries(cors)) headers.set(k, v)
       headers.set('x-portrait-version', env.APP_VERSION || 'dev')

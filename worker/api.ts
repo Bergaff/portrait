@@ -599,6 +599,12 @@ export async function handleApi(
       ai_configured: checks.ai,
       kv: checks.kv,
       snapshot_policy_days: Number(env.SNAPSHOT_TTL_DAYS || '30'),
+      // Готовые ссылки для проверки из адресной строки (без терминала)
+      links: {
+        diag: `${url.origin}/diag`,
+        ready: `${url.origin}/ready`,
+        ui: `${url.origin}/`,
+      },
       time: new Date().toISOString(),
     })
   }

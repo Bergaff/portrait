@@ -1926,6 +1926,12 @@ async function handleApi(req, env, ctx) {
       ai_configured: checks.ai,
       kv: checks.kv,
       snapshot_policy_days: Number(env.SNAPSHOT_TTL_DAYS || "30"),
+      // Готовые ссылки для проверки из адресной строки (без терминала)
+      links: {
+        diag: `${url.origin}/diag`,
+        ready: `${url.origin}/ready`,
+        ui: `${url.origin}/`
+      },
       time: (/* @__PURE__ */ new Date()).toISOString()
     });
   }
@@ -2093,8 +2099,8 @@ async function diagnosticsPage(env, url) {
     id: "kv",
     title: "KV (\u0441\u043D\u0430\u043F\u0448\u043E\u0442\u044B, \xAB\u0447\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C\xBB)",
     status: kvOk ? "ok" : "fail",
-    detail: kvOk ? "\u041F\u0440\u0438\u0432\u044F\u0437\u0430\u043D: \u0441\u043B\u0435\u043F\u043A\u0438 \u0440\u0430\u0439\u043E\u043D\u043E\u0432 \u0438 \u0434\u0438\u0444\u0444\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F." : "\u041D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D: \u0430\u043D\u0430\u043B\u0438\u0437 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442, \u043D\u043E \xAB\u0447\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C\xBB \u0438 \u0434\u0430\u0439\u0434\u0436\u0435\u0441\u0442 \u0431\u0443\u0434\u0443\u0442 \u043F\u0443\u0441\u0442\u044B\u043C\u0438.",
-    fix: kvOk ? void 0 : "Workers & Pages \u2192 KV \u2192 \u0441\u043E\u0437\u0434\u0430\u0442\u044C namespace \xABportrait\xBB \u2192 \u0432\u0430\u0448 \u0432\u043E\u0440\u043A\u0435\u0440 \u2192 Settings \u2192 Bindings \u2192 Add \u2192 KV namespace, Variable name: PORTRAIT_KV."
+    detail: kvOk ? "\u041F\u0440\u0438\u0432\u044F\u0437\u0430\u043D: \u0441\u043B\u0435\u043F\u043A\u0438 \u0440\u0430\u0439\u043E\u043D\u043E\u0432 \u0438 \u0434\u0438\u0444\u0444\u044B \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F." : "\u041D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D: \u0430\u043D\u0430\u043B\u0438\u0437 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442, \u043D\u043E \xAB\u0447\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C\xBB, \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0438 \u0434\u0430\u0439\u0434\u0436\u0435\u0441\u0442 \u0431\u0443\u0434\u0443\u0442 \u043F\u0443\u0441\u0442\u044B\u043C\u0438.",
+    fix: kvOk ? void 0 : "Workers & Pages \u2192 KV \u2192 \u0441\u043E\u0437\u0434\u0430\u0442\u044C namespace \u2192 \u0441\u043A\u043E\u043F\u0438\u0440\u0443\u0439\u0442\u0435 \u0435\u0433\u043E ID. \u0417\u0430\u0442\u0435\u043C \u043D\u0430 GitHub \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 wrangler.toml \u2192 \u043A\u0430\u0440\u0430\u043D\u0434\u0430\u0448 \u2192 \u0440\u0430\u0441\u043A\u043E\u043C\u043C\u0435\u043D\u0442\u0438\u0440\u0443\u0439\u0442\u0435 \u0431\u043B\u043E\u043A [[kv_namespaces]] \u0438 \u0432\u0441\u0442\u0430\u0432\u044C\u0442\u0435 id \u2192 Commit. \u0414\u0435\u043F\u043B\u043E\u0439 \u043F\u0440\u043E\u0438\u0437\u043E\u0439\u0434\u0451\u0442 \u0441\u0430\u043C."
   });
   checks.push({
     id: "apify",
@@ -2187,10 +2193,11 @@ async function diagnosticsPage(env, url) {
   ${analyzeBlock}
   <div class="links">
     <a href="/">\u041E\u0442\u043A\u0440\u044B\u0442\u044C \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441</a>
-    <a href="/api/health">/api/health (JSON)</a>
-    <a href="/__portrait_ready__">/__portrait_ready__ (JSON)</a>
-    <a href="?run=1">\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u043F\u0440\u043E\u0431\u043D\u044B\u0439 \u0430\u043D\u0430\u043B\u0438\u0437</a>
+    <a href="/health">/health (JSON)</a>
+    <a href="/ready">/ready (\u043C\u0430\u0440\u043A\u0435\u0440 \u0432\u043E\u0440\u043A\u0435\u0440\u0430)</a>
+    <a href="/diag?run=1">\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u043F\u0440\u043E\u0431\u043D\u044B\u0439 \u0430\u043D\u0430\u043B\u0438\u0437</a>
   </div>
+  <div class="copy">\u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043E\u0434\u043D\u043E\u0439 \u0441\u0442\u0440\u043E\u043A\u043E\u0439: /ready \u043E\u0442\u0434\u0430\u0451\u0442 <code>{"worker":"portrait"}</code> \u2014 \u0437\u043D\u0430\u0447\u0438\u0442 \u0430\u0434\u0440\u0435\u0441 \u043D\u0430\u0448. \u0415\u0441\u043B\u0438 \u043F\u0440\u0438\u0445\u043E\u0434\u0438\u0442 \xABHello world\xBB, \u0437\u0430\u043F\u0440\u043E\u0441 \u043F\u043E\u043F\u0430\u043B \u0432 \u0434\u0440\u0443\u0433\u043E\u0439 \u0432\u043E\u0440\u043A\u0435\u0440: Workers &amp; Pages \u2192 \u0432\u0430\u0448 \u0432\u043E\u0440\u043A\u0435\u0440 \u2192 Overview / Settings \u2192 Domains &amp; Routes.</div>
   <div class="copy">\u0415\u0441\u043B\u0438 \u043E\u0442\u043A\u0440\u044B\u0442 \xABHello world\xBB \u0441 \u044D\u0442\u0438\u043C \u0430\u0434\u0440\u0435\u0441\u043E\u043C \u2014 \u044D\u0442\u043E \u0447\u0443\u0436\u043E\u0439 \u0432\u043E\u0440\u043A\u0435\u0440. \u041D\u0430\u0441\u0442\u043E\u044F\u0449\u0438\u0439 \u0430\u0434\u0440\u0435\u0441 \u0432\u0438\u0434\u0435\u043D \u0432 \u0434\u0430\u0448\u0431\u043E\u0440\u0434\u0435: Workers &amp; Pages \u2192 \u0432\u0430\u0448 \u0432\u043E\u0440\u043A\u0435\u0440 \u2192 \u0432\u043A\u043B\u0430\u0434\u043A\u0430 \xABOverview\xBB/\xABSettings \u2192 Domains &amp; Routes\xBB.</div>
 </div></body></html>`;
   return new Response(html, {
@@ -2200,6 +2207,14 @@ async function diagnosticsPage(env, url) {
 
 // worker/index.ts
 var LANDING = "__portrait_ready__";
+var SHORT_API = {
+  "/health": "/api/health",
+  "/healthz": "/api/health",
+  "/api": "/api/health"
+};
+function shortApiPath(path) {
+  return SHORT_API[path];
+}
 function assetsMissingHtml(env, url) {
   const api = `${url.origin}/api/health`;
   const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8">
@@ -2237,10 +2252,22 @@ function assetsMissingHtml(env, url) {
 var index_default = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith("/api/")) {
-      if (url.pathname === "/__diag" || url.pathname === "/__diag/") {
-        return diagnosticsPage(env, url);
+    const path = url.pathname.replace(/\/+$/, "") || "/";
+    if (path === "/__diag" || path === "/diag") {
+      return diagnosticsPage(env, url);
+    }
+    let req = request;
+    if (path === "/ready" || path === "/__ready") {
+      url.pathname = `/${LANDING}`;
+      req = new Request(url.toString(), request);
+    } else {
+      const alias = shortApiPath(path);
+      if (alias) {
+        url.pathname = alias;
+        req = new Request(url.toString(), request);
       }
+    }
+    if (!url.pathname.startsWith("/api/")) {
       if (url.pathname.startsWith(`/${LANDING}`)) {
         return new Response(
           JSON.stringify({
@@ -2256,7 +2283,7 @@ var index_default = {
       }
       if (!env.ASSETS) return assetsMissingHtml(env, url);
       try {
-        return await env.ASSETS.fetch(request);
+        return await env.ASSETS.fetch(req);
       } catch (e) {
         console.error("assets fetch failed", String(e));
         return assetsMissingHtml(env, url);
@@ -2264,7 +2291,7 @@ var index_default = {
     }
     const cors = corsHeaders(env, request.headers.get("origin"));
     try {
-      const res = await handleApi(request, env, ctx);
+      const res = await handleApi(req, env, ctx);
       const headers = new Headers(res.headers);
       for (const [k, v] of Object.entries(cors)) headers.set(k, v);
       headers.set("x-portrait-version", env.APP_VERSION || "dev");
