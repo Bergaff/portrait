@@ -1,6 +1,6 @@
 {
   "name": "portrait-cloudflare",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "private": true,
   "scripts": {
     "cf:dev": "wrangler dev --ip 0.0.0.0 --port 8787",
@@ -11,6 +11,7 @@
     "cf:types": "tsc -p tsconfig.worker.json",
     "cf:kv": "wrangler kv namespace create PORTRAIT_KV",
     "cf:check": "tsc -p tsconfig.worker.json",
+    "cf:version": "node scripts/bump-version.mjs",
     "dev": "next dev",
     "build": "node scripts/build-standalone.mjs",
     "start": "next start",

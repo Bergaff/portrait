@@ -2520,7 +2520,7 @@ var INLINE_ASSETS = {
             <div class="header-left">
                 <span class="brand-mark">A</span>
                 <h1 class="header-title">Atlas</h1>
-                <span class="header-badge">v2.0</span>
+                <span class="header-badge">v2.1</span>
             </div>
 
             <nav class="header-nav" aria-label="\u0420\u0430\u0437\u0434\u0435\u043B\u044B">
@@ -2622,7 +2622,7 @@ var INLINE_ASSETS = {
                     <div class="chat-section-header">
                         <span class="spark-icon" data-icon="chart"></span>
                         <span>AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442</span>
-                        <span class="version-badge">v2.0</span>
+                        <span class="version-badge">v2.1</span>
                     </div>
                     <div id="chat-messages"></div>
                     <div class="chat-input-box">
