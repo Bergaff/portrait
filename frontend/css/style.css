@@ -689,8 +689,10 @@ body[data-theme="light"] #chat-messages .msg-user {
         flex-direction: column;
     }
 
-    #header-nav { display: none; }
-    .header-nav { display: none; }
+    .header-nav {
+        display: flex; margin-left: 8px; padding-left: 8px; gap: 0;
+    }
+    .nav-btn { width: 28px; height: 28px; }
     #sidebar { display: none !important; }
     #resizer { display: none !important; }
 
@@ -1292,8 +1294,8 @@ body, button, input, textarea, select {
 *:hover {
     transition: none !important;
     animation: none !important;
-    transform: none !important;
 }
+.legend-dot, .metric-dot, .freshness-dot { border-radius: 50%; }
 
 /* Тёмная тема: подложка карты инвертируется, поэтому подписи светлее */
 body[data-theme="dark"] .leaflet-container,

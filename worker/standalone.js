@@ -3011,8 +3011,10 @@ body[data-theme="light"] #chat-messages .msg-user {
         flex-direction: column;
     }
 
-    #header-nav { display: none; }
-    .header-nav { display: none; }
+    .header-nav {
+        display: flex; margin-left: 8px; padding-left: 8px; gap: 0;
+    }
+    .nav-btn { width: 28px; height: 28px; }
     #sidebar { display: none !important; }
     #resizer { display: none !important; }
 
@@ -3614,8 +3616,8 @@ body, button, input, textarea, select {
 *:hover {
     transition: none !important;
     animation: none !important;
-    transform: none !important;
 }
+.legend-dot, .metric-dot, .freshness-dot { border-radius: 50%; }
 
 /* \u0422\u0451\u043C\u043D\u0430\u044F \u0442\u0435\u043C\u0430: \u043F\u043E\u0434\u043B\u043E\u0436\u043A\u0430 \u043A\u0430\u0440\u0442\u044B \u0438\u043D\u0432\u0435\u0440\u0442\u0438\u0440\u0443\u0435\u0442\u0441\u044F, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043F\u043E\u0434\u043F\u0438\u0441\u0438 \u0441\u0432\u0435\u0442\u043B\u0435\u0435 */
 body[data-theme="dark"] .leaflet-container,
