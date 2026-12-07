@@ -10,7 +10,8 @@
 #    npx wrangler secret put RESEND_API_KEY             (необязательно, дайджест)
 # 3) npx wrangler dev    -> локально;  npx wrangler deploy -> прод
 #
-# Подробности и оценка стоимости — docs/CLOUDFLARE.md
+# Все переменные и хранилище: docs/ENV.md   ·   Деплой и стоимость: docs/CLOUDFLARE.md
+# Важно: R2/бакет и внешняя БД НЕ нужны — только KV (sнапшоты и диффы).
 # ============================================================================
 
 name = "portrait"

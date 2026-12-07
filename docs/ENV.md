@@ -1,0 +1,151 @@
+# Переменные, хранилище и база — что реально нужно в Cloudflare
+
+Короткий ответ:
+
+- **В R2 (бакет) — НЕ нужно.** В коде R2 не используется вообще.
+- **Внешняя БД — НЕ нужна для запуска.** Нужен **KV** (это не бакет), 1 шт.
+- **Supabase — не нужен как БД.** Он остаётся только для входа по email и для
+  OAuth (Яндекс/Mail.ru), потому что фронтенд уже на нём. Хотите — можно жить
+  и без него (тогда работают Free-анализ и «что изменилось», а вход/PRO — нет).
+- **Секретов обязательных всего три**: `GOOGLE_MAPS_API_KEY`,
+  `SUPABASE_SERVICE_KEY`, и KV-namespace (это не секрет, а id в конфиге).
+
+---
+
+## 1. Публичные переменные (`[vars]` в `wrangler.toml`, не секреты)
+
+| Переменная | Обязательна | Значение | Что делает |
+|---|---|---|---|
+| `APP_VERSION` | нет | `2.0.0-cf` | отдаётся в `/api/health` и заголовке `x-portrait-version` |
+| `SUPABASE_URL` | да (если нужен вход) | `https://epjtzfhlyyrzmcjqqlyw.supabase.co` | адрес Supabase Auth |
+| `SUPABASE_ANON_KEY` | да (если нужен вход) | `sb_publishable_...` | публичный ключ Supabase (не секрет) |
+| `VIP_EMAILS` | нет | `PTL010012@proton.me,tech@tim2030.by` | пожизненный VIP без оплаты |
+| `MAILRU_CLIENT_ID` | нет | `019e459104e27d97893914d68e0920e4` | OAuth Mail.ru |
+| `ALLOWED_ORIGINS` | да | `*` или `https://domain.com,https://www.domain.com` | CORS для `/api/*` |
+| `PRO_REQUIRE_AUTH` | нет | `false` | `true` = `/api/scrape/start` только для PRO |
+| `SNAPSHOT_TTL_DAYS` | да | `30` | сколько дней хранить слепок (политика Google) |
+| `SNAPSHOT_STORE_NAMES` | да | `true` / `false` | хранить названия в слепках или только `place_id` |
+| `AI_MODEL` | да | `@cf/meta/llama-3.3-70b-instruct-fp8-fast` | модель Workers AI |
+| `AI_FALLBACK_MODEL` | нет | `meta-llama/llama-3.3-70b-instruct` | модель для OpenRouter, если он задан |
+
+Эти значения уже прописаны в `wrangler.toml` — менять нужно только
+`ALLOWED_ORIGINS` (когда появится домен) и, при желании, `VIP_EMAILS`.
+
+## 2. Секреты (`wrangler secret put ...`, в репозиторий не попадают)
+
+| Секрет | Обязателен | Где взять | Зачем |
+|---|---|---|---|
+| `GOOGLE_MAPS_API_KEY` | **да** | Google Cloud Console → APIs & Services → Credentials; включить **Places API (New)**, биллинг обязателен | статусы «открыто/закрыто навсегда», часы, рейтинги, отзывы |
+| `SUPABASE_SERVICE_KEY` | **да**, если нужен вход/PRO | Supabase → Project Settings → API → `service_role` | проверка сессии Supabase, VIP/PRO, OAuth |
+| `YANDEX_GEOCODER_KEY` | нет | Яндекс.Разработчики → Геокодер | геокодинг для РФ/СНГ (Бали работает и без него) |
+| `OPENROUTER_API_KEY` | нет | openrouter.ai → Keys | LLM вне Workers AI (если упёрлись в лимит) |
+| `RESEND_API_KEY` | нет | resend.com → API Keys | рассылка еженедельного дайджеста на почту |
+| `MAILRU_SECRET` | нет | Mail.ru для бизнеса → приложение | вход через Mail.ru |
+
+Команды:
+
+```bash
+npx wrangler secret put GOOGLE_MAPS_API_KEY
+npx wrangler secret put SUPABASE_SERVICE_KEY
+# опционально
+npx wrangler secret put YANDEX_GEOCODER_KEY
+npx wrangler secret put OPENROUTER_API_KEY
+npx wrangler secret put RESEND_API_KEY
+npx wrangler secret put MAILRU_SECRET
+```
+
+Проверить, что всё видно воркеру: `GET /api/health` → `places_configured: true`,
+`kv: true`.
+
+## 3. Хранилище: KV, R2 или D1?
+
+| Что | Нужно? | Зачем |
+|---|---|---|
+| **KV** (`PORTRAIT_KV`) | **да, 1 namespace** | слепки районов, дифф «что изменилось», история дайджеста, подписки, rate-limit, результаты `/api/scrape/status` |
+| **R2** (бакет) | **нет** | файлов/картинок/выгрузок у нас нет |
+| **D1** (SQL) | **нет** | запросов «по полям» нет; всё читается по ключу |
+| **Durable Objects** | **нет** | нужен для real-time совместного редактирования — не наша задача |
+| **Queues** | нет (на будущее) | если запусков Places станет много — очередь вместо `waitUntil` |
+| **Vectorize** | нет (на будущее) | если делать семантический поиск по отчётам |
+
+Создание KV:
+
+```bash
+npx wrangler kv namespace create PORTRAIT_KV
+# ⛅ Created namespace "portrait-PORTRAIT_KV" with id "abc123def456..."
+```
+
+Полученный `id` вставить в `wrangler.toml`:
+
+```toml
+[[kv_namespaces]]
+binding = "PORTRAIT_KV"
+id = "abc123def456"
+```
+
+(Для отдельного preview-окружения `wrangler kv namespace create PORTRAIT_KV --preview`
+даст `preview_id` — можно добавить второй строкой.)
+
+Без KV воркер не падает: анализ работает, но «что изменилось», `/api/watchlist`
+и `/api/digest` будут пустыми.
+
+### Что именно лежит в KV
+
+| Префикс ключа | Содержимое | TTL |
+|---|---|---|
+| `snapshot:<lat>_<lon>_<city>` | слепок района: `place_id`, статусы, рейтинги, имена | 30 дней |
+| `watch:<key>` | индекс наблюдаемых зон (для крона) | 180 дней |
+| `digest:<key>` | история «что изменилось» (до 52 записей) | 400 дней |
+| `run:<run_id>` | результат `/api/scrape/status` | 1 час |
+| `sub:<user_id>` | план подписки (`pro`/`trial` + срок) | 30 дней |
+| `trial:<user_id>` | отметка «триал уже использован» | 30 дней |
+| `rl:<bucket>:<ip>` | счётчики rate-limit | 1 час |
+
+## 4. Нужна ли база данных?
+
+По коду — **нет**. Пользователи, сессии и пароли живут в Supabase, а всё, что
+сервис запоминает сам (слепки, диффы, подписки), — это пары «ключ → JSON»,
+для них KV дешевле и быстрее D1.
+
+Когда база действительно понадобится (и тогда — **D1**, не Postgres):
+
+- личный кабинет с историей анализов на сервере (сейчас история в localStorage);
+- биллинг: платежи, инвойсы, вебхуки Stripe;
+- агрегаты «какой район смотрят чаще» для аналитики продукта;
+- совместный доступ к зонам (команды, шеринг).
+
+Тогда: `npx wrangler d1 create portrait-db` + миграции. Структура воркера к
+этому готова — добавление D1 не ломает KV-часть.
+
+## 5. Куда переехать с Supabase, если захочется всё в Cloudflare
+
+Сейчас Supabase = только Auth (email + OAuth). Полностью на Cloudflare это
+заменяется на **Cloudflare Access / Zero Trust** (внешние OAuth-провайдеры) или
+собственный логин на D1 + WebCrypto. Это отдельная задача: нужно перенести
+пользователей и заново настроить OAuth-редиректы. Пока дешевле оставить
+Supabase — он бесплатен на нашем объёме и уже интегрирован во фронтенд.
+
+## 6. Минимальный чек-лист запуска
+
+```bash
+# 1. KV
+npx wrangler kv namespace create PORTRAIT_KV      # id → wrangler.toml
+
+# 2. Секреты (минимум)
+npx wrangler secret put GOOGLE_MAPS_API_KEY
+npx wrangler secret put SUPABASE_SERVICE_KEY
+
+# 3. Домен (когда есть): ALLOWED_ORIGINS в wrangler.toml = https://ваш-домен
+
+# 4. Деплой
+npm run cf:check
+npm run cf:deploy
+
+# 5. Проверка
+curl https://<worker>.workers.dev/api/health
+# ожидаем: {"status":"healthy","places_configured":true,"kv":true,...}
+```
+
+Если `places_configured: false` — ключ Google не подхватился (не включён
+Places API (New) или не задан биллинг). Если `kv: false` — не вставлен `id`
+namespace'а в `wrangler.toml`.

@@ -53,7 +53,8 @@ npx wrangler secret put SUPABASE_SERVICE_KEY     # статусы VIP/PRO
 npm run cf:deploy
 ```
 
-Подробно (все секреты, лимиты, стоимость, откат) — [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md).
+Переменные, секреты и хранилище (нужен ли бакет/БД) — [docs/ENV.md](docs/ENV.md).
+Деплой, лимиты, стоимость, откат — [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md).
 Главное про актуальность данных и Бали — [docs/FRESHNESS.md](docs/FRESHNESS.md).
 
 ## API
