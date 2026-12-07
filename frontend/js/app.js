@@ -578,7 +578,7 @@ function deleteHistoryItem(idx, event) {
 let state = {
     bbox: null, organizations: [], scores: {}, categories: {}, orgText: "",
     // --- актуальность данных («за час всё поменялось») ---
-    freshness: null, changes: null, alerts: [], gaps: [], brief: null,
+    freshness: null, changes: null, alerts: [], gaps: [], brief: null, apify: null,
     areaName: "", dataSource: "", lastCategories: null,
     chatHistory: [], heatLayer: null, markersLayer: null, scrapedMarkersLayer: null,
     pieChart: null, barChart: null, radarChart: null,
@@ -1405,7 +1405,7 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
         "- " + x.name + " [" + (x.category || "?") + "] ★" + (x.rating || "?")
     ).join("\n");
     state.activeFilter = null;
-    applyFreshness({ freshness: freshness || null, changes: changes || null, alerts: alerts || [], source: "google" });
+    applyFreshness({ freshness: freshness || null, changes: changes || null, alerts: alerts || [], source: (freshness && freshness.source) || "apify" });
     if (state.heatLayer) map.removeLayer(state.heatLayer);
     state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
         radius: 22, blur: 18,
@@ -1615,14 +1615,22 @@ function isInsideDrawn(lat, lon) {
 // Сервер всегда отдаёт возраст данных. Показываем его прямо, без иллюзий
 // «реального времени»: пользователь решает, верить картинке или обновить.
 const SOURCE_LABELS = {
+    apify: "Скрапер карт",
+    ya: "Яндекс.Карты",
     google: "Google Places",
     google_places: "Google Places",
     osm: "OpenStreetMap"
+};
+const SOURCE_HINTS = {
+    apify: "данные, которые видит человек в Яндекс/Google картах",
+    osm: "бесплатный OSM: без рейтингов и статусов",
+    google: "резервный источник Places API"
 };
 
 function applyFreshness(data) {
     if (!data) return;
     state.freshness = data.freshness || null;
+    if ("apify" in data) state.apify = data.apify || null;
     state.changes = data.changes || null;
     state.alerts = data.alerts || [];
     state.gaps = data.gaps || [];
@@ -1639,13 +1647,20 @@ function renderFreshnessChip() {
     if (!el) return;
     const f = state.freshness;
     if (!f && !state.dataSource) { el.style.display = "none"; return; }
-    const src = SOURCE_LABELS[f && f.source] || SOURCE_LABELS[state.dataSource] || "данные";
+    const srcKey = (f && f.source) || state.dataSource;
+    const src = SOURCE_LABELS[srcKey] || "данные";
+    const hint = SOURCE_HINTS[srcKey] || "";
     const age = f ? f.age_label : "—";
     const cls = f ? (f.stale ? "stale" : (f.cached ? "cached" : "live")) : "live";
     const ch = state.changes;
     let html = '<div class="freshness-top"><span class="freshness-dot ' + cls + '"></span>';
     html += '<span class="freshness-age">' + (f ? (f.cached ? "Слепок: " : "Данные: ") + age : "Данные получены") + '</span>';
-    html += '<span class="freshness-src">' + src + '</span></div>';
+    html += '<span class="freshness-src" title="' + hint + '">' + src + '</span></div>';
+    if (state.apify) {
+        html += '<div class="freshness-scraper">🕷 ' + Math.round((state.apify.duration_ms || 0) / 1000) + ' с · ' +
+            state.apify.items_raw + ' строк → ' + state.apify.items_used + ' мест' +
+            (state.apify.cached ? " · кеш" : "") + '</div>';
+    }
     if (ch && ch.available) {
         html += '<div class="freshness-changes">' + ch.headline + '</div>';
     }
@@ -2160,6 +2175,7 @@ async function runFreeAnalysis(categories, opts) {
     }
     if (runBtn) runBtn.disabled = true;
     addBotMessage(forceRefresh ? "🔄 Запрашиваю свежие данные..." : "🔄 Загружаю данные о заведениях...");
+    addLoading();
     try {
         const r = await fetch("/api/analyze" + (forceRefresh ? "?refresh=1" : ""), {
             method: "POST",
@@ -2168,7 +2184,8 @@ async function runFreeAnalysis(categories, opts) {
         });
         let data;
         try { data = await safeJson(r); }
-        catch (jsonErr) { addBotMessage("✗ " + jsonErr.message); return; }
+        catch (jsonErr) { removeLoading(); addBotMessage("✗ " + jsonErr.message); return; }
+        removeLoading();
         if (!r.ok) { addBotMessage("⚠ " + (data.error || data.detail || ("Ошибка " + r.status))); return; }
         if (data.error) { addBotMessage("⚠ " + data.error); return; }
         state.organizations = data.organizations;
@@ -2193,6 +2210,8 @@ async function runFreeAnalysis(categories, opts) {
         if (hiddenCount > 0) msg += " (скрыто " + hiddenCount + " безымянных)";
         if (state.scores.closed_permanently) msg += "\nЗакрыто навсегда: " + state.scores.closed_permanently;
         if (state.freshness) msg += "\n⏱ Данные: " + state.freshness.age_label;
+        if (data.apify) msg += "\n🕷 Скрапер: " + Math.round((data.apify.duration_ms || 0) / 1000) + " с, " +
+            data.apify.items_raw + " строк → " + data.apify.items_used + " мест" + (data.apify.cached ? " (кеш)" : "");
         if (state.changes && state.changes.available) msg += "\n" + state.changes.headline;
     if (state.brief && state.brief.recommendation) msg += "\n" + state.brief.recommendation;
     else if (state.gaps && state.gaps.length) msg += "\nНе хватает: " + state.gaps.slice(0, 3).map(g => g.category.toLowerCase()).join(", ");
@@ -2201,8 +2220,9 @@ async function runFreeAnalysis(categories, opts) {
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
         document.getElementById("quick-questions").style.display = "flex";
-    } catch (e) { addBotMessage("✗ " + e.message); }
+    } catch (e) { removeLoading(); addBotMessage("✗ " + e.message); }
     finally {
+        removeLoading();
         if (btn) {
             btn.disabled = false;
             btn.innerHTML = '<i data-lucide="activity"></i> Анализ <span class="btn-tag tag-free">FREE</span>';

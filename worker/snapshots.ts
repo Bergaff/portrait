@@ -34,6 +34,8 @@ export type Snapshot = {
   key: string
   bbox: BBox
   city: string
+  /** Кто дал данные: apify | google | osm (для плашки свежести) */
+  source?: string
   as_of: number
   place_count: number
   places: SnapshotPlace[]
@@ -62,11 +64,16 @@ export type SnapshotDiff = {
 
 const GEO_PRECISION = 3 // ~110 м — один «квартал»
 
-export function snapshotKey(bbox: BBox, city: string): string {
+/**
+ * Ключ зоны — только по координатам центра (~110 м).
+ * Раньше в ключ входило название города, из-за чего «свежий снапшот»
+ * не находился до первого геокодинга и анализ повторял запуск скрапера.
+ * Название теперь живёт внутри снапшота.
+ */
+export function snapshotKey(bbox: BBox, _city = ''): string {
   const lat = ((bbox.south + bbox.north) / 2).toFixed(GEO_PRECISION)
   const lon = ((bbox.west + bbox.east) / 2).toFixed(GEO_PRECISION)
-  const slug = (city || 'area').toLowerCase().replace(/[^a-zа-я0-9]+/gi, '-').replace(/^-|-$/g, '').slice(0, 24)
-  return `${lat}_${lon}_${slug || 'area'}`
+  return `${lat}_${lon}`
 }
 
 function kvKey(key: string) {

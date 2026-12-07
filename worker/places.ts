@@ -27,7 +27,7 @@ export type NormalizedPlace = {
   open_now: boolean | null
   price_level: string | null
   address: string
-  source: 'google' | 'osm'
+  source: 'apify' | 'google' | 'osm'
   fetched_at: number
 }
 

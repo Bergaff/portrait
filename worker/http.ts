@@ -53,7 +53,7 @@ export type Freshness = {
   as_of: string
   age_min: number
   age_label: string
-  source: 'google' | 'osm'
+  source: 'apify' | 'google' | 'osm'
   cached: boolean
   stale: boolean
   ttl_min: number
@@ -75,7 +75,7 @@ export function ageLabel(minutes: number): string {
 
 export function buildFreshness(args: {
   asOf: number
-  source: 'google' | 'osm'
+  source: 'apify' | 'google' | 'osm'
   cached: boolean
   ttlMin: number
   changes?: number

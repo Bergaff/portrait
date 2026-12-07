@@ -20,7 +20,17 @@ export interface Env {
   AI_MODEL: string
   AI_FALLBACK_MODEL: string
 
+  // --- vars: Apify ---
+  APIFY_ACTOR_ID: string
+  APIFY_MAX_PLACES: string
+  APIFY_SYNC_WAIT_SEC: string
+  /** local = локальный предпросмотр (небольшой лимит мест) */
+  DEPLOY_MODE?: string
+
   // --- secrets (могут отсутствовать) ---
+  /** Основной источник данных: Apify (скраперы карт) */
+  APIFY_TOKEN?: string
+  /** Опциональный резерв: Google Places API (New) */
   GOOGLE_MAPS_API_KEY?: string
   SUPABASE_SERVICE_KEY?: string
   YANDEX_GEOCODER_KEY?: string

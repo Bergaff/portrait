@@ -44,6 +44,7 @@ import {
 import { buildFreshness, fail, json, type Freshness } from './http'
 import { handleSession, handleStatus, handleTrial, planStatus } from './auth'
 import { demoPlaces } from './demo'
+import { apifyConfigured, fetchApifyPlaces } from './apify'
 
 const LEGACY_SLUG: Record<string, string> = {
   Еда: 'cafe',
@@ -91,8 +92,9 @@ type AnalyzeCore = {
   places: NormalizedPlace[]
   snapshot: Snapshot | null
   diff: SnapshotDiff
-  source: 'google' | 'osm'
+  source: 'apify' | 'google' | 'osm'
   requests: number
+  apify?: { run_id: string; items_raw: number; items_used: number; duration_ms: number; cached: boolean }
   truncated: boolean
   coverage: string
   lat: number
@@ -108,15 +110,14 @@ async function analyzeCore(
   categories: string[],
   opts: { refresh?: boolean; radius?: number; maxRequests?: number; warmOnly?: boolean } = {},
 ): Promise<AnalyzeCore> {
-  const key = snapshotKey(bbox, '')
-  // ключ уточним после геокодинга; до него пробуем площадочный
+  const key = snapshotKey(bbox)
   const prev = await readSnapshot(env, key)
   const ttlMin = Number(env.SNAPSHOT_TTL_DAYS || '30') * 24 * 60
   const fresh = prev && Date.now() - prev.as_of < FRESH_TTL_MIN * 60000 && !opts.refresh
 
   let places: NormalizedPlace[] = []
   let demo = false
-  let source: 'google' | 'osm' = 'google'
+  let source: 'apify' | 'google' | 'osm' = 'apify'
   let requests = 0
   let truncated = false
   let coverage = ''
@@ -135,7 +136,7 @@ async function analyzeCore(
       open_now: typeof p.open_now === 'boolean' ? p.open_now : null,
       price_level: null,
       address: '',
-      source: 'google',
+      source: (prev.source as NormalizedPlace['source']) || 'apify',
       fetched_at: prev.as_of,
     }))
     coverage = 'Данные из недавнего слепка (< 20 мин) — бесплатно и без запроса к Google.'
@@ -155,7 +156,35 @@ async function analyzeCore(
     }
   }
 
-  if (placesConfigured(env)) {
+  let apifyInfo: AnalyzeCore['apify'] = undefined
+  let apifyError = ''
+
+  // 1) Apify — основной путь: скрапер карт, те же данные, что видит человек
+  if (apifyConfigured(env)) {
+    try {
+      const res = await fetchApifyPlaces(env, bbox, categories, { refresh: opts.refresh })
+      places = res.places
+      requests = 1
+      source = 'apify'
+      apifyInfo = {
+        run_id: res.run_id,
+        items_raw: res.items_raw,
+        items_used: res.items_used,
+        duration_ms: res.duration_ms,
+        cached: res.cached,
+      }
+      const dup = res.items_rejected ? `, отброшено ${res.items_rejected} вне зоны/без координат` : ''
+      coverage = res.cached
+        ? `Apify (актор ${res.actor_id}), результат из кеша последних 20 минут. Мест: ${res.items_used}.`
+        : `Apify (актор ${res.actor_id}), запуск ${res.run_id}: ${res.items_raw} строк → ${res.items_used} мест${dup}, ${Math.round(res.duration_ms / 1000)} с.`
+    } catch (e) {
+      apifyError = String((e as Error)?.message || e)
+      console.warn('apify failed:', apifyError)
+    }
+  }
+
+  // 2) Google Places — только если явно включён и Apify не дал данных
+  if (!places.length && placesConfigured(env)) {
     try {
       const res = await collectPlaces(env, bbox, categories, {
         radius: opts.radius,
@@ -164,16 +193,18 @@ async function analyzeCore(
       places = res.places
       requests = res.requests
       truncated = res.truncated
+      source = 'google'
       coverage = res.coverage_note
     } catch (e) {
-      console.warn('places failed, fallback to osm:', String(e))
+      console.warn('places failed:', String(e))
     }
   }
-  if (!places.length && !placesConfigured(env) && (env as Env & { DEMO_ANALYSIS?: string }).DEMO_ANALYSIS === 'true') {
-    // Локальный предпросмотр: без сети и без ключей показываем фикстуру Бали
+
+  // 3) Демо-фикстура — только локально
+  if (!places.length && !apifyConfigured(env) && !placesConfigured(env) && (env as Env & { DEMO_ANALYSIS?: string }).DEMO_ANALYSIS === 'true') {
     places = demoPlaces()
     demo = true
-    source = 'google'
+    source = 'apify'
     coverage = 'Демо-данные (DEMO_ANALYSIS=true): сеть недоступна, показан образец района Убуд.'
   }
   if (!places.length) {
@@ -185,9 +216,8 @@ async function analyzeCore(
   const middle = { lat: (bbox.south + bbox.north) / 2, lon: (bbox.west + bbox.east) / 2 }
   const place = await reversePlace(env, middle.lat, middle.lon)
   const placeName = place?.name || prev?.city || (demo ? 'Убуд, Бали (демо)' : '')
-  const snapKey = snapshotKey(bbox, placeName)
-  const prevNamed = snapKey !== key ? await readSnapshot(env, snapKey) : prev
-  const diff = diffSnapshots(prevNamed, places)
+  const snapKey = key
+  const diff = diffSnapshots(prev, places)
   const verify = await verifyArea(env, bbox, places.length)
 
   const snapshot: Snapshot = {
@@ -195,6 +225,7 @@ async function analyzeCore(
     key: snapKey,
     bbox,
     city: placeName,
+    source,
     as_of: Date.now(),
     place_count: places.length,
     places: places.map((p) => toSnapshotPlace(p, env.SNAPSHOT_STORE_NAMES !== 'false')),
@@ -202,12 +233,17 @@ async function analyzeCore(
   }
   if (!opts.warmOnly) await writeSnapshot(env, snapshot)
 
+  if (apifyError && !places.length) {
+    coverage = `Apify не ответил (${apifyError}). Показаны данные OpenStreetMap.`
+  }
+
   return {
     places,
-    snapshot: prevNamed,
+    snapshot: prev,
     diff,
     source,
     requests,
+    apify: apifyInfo,
     truncated,
     coverage,
     lat: middle.lat,
@@ -312,12 +348,13 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
       brief,
       source: core.source,
       coverage: core.coverage,
+      apify: core.apify || null,
       limits: {
         places_requests: core.requests,
         truncated: core.truncated,
         snapshot_ttl_days: Number(env.SNAPSHOT_TTL_DAYS || '30'),
         snapshot_store_names: env.SNAPSHOT_STORE_NAMES !== 'false',
-        snapshot_key: core.snapshot ? snapshotKey(bbox, core.placeName) : null,
+        snapshot_key: snapshotKey(bbox),
         fresh_ttl_min: FRESH_TTL_MIN,
       },
     })
@@ -540,7 +577,9 @@ export async function handleApi(
       status: 'healthy',
       engine: 'cloudflare-workers',
       version: env.APP_VERSION,
-      places_configured: placesConfigured(env),
+      apify_configured: apifyConfigured(env),
+      apify_actor: env.APIFY_ACTOR_ID || 'fRSgBvgbsRB4o7t30',
+      google_places_configured: placesConfigured(env),
       ai_configured: Boolean(env.AI),
       kv: Boolean(env.PORTRAIT_KV),
       snapshot_policy_days: Number(env.SNAPSHOT_TTL_DAYS || '30'),
@@ -619,6 +658,7 @@ export async function runCron(env: Env): Promise<{ zones: number; errors: number
         key: zone.key,
         bbox: zone.bbox,
         city: core.placeName || zone.city,
+        source: core.source,
         as_of: Date.now(),
         place_count: core.places.length,
         places: core.places.map((p) => toSnapshotPlace(p, env.SNAPSHOT_STORE_NAMES !== 'false')),

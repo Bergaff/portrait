@@ -1375,3 +1375,9 @@ input {
 .digest-zone { border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 10px; }
 .digest-row { display: flex; gap: 8px; font-size: 11px; color: var(--muted-fg); margin-top: 5px; line-height: 1.4; }
 .digest-date { color: var(--primary); font-family: 'SF Mono', Monaco, monospace; flex-shrink: 0; }
+
+/* Строка с параметрами скрапера внутри плашки свежести */
+.freshness-scraper {
+    margin-top: 4px; font-size: 10px; color: var(--muted-fg);
+    font-family: 'SF Mono', Monaco, monospace; letter-spacing: 0.2px;
+}

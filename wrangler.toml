@@ -2,8 +2,8 @@
 # Atlas / «Портрет квартала» — Cloudflare Workers + Static Assets
 # ----------------------------------------------------------------------------
 # 1) npx wrangler kv namespace create PORTRAIT_KV      -> вставьте id ниже
-# 2) npx wrangler secret put GOOGLE_MAPS_API_KEY       (живые данные заведений)
-#    npx wrangler secret put SUPABASE_SERVICE_KEY       (VIP/PRO статусы)
+# 2) npx wrangler secret put APIFY_TOKEN              (скраперы Яндекс/Google карт)
+#    npx wrangler secret put SUPABASE_SERVICE_KEY      (вход, VIP/PRO)
 #    npx wrangler secret put YANDEX_GEOCODER_KEY        (необязательно, RU/CIS)
 #    npx wrangler secret put OPENROUTER_API_KEY         (необязательно, если AI
 #                                                        нужен вне Workers AI)
@@ -59,6 +59,15 @@ SNAPSHOT_STORE_NAMES = "true"
 AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # Необязательный внешний LLM (OpenAI-совместимый), если Workers AI не хватает
 AI_FALLBACK_MODEL = "meta-llama/llama-3.3-70b-instruct"
+
+# --- Apify: основной источник данных (скраперы карт) ----------------------
+# Актор по умолчанию — Yandex Maps Scraper v4 (тот же, что был в проекте).
+# Можно подставить любой другой: APIFY_ACTOR_ID = "compass/google-maps-scraper"
+APIFY_ACTOR_ID = "fRSgBvgbsRB4o7t30"
+# Сколько мест просить у актора на один анализ (влияет на стоимость запуска)
+APIFY_MAX_PLACES = "120"
+# Сколько секунд максимум ждём синхронно, потом отдаём что есть / кеш
+APIFY_SYNC_WAIT_SEC = "55"
 
 # --- Ночное обновление «наблюдаемых» зон (раз в неделю, вс 22:00 UTC) -----
 [triggers]
