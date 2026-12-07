@@ -66,7 +66,7 @@ Overview** (или **Settings → Domains & Routes**). Там же видно и
 
 > ⚠️ Раньше было наоборот — и деплой падал с `Turbopack build failed
 > ./components/ui/button.tsx`. Причина: сборщик по умолчанию запускал
-> `npm run build` = `next build` (остатки старого Next-макета). Если увидите
+> старый макет: в `package.json` тогда `build` = `next build`. Если увидите
 > такую ошибку снова — значит в настройках воркера стоит старый build command,
 > либо деплоится ветка без этих правок.
 
