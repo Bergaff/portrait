@@ -1,0 +1,64 @@
+# ============================================================================
+# Atlas / «Портрет квартала» — Cloudflare Workers + Static Assets
+# ----------------------------------------------------------------------------
+# 1) npx wrangler kv namespace create PORTRAIT_KV      -> вставьте id ниже
+# 2) npx wrangler secret put GOOGLE_MAPS_API_KEY       (живые данные заведений)
+#    npx wrangler secret put SUPABASE_SERVICE_KEY       (VIP/PRO статусы)
+#    npx wrangler secret put YANDEX_GEOCODER_KEY        (необязательно, RU/CIS)
+#    npx wrangler secret put OPENROUTER_API_KEY         (необязательно, если AI
+#                                                        нужен вне Workers AI)
+#    npx wrangler secret put RESEND_API_KEY             (необязательно, дайджест)
+# 3) npx wrangler dev    -> локально;  npx wrangler deploy -> прод
+#
+# Подробности и оценка стоимости — docs/CLOUDFLARE.md
+# ============================================================================
+
+name = "portrait"
+main = "worker/index.ts"
+compatibility_date = "2025-11-01"
+keep_vars = true
+
+# --- Статика: ровно тот же фронтенд (frontend/), что и раньше -------------
+[assets]
+directory = "./frontend"
+binding = "ASSETS"
+# /api/* всегда уходит в воркер, остальное — статика с диска
+run_worker_first = ["/api/*"]
+not_found_handling = "single-page-application"
+
+[observability]
+enabled = true
+
+# --- Хранилище: снапшоты, история изменений, подписки ---------------------
+[[kv_namespaces]]
+binding = "PORTRAIT_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# --- Workers AI (бесплатный тир для чата и отчётов) -----------------------
+[ai]
+binding = "AI"
+
+[vars]
+APP_VERSION = "2.0.0-cf"
+# Публичные ключи Supabase (те же, что были на фронте — это anon key)
+SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J"
+# Список VIP-почт (через запятую). Пусто — только PRO из подписки/Supabase.
+VIP_EMAILS = "PTL010012@proton.me,tech@tim2030.by"
+MAILRU_CLIENT_ID = "019e459104e27d97893914d68e0920e4"
+# CORS: * по умолчанию; в проде лучше список доменов через запятую
+ALLOWED_ORIGINS = "*"
+# true = /api/scrape/start требует PRO (включать вместе с релизом платного тарифа)
+PRO_REQUIRE_AUTH = "false"
+# Сколько дней держим «слепок» местности. 30 дней = политика кеширования Google
+SNAPSHOT_TTL_DAYS = "30"
+# Хранить названия в снапшотах (false = только place_id + статус, строгий ToS)
+SNAPSHOT_STORE_NAMES = "true"
+# Модель Workers AI для чата/отчётов
+AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+# Необязательный внешний LLM (OpenAI-совместимый), если Workers AI не хватает
+AI_FALLBACK_MODEL = "meta-llama/llama-3.3-70b-instruct"
+
+# --- Ночное обновление «наблюдаемых» зон (раз в неделю, вс 22:00 UTC) -----
+[triggers]
+crons = ["0 22 * * SUN"]

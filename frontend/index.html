@@ -6,7 +6,7 @@
     <title>Atlas — Портрет квартала</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=19">
+    <link rel="stylesheet" href="/css/style.css?v=21">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -29,7 +29,9 @@
             <button class="rail-btn" title="Тренды" data-icon="trending-up"></button>
             <button class="rail-btn" title="Районы" data-icon="layers"></button>
             <button class="rail-btn" title="События" data-icon="activity"></button>
-
+            <button class="rail-btn" id="rail-changes" title="Что изменилось" data-icon="refresh-cw" onclick="openChanges()"></button>
+            <button class="rail-btn" id="rail-watch" title="Мои зоны и дайджест" data-icon="bell" onclick="openWatchlist()"></button>
+        </div>
 
         <div class="rail-bottom">
             <button class="rail-btn" title="Настройки" data-icon="settings"></button>
@@ -42,7 +44,7 @@
         <header id="header">
             <div class="header-left">
                 <h1 class="header-title">Atlas Urban Analytics</h1>
-                <span class="header-badge">v1.85</span>
+                <span class="header-badge">v2.0</span>
             </div>
     <div class="header-right">
         <button id="help-btn" onclick="toggleHelp()" title="Как пользоваться">
@@ -72,6 +74,7 @@
             <!-- Карта -->
             <section id="map-section">
                 <div id="map"></div>
+                <div id="map-freshness" style="display:none;"></div>
                 <div id="map-legend">
                     <p class="legend-title">Плотность POI</p>
                     <div class="legend-items">
@@ -79,7 +82,7 @@
                         <span><span class="legend-dot mid"></span>Средняя</span>
                         <span><span class="legend-dot low"></span>Низкая</span>
                     </div>
-
+                </div>
             </section>
 
             <!-- Resizer -->
@@ -97,7 +100,7 @@
                             <i data-lucide="activity"></i> Анализ
                             <span class="btn-tag tag-free">FREE</span>
                         </button>
-                        <div class="info-tooltip-trigger" data-tooltip="Базовый экспресс-анализ на базе OpenStreetMap. Показывает инфраструктуру, метрики и расчёт индекса квартала. Бесплатно и быстро.">
+                        <div class="info-tooltip-trigger" data-tooltip="Экспресс-анализ квартала: инфраструктура, метрики, индекс и «чего не хватает». Данные помечены возрастом — видно, насколько им можно верить.">
                             <i data-lucide="help-circle"></i>
                         </div>
                     </div>
@@ -107,7 +110,7 @@
                             <i data-lucide="sparkles"></i> Премиум-анализ
                             <span class="btn-tag tag-pro">PRO</span>
                         </button>
-                        <div class="info-tooltip-trigger" data-tooltip="Глубокий анализ реальных данных с Яндекс.Карт: рейтинги, отзывы жителей, выявление проблемных мест и ИИ-анализ комментариев.">
+                        <div class="info-tooltip-trigger" data-tooltip="Живые данные карт: рейтинги, отзывы, статусы «открыто/закрыто навсегда», часы работы и сравнение с прошлым слепком района.">
                             <i data-lucide="help-circle"></i>
                         </div>
                     </div>
@@ -123,6 +126,7 @@
                     <button class="btn-chip" onclick="askQuick('Безопасно ли тут?')">Безопасно?</button>
                     <button class="btn-chip" onclick="askQuick('Подходит для семьи?')">Для семьи?</button>
                     <button class="btn-chip" onclick="askQuick('Чего не хватает?')">Чего нет?</button>
+                    <button class="btn-chip" onclick="openChanges()">Что изменилось?</button>
                 </div>
 
                 <!-- AI Чат -->
@@ -130,7 +134,7 @@
                     <div class="chat-section-header">
                         <i data-lucide="sparkles" class="spark-icon"></i>
                         <span>AI-урбанист</span>
-                        <span class="version-badge">v1.85</span>
+                        <span class="version-badge">v2.0</span>
                     </div>
                     <div id="chat-messages"></div>
                     <div class="chat-input-box">
@@ -248,7 +252,16 @@
     <div id="report-modal" style="display:none;">
         <div class="modal-bg"></div>
         <div class="report-content" id="report-export-area">
-            ... (тут много кода) ...
+            <div class="report-header">
+                <button class="btn-outline" onclick="closeReport()"><i data-lucide="x"></i> Закрыть</button>
+                <button class="btn-outline" id="pdf-btn" onclick="exportPDF()"><i data-lucide="download"></i> PDF</button>
+            </div>
+            <div id="report-changes"></div>
+            <div id="report-charts">
+                <div class="chart-box"><canvas id="pieChart"></canvas></div>
+                <div class="chart-box"><canvas id="radarChart"></canvas></div>
+                <div class="chart-box-full"><canvas id="barChart"></canvas></div>
+            </div>
             <div id="report-text"></div>
         </div>
     </div>
@@ -290,7 +303,7 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=19"></script>
+<script src="/js/app.js?v=21"></script>
 <script>lucide.createIcons();</script>
 </body>
 </html>

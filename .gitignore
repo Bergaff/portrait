@@ -5,3 +5,8 @@ __pycache__/
 .colab_checkpoints/
 node_modules/
 .next/
+
+# Cloudflare local secrets
+.dev.vars
+.dev.vars.*
+.wrangler/

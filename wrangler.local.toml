@@ -1,0 +1,31 @@
+# Конфиг для локального запуска без аккаунта Cloudflare
+# (Workers AI недоступен, всё остальное — как в проде):
+#   npx wrangler dev --config wrangler.local.toml --ip 0.0.0.0 --port 8787
+name = "portrait-local"
+main = "worker/index.ts"
+compatibility_date = "2025-11-01"
+
+[assets]
+directory = "./frontend"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+not_found_handling = "single-page-application"
+
+[[kv_namespaces]]
+binding = "PORTRAIT_KV"
+id = "local"
+
+[vars]
+APP_VERSION = "2.0.0-local"
+SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J"
+VIP_EMAILS = "PTL010012@proton.me,tech@tim2030.by"
+MAILRU_CLIENT_ID = "019e459104e27d97893914d68e0920e4"
+ALLOWED_ORIGINS = "*"
+# Без интернета/ключей локально показываем демо-район Убуд (см. worker/demo.ts)
+DEMO_ANALYSIS = "true"
+PRO_REQUIRE_AUTH = "false"
+SNAPSHOT_TTL_DAYS = "30"
+SNAPSHOT_STORE_NAMES = "true"
+AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+AI_FALLBACK_MODEL = "meta-llama/llama-3.3-70b-instruct"

@@ -1,0 +1,106 @@
+/**
+ * Бесплатный путь (без Google-ключа): Overpass API / OpenStreetMap.
+ * Портирован из backend/routers/analyze.py + scraper.py с сохранением
+ * категорий и формул. Работает как fallback и как «FREE»-режим.
+ */
+
+import type { NormalizedPlace } from './places'
+import { type BBox, bboxAreaKm2 } from './geo'
+
+const OVERPASS_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+]
+
+const CATEGORY_KEYWORDS: Record<string, string[]> = {
+  Еда: ['cafe', 'restaurant', 'fast_food', 'bar', 'pub', 'food_court', 'ice_cream'],
+  Шопинг: ['clothes', 'shoes', 'jewelry', 'convenience', 'supermarket', 'books', 'gift', 'electronics', 'mobile_phone', 'florist', 'kiosk', 'mall', 'department_store'],
+  Здоровье: ['pharmacy', 'clinic', 'dentist', 'doctors', 'hospital', 'veterinary', 'optician'],
+  Красота: ['beauty', 'hairdresser', 'massage', 'nail_salon'],
+  Финансы: ['bank', 'atm', 'bureau_de_change'],
+  Спорт: ['gym', 'fitness_centre', 'sports_centre', 'swimming_pool', 'yoga'],
+  Образование: ['school', 'kindergarten', 'university', 'library', 'language_school'],
+  Досуг: ['cinema', 'theatre', 'museum', 'playground', 'nightclub', 'park', 'arts_centre'],
+  Авто: ['car_repair', 'car_wash', 'fuel', 'parking'],
+  Услуги: ['laundry', 'dry_cleaning', 'tailor', 'post_office'],
+}
+
+function osmCategory(amenity: string): string {
+  for (const [cat, list] of Object.entries(CATEGORY_KEYWORDS)) {
+    if (list.includes(amenity)) return cat
+  }
+  return 'другое'
+}
+
+/** Overpass QL для bbox. */
+function overpassQuery(b: BBox): string {
+  const box = `${b.south},${b.west},${b.north},${b.east}`
+  let q = '[out:json][timeout:30];('
+  for (const k of ['amenity', 'shop', 'leisure', 'tourism', 'office']) {
+    q += `node["${k}"](${box});`
+    q += `way["${k}"](${box});`
+  }
+  q += ');out center tags;'
+  return q
+}
+
+export async function fetchOsmPlaces(bbox: BBox, limit = 1500): Promise<NormalizedPlace[]> {
+  const q = overpassQuery(bbox)
+  for (const server of OVERPASS_SERVERS) {
+    try {
+      const r = await fetch(server, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/x-www-form-urlencoded',
+          'User-Agent': 'QuarterPortrait/2.0 (cloudflare workers)',
+        },
+        body: `data=${encodeURIComponent(q)}`,
+        signal: AbortSignal.timeout(35000),
+      })
+      if (!r.ok) continue
+      const d = (await r.json()) as { elements?: any[] }
+      const elements = d.elements || []
+      if (!elements.length) continue
+      const out: NormalizedPlace[] = []
+      for (const el of elements) {
+        const lat = el.lat ?? el.center?.lat
+        const lon = el.lon ?? el.center?.lon
+        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue
+        const tags = el.tags || {}
+        const amenity = tags.amenity || tags.shop || tags.leisure || tags.tourism || tags.office || ''
+        out.push({
+          id: `osm:${el.type}:${el.id}`,
+          name: tags['name:ru'] || tags.name || 'Без названия',
+          lat,
+          lon,
+          category: osmCategory(amenity),
+          types: [amenity].filter(Boolean),
+          rating: 0,
+          reviews_count: 0,
+          status: 'UNKNOWN',
+          open_now: null,
+          price_level: null,
+          address: [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' '),
+          source: 'osm',
+          fetched_at: Date.now(),
+        })
+        if (out.length >= limit) break
+      }
+      if (out.length) return out
+    } catch {
+      continue
+    }
+  }
+  return []
+}
+
+/** Плотность/жизнь в зоне по данным OSM — заменяет проверку «пусто → океан». */
+export function osmAreaSummary(places: NormalizedPlace[], bbox: BBox) {
+  const area = bboxAreaKm2(bbox)
+  return {
+    area_km2: Math.round(area * 1000) / 1000,
+    total_places: places.length,
+    density: Math.round((places.length / area) * 10) / 10,
+  }
+}

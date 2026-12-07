@@ -577,6 +577,9 @@ function deleteHistoryItem(idx, event) {
 // ========== STATE ==========
 let state = {
     bbox: null, organizations: [], scores: {}, categories: {}, orgText: "",
+    // --- актуальность данных («за час всё поменялось») ---
+    freshness: null, changes: null, alerts: [], gaps: [], brief: null,
+    areaName: "", dataSource: "", lastCategories: null,
     chatHistory: [], heatLayer: null, markersLayer: null, scrapedMarkersLayer: null,
     pieChart: null, barChart: null, radarChart: null,
     activeFilter: null, reportCache: null, chatBusy: false,
@@ -1380,7 +1383,7 @@ document.getElementById("search-input").addEventListener("input", e => {
 
 
 
-function processApifyResults(items, fromCache) {
+function processApifyResults(items, fromCache, freshness, changes, alerts) {
     const filtered = items.filter(o => o.lat && o.lon && isInsideDrawn(o.lat, o.lon));
     if (filtered.length === 0) {
         addBotMessage("⚠ В выделенной области ничего не найдено");
@@ -1402,6 +1405,8 @@ function processApifyResults(items, fromCache) {
         "- " + x.name + " [" + (x.category || "?") + "] ★" + (x.rating || "?")
     ).join("\n");
     state.activeFilter = null;
+    applyFreshness({ freshness: freshness || null, changes: changes || null, alerts: alerts || [], source: "google" });
+    if (state.heatLayer) map.removeLayer(state.heatLayer);
     state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
         radius: 22, blur: 18,
         gradient: { 0.2: "#7c5cff", 0.5: "#a472ff", 0.7: "#d68aff", 1: "#ff8eb8" }
@@ -1409,10 +1414,10 @@ function processApifyResults(items, fromCache) {
     renderApifyMarkers();
     showScores(state.scores);
     const topPlaces = filtered
-        .filter(x => x.rating >= 4.5 && x.reviews_count >= 10)
+        .filter(x => x.rating >= 4.5 && x.reviews_count >= 10 && x.status !== "CLOSED_PERMANENTLY")
         .sort((a, b) => (b.reviews_count || 0) - (a.reviews_count || 0))
         .slice(0, 3);
-    let msg = (fromCache ? "⚡ " : "✓ ") + "Готово! Яндекс.Карты\nИндекс: " + state.scores.overall + "/100\nЗаведений: " + filtered.length;
+    let msg = (fromCache ? "⚡ " : "✓ ") + "Готово · " + (SOURCE_LABELS[state.dataSource] || "карты") + "\nИндекс: " + state.scores.overall + "/100\nЗаведений: " + filtered.length;
     if (state.scores.avg_rating) msg += "\nСредний рейтинг: ★" + state.scores.avg_rating;
     if (topPlaces.length > 0) {
         msg += "\n\n⭐ Топ:";
@@ -1438,10 +1443,16 @@ function renderApifyMarkers() {
         else if (o.rating >= 4.0) color = "#7bd389";
         else if (o.rating >= 3.5) color = "#feca57";
         else if (o.rating > 0) color = "#ff6b6b";
+        const isClosed = o.status === "CLOSED_PERMANENTLY" || o.status === "CLOSED_TEMPORARILY";
+        if (isClosed) color = "#8891a8";
         const radius = Math.min(11, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
         let tt = "<b>" + o.name + "</b>";
         if (o.rating) tt += "<br>★ " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
-        if (o.category_raw) tt += "<br><i>" + o.category_raw + "</i>";
+        if (o.category_raw || o.category) tt += "<br><i>" + (o.category_raw || o.category) + "</i>";
+        if (o.status === "CLOSED_PERMANENTLY") tt += "<br>✕ закрыто навсегда";
+        else if (o.status === "CLOSED_TEMPORARILY") tt += "<br>⏸ временно закрыто";
+        else if (o.open_now === true) tt += "<br>● сейчас открыто";
+        else if (o.open_now === false) tt += "<br>○ сейчас закрыто";
         L.circleMarker([o.lat, o.lon], {
             radius: radius, color: "#fff", weight: 1.5,
             fillColor: color, fillOpacity: 0.85
@@ -1483,10 +1494,12 @@ function countApifyCategories(items) {
 }
 
 function calculateApifyScores(items) {
+    // Закрытые навсегда не раздувают плотность и индекс
+    const aliveItems = items.filter(x => x.status !== "CLOSED_PERMANENTLY");
     const parts = state.bbox.split(",").map(parseFloat);
     const area = Math.max((parts[2]-parts[0])*111*(parts[3]-parts[1])*111*0.6, 0.01);
-    const total = Math.max(items.length, 1);
-    const cats = countApifyCategories(items);
+    const total = Math.max(aliveItems.length, 1);
+    const cats = countApifyCategories(aliveItems);
     const ratings = items.filter(x => x.rating > 0).map(x => x.rating);
     const avgRating = ratings.length ? Math.round(ratings.reduce((a,b)=>a+b,0)/ratings.length * 10) / 10 : 0;
     const food = Math.min(100, Math.round((cats["Еда"]||0)/total*280));
@@ -1505,7 +1518,10 @@ function calculateApifyScores(items) {
         area_km2: Math.round(area*1000)/1000,
         total_places: items.length,
         avg_rating: avgRating,
-        poi_density: Math.round(items.length / area * 10) / 10
+        poi_density: Math.round(items.length / area * 10) / 10,
+        open_now: items.filter(x => x.open_now === true).length,
+        closed_permanently: items.filter(x => x.status === "CLOSED_PERMANENTLY").length,
+        closed_temporarily: items.filter(x => x.status === "CLOSED_TEMPORARILY").length
     };
 }
 
@@ -1595,6 +1611,225 @@ function isInsideDrawn(lat, lon) {
     return inside;
 }
 
+// ========== АКТУАЛЬНОСТЬ ДАННЫХ ==========
+// Сервер всегда отдаёт возраст данных. Показываем его прямо, без иллюзий
+// «реального времени»: пользователь решает, верить картинке или обновить.
+const SOURCE_LABELS = {
+    google: "Google Places",
+    google_places: "Google Places",
+    osm: "OpenStreetMap"
+};
+
+function applyFreshness(data) {
+    if (!data) return;
+    state.freshness = data.freshness || null;
+    state.changes = data.changes || null;
+    state.alerts = data.alerts || [];
+    state.gaps = data.gaps || [];
+    state.brief = data.brief || null;
+    state.dataSource = data.source || (data.freshness && data.freshness.source) || "";
+    if (data.area && data.area.name) state.areaName = data.area.name;
+    renderFreshnessChip();
+    renderChangesBlock();
+    if (Array.isArray(data.organizations) && data.organizations.length) renderAlertsInScores();
+}
+
+function renderFreshnessChip() {
+    const el = document.getElementById("map-freshness");
+    if (!el) return;
+    const f = state.freshness;
+    if (!f && !state.dataSource) { el.style.display = "none"; return; }
+    const src = SOURCE_LABELS[f && f.source] || SOURCE_LABELS[state.dataSource] || "данные";
+    const age = f ? f.age_label : "—";
+    const cls = f ? (f.stale ? "stale" : (f.cached ? "cached" : "live")) : "live";
+    const ch = state.changes;
+    let html = '<div class="freshness-top"><span class="freshness-dot ' + cls + '"></span>';
+    html += '<span class="freshness-age">' + (f ? (f.cached ? "Слепок: " : "Данные: ") + age : "Данные получены") + '</span>';
+    html += '<span class="freshness-src">' + src + '</span></div>';
+    if (ch && ch.available) {
+        html += '<div class="freshness-changes">' + ch.headline + '</div>';
+    }
+    const closed = state.scores && state.scores.closed_permanently;
+    if (closed) html += '<div class="freshness-warn">✕ Закрыто навсегда: ' + closed + '</div>';
+    html += '<button class="freshness-refresh" onclick="refreshAnalysis()" title="Запросить свежие данные">↻ Обновить</button>';
+    el.innerHTML = html;
+    el.style.display = "block";
+}
+
+function refreshAnalysis() {
+    if (!state.bbox) { addBotMessage("⚠ Сначала выделите область на карте"); return; }
+    runFreeAnalysis(state.lastCategories || [], { refresh: true });
+}
+
+function changesTypeLabel(t) {
+    if (t === "closed") return { icon: "✕", cls: "closed", text: "закрылось" };
+    if (t === "new") return { icon: "＋", cls: "new", text: "новое место" };
+    if (t === "reopened") return { icon: "↻", cls: "new", text: "снова открылось" };
+    if (t === "vanished") return { icon: "—", cls: "vanished", text: "пропало из карт" };
+    return { icon: "•", cls: "new", text: "" };
+}
+
+function changesHtml(changes) {
+    if (!changes) return "";
+    if (!changes.available) {
+        return '<div class="changes-empty">' + (changes.headline || "Первый слепок зоны — сравнить пока не с чем.") +
+            '<div class="changes-hint">Следующий анализ этой же зоны покажет, что открылось и закрылось.</div></div>';
+    }
+    let html = '<div class="changes-head">';
+    html += '<span class="changes-stat new">+' + (changes.opened || 0) + ' открылось</span>';
+    html += '<span class="changes-stat closed">−' + (changes.closed || 0) + ' закрылось</span>';
+    if (changes.vanished) html += '<span class="changes-stat vanished">' + changes.vanished + ' пропало</span>';
+    html += '</div>';
+    html += '<div class="changes-sub">Слепок от ' + (changes.baseline_age_days != null ? changes.baseline_age_days + " дн назад" : "—") +
+        ' · было ' + (changes.total_before || 0) + ' мест, стало ' + (changes.total_after || 0) + '</div>';
+    const items = (changes.items || []).slice(0, 8);
+    if (items.length) {
+        html += '<ul class="changes-list">';
+        items.forEach(it => {
+            const l = changesTypeLabel(it.type);
+            html += '<li><span class="changes-icon ' + l.cls + '">' + l.icon + '</span>' +
+                '<span class="changes-name">' + (it.name || "без названия") + '</span>' +
+                '<span class="changes-tag">' + l.text + '</span></li>';
+        });
+        html += '</ul>';
+    }
+    return html;
+}
+
+function renderChangesBlock() {
+    const block = document.getElementById("report-changes");
+    if (block) {
+        const html = changesHtml(state.changes);
+        block.innerHTML = html ? '<div class="changes-card">' + html + '</div>' : "";
+    }
+    const panel = document.getElementById("changes-modal-body");
+    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">Пока нет данных — сделайте анализ области.</div>';
+    if (Array.isArray(state.alerts) && state.alerts.length) {
+        const alertsEl = document.getElementById("changes-modal-alerts");
+        if (alertsEl) alertsEl.innerHTML = alertsHtml(state.alerts);
+    }
+}
+
+function alertsHtml(alerts) {
+    if (!alerts || !alerts.length) return "";
+    let html = '<div class="alerts-grid">';
+    alerts.forEach(a => {
+        html += '<div class="alert-card alert-' + a.kind + '">';
+        html += '<div class="alert-title">' + a.title + '</div>';
+        html += '<div class="alert-detail">' + a.detail + '</div>';
+        if (a.names && a.names.length) {
+            html += '<div class="alert-names">' + a.names.map(n => '<span>' + n + '</span>').join("") + '</div>';
+        }
+        html += '</div>';
+    });
+    html += '</div>';
+    return html;
+}
+
+// Плашка алертов внутри панели метрик (дизайн тот же — score-card)
+function renderAlertsInScores() {
+    const panel = document.getElementById("scores-panel");
+    if (!panel || !state.alerts || !state.alerts.length) return;
+    const old = document.getElementById("score-alerts");
+    if (old) old.remove();
+    const div = document.createElement("div");
+    div.id = "score-alerts";
+    div.className = "score-card score-alerts";
+    div.innerHTML = '<div class="score-label">Что важно знать</div>' + alertsHtml(state.alerts.slice(0, 3));
+    panel.appendChild(div);
+}
+
+// ========== ЧТО ИЗМЕНИЛОСЬ / МОИ ЗОНЫ ==========
+function openChanges() {
+    openDrawer("changes-modal", "Что изменилось",
+        '<div id="changes-modal-body"></div>' +
+        '<div class="drawer-section-title">На что обратить внимание</div>' +
+        '<div id="changes-modal-alerts"></div>' +
+        '<div class="drawer-hint">Сравнение идёт с прошлым слепком этой же зоны. Дешевле всего — открыть дайджест по своим зонам раз в неделю.</div>');
+    renderChangesBlock();
+}
+
+async function openWatchlist() {
+    openDrawer("watch-modal", "Мои зоны",
+        '<div id="watch-body"><div class="changes-empty">Загружаю…</div></div>' +
+        '<div class="drawer-actions"><button class="btn-outline" onclick="loadDigest()">Дайджест за неделю</button></div>');
+    try {
+        const r = await fetch("/api/watchlist");
+        const d = await safeJson(r);
+        const body = document.getElementById("watch-body");
+        if (!body) return;
+        const zones = d.zones || [];
+        if (!zones.length) {
+            body.innerHTML = '<div class="changes-empty">Пока пусто. Сделайте анализ квартала — зона попадёт в наблюдение автоматически.' +
+                '<div class="changes-hint">Раз в неделю сервер сам обновляет слепок и считает, что открылось/закрылось.</div></div>';
+            return;
+        }
+        let html = '<div class="watch-list">';
+        zones.forEach(z => {
+            const when = z.snapshot_as_of ? new Date(z.snapshot_as_of).toLocaleString("ru-RU") : "—";
+            html += '<div class="watch-item"><div class="watch-city">' + (z.city || z.key) + '</div>' +
+                '<div class="watch-meta">' + (z.places || 0) + ' мест · слепок ' + when + '</div></div>';
+        });
+        html += '</div>';
+        body.innerHTML = html;
+    } catch (e) {
+        const body = document.getElementById("watch-body");
+        if (body) body.innerHTML = '<div class="changes-empty">Не удалось загрузить: ' + e.message + '</div>';
+    }
+}
+
+async function loadDigest() {
+    const body = document.getElementById("watch-body");
+    if (body) body.innerHTML = '<div class="changes-empty">Собираю дайджест…</div>';
+    try {
+        const r = await fetch("/api/digest?days=7");
+        const d = await safeJson(r);
+        if (!body) return;
+        const items = d.items || [];
+        if (!items.length) {
+            body.innerHTML = '<div class="changes-empty">За неделю изменений нет или зоны ещё не наблюдались.</div>';
+            return;
+        }
+        let html = "";
+        items.forEach(zone => {
+            html += '<div class="digest-zone"><div class="watch-city">' + (zone.city || zone.key) + '</div>';
+            (zone.history || []).slice(0, 4).forEach(h => {
+                const dt = new Date(h.as_of).toLocaleDateString("ru-RU");
+                html += '<div class="digest-row"><span class="digest-date">' + dt + '</span><span>' + (h.headline || "") + '</span></div>';
+            });
+            html += '</div>';
+        });
+        body.innerHTML = html;
+    } catch (e) {
+        if (body) body.innerHTML = '<div class="changes-empty">Ошибка: ' + e.message + '</div>';
+    }
+}
+
+// Универсальная шторка в стиле существующих модалок
+function openDrawer(id, title, bodyHtml) {
+    let el = document.getElementById(id);
+    if (!el) {
+        el = document.createElement("div");
+        el.id = id;
+        el.className = "modal-overlay drawer-overlay";
+        el.innerHTML = '<div class="modal-bg" onclick="closeDrawer(\'' + id + '\')"></div>' +
+            '<div class="drawer"><div class="drawer-head"><h2>' + title + '</h2>' +
+            '<button class="modal-close" onclick="closeDrawer(\'' + id + '\')">×</button></div>' +
+            '<div class="drawer-body"></div></div>';
+        document.getElementById("app").appendChild(el);
+    } else {
+        el.querySelector(".drawer-head h2").textContent = title;
+    }
+    el.querySelector(".drawer-body").innerHTML = bodyHtml;
+    el.style.display = "flex";
+    if (window.lucide) lucide.createIcons();
+}
+
+function closeDrawer(id) {
+    const el = document.getElementById(id);
+    if (el) el.style.display = "none";
+}
+
 // ========== SCORES ==========
 function showScores(s) {
     const panel = document.getElementById("scores-panel");
@@ -1631,7 +1866,17 @@ function showScores(s) {
         html += '<div class="score-card">';
         html += '<div class="score-label">Средний рейтинг</div>';
         html += '<div class="score-big" style="font-size:24px">★' + s.avg_rating + '</div>';
-        html += '<div class="score-sub">по данным Яндекс.Карт</div>';
+        html += '<div class="score-sub">' + (SOURCE_LABELS[state.dataSource] || "по данным карт") + '</div>';
+        html += '</div>';
+    }
+    if (s.closed_permanently || s.closed_temporarily || s.open_now) {
+        html += '<div class="score-card score-status-card">';
+        html += '<div class="score-label">Статус заведений</div>';
+        html += '<div class="status-row">' +
+            '<span class="status-chip open">● Открыто: ' + (s.open_now || 0) + '</span>' +
+            '<span class="status-chip temp">⏸ Временно: ' + (s.closed_temporarily || 0) + '</span>' +
+            '<span class="status-chip closed">✕ Навсегда: ' + (s.closed_permanently || 0) + '</span></div>';
+        html += '<div class="score-sub">' + (state.freshness ? "Проверено: " + state.freshness.age_label : "") + '</div>';
         html += '</div>';
     }
 
@@ -1653,6 +1898,7 @@ function showScores(s) {
     });
     html += '</div></div>';
     panel.innerHTML = html;
+    renderAlertsInScores();
 }
 
 function toggleDensityDetails(event) {
@@ -1713,7 +1959,10 @@ async function generateReport() {
             body: JSON.stringify({
                 org_text: state.orgText || "",
                 scores: state.scores || {},
-                scraped_data: state.scrapedData || []
+                scraped_data: state.scrapedData || [],
+                city: state.areaName || "",
+                categories: state.categories || {},
+                changes: state.changes || null
             }),
             signal: controller.signal
         });
@@ -1899,25 +2148,35 @@ async function runAnalysis(mode) {
     }
 }
 
-async function runFreeAnalysis(categories) {
+async function runFreeAnalysis(categories, opts) {
+    const forceRefresh = !!(opts && opts.refresh);
     const btn = document.getElementById("analyze-btn");
-    btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> Анализ...';
-    lucide.createIcons();
-    addBotMessage("🔄 Загружаю данные из OpenStreetMap...");
+    const runBtn = document.getElementById("analyze-pro-btn");
+    state.lastCategories = categories && categories.length ? categories : state.lastCategories;
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> Анализ...';
+        lucide.createIcons();
+    }
+    if (runBtn) runBtn.disabled = true;
+    addBotMessage(forceRefresh ? "🔄 Запрашиваю свежие данные..." : "🔄 Загружаю данные о заведениях...");
     try {
-        const r = await fetch("/api/analyze", {
+        const r = await fetch("/api/analyze" + (forceRefresh ? "?refresh=1" : ""), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ bbox: state.bbox })
+            body: JSON.stringify({ bbox: state.bbox, categories: state.lastCategories || [] })
         });
-        const data = await r.json();
+        let data;
+        try { data = await safeJson(r); }
+        catch (jsonErr) { addBotMessage("✗ " + jsonErr.message); return; }
+        if (!r.ok) { addBotMessage("⚠ " + (data.error || data.detail || ("Ошибка " + r.status))); return; }
         if (data.error) { addBotMessage("⚠ " + data.error); return; }
         state.organizations = data.organizations;
         state.scores = data.scores;
         state.categories = data.categories;
         state.orgText = data.org_text;
         state.activeFilter = null;
+        applyFreshness(data);
         if (state.heatLayer) map.removeLayer(state.heatLayer);
         const filtered = data.organizations.filter(o => isInsideDrawn(o.lat, o.lon));
         if (filtered.length > 0) {
@@ -1930,8 +2189,13 @@ async function runFreeAnalysis(categories) {
         showScores(data.scores);
         const namedCount = data.organizations.length;
         const hiddenCount = data.scores.total_places - namedCount;
-        let msg = "✓ Индекс: " + data.scores.overall + "/100\nИменованных мест: " + namedCount;
-        if (hiddenCount > 0) msg += "\n(скрыто " + hiddenCount + " безымянных)";
+        let msg = "✓ " + (state.areaName ? state.areaName + " · " : "") + "Индекс: " + data.scores.overall + "/100\nМест: " + namedCount;
+        if (hiddenCount > 0) msg += " (скрыто " + hiddenCount + " безымянных)";
+        if (state.scores.closed_permanently) msg += "\nЗакрыто навсегда: " + state.scores.closed_permanently;
+        if (state.freshness) msg += "\n⏱ Данные: " + state.freshness.age_label;
+        if (state.changes && state.changes.available) msg += "\n" + state.changes.headline;
+    if (state.brief && state.brief.recommendation) msg += "\n" + state.brief.recommendation;
+    else if (state.gaps && state.gaps.length) msg += "\nНе хватает: " + state.gaps.slice(0, 3).map(g => g.category.toLowerCase()).join(", ");
         msg += "\n\nКликайте по метрикам слева для фильтра";
         addBotMessage(msg);
         saveToHistory("free", filtered.length, data.scores.overall);
@@ -1939,8 +2203,11 @@ async function runFreeAnalysis(categories) {
         document.getElementById("quick-questions").style.display = "flex";
     } catch (e) { addBotMessage("✗ " + e.message); }
     finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i data-lucide="activity"></i> Анализ <span class="btn-tag tag-free">FREE</span>';
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = '<i data-lucide="activity"></i> Анализ <span class="btn-tag tag-free">FREE</span>';
+        }
+        if (runBtn) runBtn.disabled = false;
         lucide.createIcons();
     }
 }
@@ -1957,10 +2224,11 @@ async function runProAnalysis(categories, enrichData) {
         if (!ok) return;
     }
     const btn = document.getElementById("analyze-pro-btn");
+    state.lastCategories = categories && categories.length ? categories : state.lastCategories;
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> Парсим...';
+    btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> Собираю...';
     lucide.createIcons();
-    const msg = enrichData ? "🤖 AI-анализ отзывов (5-10 мин)..." : "🔄 Парсинг Яндекс.Карт (1-3 мин)...";
+    const msg = enrichData ? "🤖 Глубокий разбор рейтингов и отзывов..." : "🔄 Собираю живые данные заведений...";
     addBotMessage(msg);
     try {
         const r = await fetch("/api/scrape/start", {
@@ -1978,6 +2246,8 @@ async function runProAnalysis(categories, enrichData) {
         catch (jsonErr) { addBotMessage("✗ " + jsonErr.message); return; }
         if (!d.run_id) { addBotMessage("✗ Ошибка: " + (d.detail || "unknown")); return; }
         if (d.from_cache) addBotMessage("⚡ Из кеша (" + (d.cache_age_min || 0) + " мин)");
+        applyFreshness(d);
+        if (d.status === "SUCCEEDED" && d.freshness && d.freshness.age_label) addBotMessage("⏱ Данные: " + d.freshness.age_label);
         state.scrapeRunId = d.run_id;
         state.scrapeEnriched = enrichData;
         pollProAnalyze(d.run_id);
@@ -1996,7 +2266,9 @@ function pollProAnalyze(runId) {
     const max = state.scrapeEnriched ? 80 : 36;
     if (scrapingPollInterval) clearInterval(scrapingPollInterval);
     const interval = runId.startsWith("cached_") ? 100 : 10000;
-    scrapingPollInterval = setInterval(async () => {
+    // Воркер отвечает сразу (без внешней очереди), поэтому первый запрос
+    // статуса делаем немедленно, а не через 10 секунд.
+    const pollOnce = async () => {
         attempts++;
         if (attempts > max) { clearInterval(scrapingPollInterval); addBotMessage("⏱ Таймаут"); return; }
         try {
@@ -2006,7 +2278,7 @@ function pollProAnalyze(runId) {
             catch (jsonErr) { clearInterval(scrapingPollInterval); addBotMessage("✗ " + jsonErr.message); return; }
             if (d.status === "SUCCEEDED") {
                 clearInterval(scrapingPollInterval);
-                processApifyResults(d.data || [], d.from_cache);
+                processApifyResults(d.data || [], d.from_cache, d.freshness, d.changes, d.alerts);
                 saveToHistory(state.scrapeEnriched ? "pro+ai" : "pro", (d.data || []).length, state.scores.overall);
             } else if (["FAILED", "ABORTED", "TIMED-OUT"].includes(d.status)) {
                 clearInterval(scrapingPollInterval);
@@ -2017,7 +2289,9 @@ function pollProAnalyze(runId) {
                 if (attempts === 30) addBotMessage("⏳ AI обрабатывает...");
             }
         } catch (e) {}
-    }, interval);
+    };
+    scrapingPollInterval = setInterval(pollOnce, interval);
+    pollOnce();
 }
 
 function renderScrapedMarkers() {

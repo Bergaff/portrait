@@ -1,0 +1,58 @@
+/**
+ * Типы окружения воркера (bindings, vars, secrets).
+ * Секреты задаются через `wrangler secret put ...` — в репозитории их нет.
+ */
+export interface Env {
+  // --- bindings ---
+  ASSETS: { fetch(request: Request): Promise<Response> }
+  PORTRAIT_KV: KVNamespaceLike
+  AI?: AiBinding
+
+  // --- vars (wrangler.toml) ---
+  APP_VERSION: string
+  SUPABASE_URL: string
+  SUPABASE_ANON_KEY: string
+  VIP_EMAILS: string
+  MAILRU_CLIENT_ID: string
+  ALLOWED_ORIGINS: string
+  SNAPSHOT_TTL_DAYS: string
+  SNAPSHOT_STORE_NAMES: string
+  AI_MODEL: string
+  AI_FALLBACK_MODEL: string
+
+  // --- secrets (могут отсутствовать) ---
+  GOOGLE_MAPS_API_KEY?: string
+  SUPABASE_SERVICE_KEY?: string
+  YANDEX_GEOCODER_KEY?: string
+  OPENROUTER_API_KEY?: string
+  MAILRU_SECRET?: string
+  RESEND_API_KEY?: string
+
+  // --- dev-only ---
+  /** Локальный предпросмотр без сети: отдавать фикстуру Бали */
+  DEMO_ANALYSIS?: string
+}
+
+/** Минимальный интерфейс KV, чтобы код не зависел от типов workerd. */
+export interface KVNamespaceLike {
+  get(key: string, type?: 'text'): Promise<string | null>
+  put(
+    key: string,
+    value: string,
+    options?: { expirationTtl?: number; metadata?: unknown },
+  ): Promise<void>
+  delete(key: string): Promise<void>
+  list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<{
+    keys: { name: string }[]
+    list_complete: boolean
+    cursor?: string
+  }>
+}
+
+export interface AiBinding {
+  run(model: string, input: unknown): Promise<unknown>
+}
+
+export type WorkerContext = {
+  waitUntil(promise: Promise<unknown>): void
+}

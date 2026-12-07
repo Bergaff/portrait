@@ -449,7 +449,8 @@ body[data-theme="light"] #chat-messages .msg-user {
 }
 #send-btn svg { width: 14px; height: 14px; }
 
-#city-modal, #auth-modal, #profile-modal, #confirm-modal, #report-modal {
+#city-modal, #auth-modal, #profile-modal, #confirm-modal, #report-modal,
+#changes-modal, #watch-modal {
     position: fixed; top: 0; left: 0; right: 0; bottom: 0;
     z-index: 10000; display: flex; justify-content: center; align-items: center;
 }
@@ -1244,3 +1245,133 @@ input {
 
 
 
+
+
+/* =========================================================================
+   v2.0 — АКТУАЛЬНОСТЬ ДАННЫХ
+   Те же переменные/радиусы/типографика, что и у остальных карточек.
+   ========================================================================= */
+
+#map-freshness {
+    position: absolute; top: 16px; left: 16px; z-index: 450;
+    max-width: 330px;
+    background: var(--card); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.25);
+    font-size: 12px; color: var(--foreground);
+}
+
+.freshness-top { display: flex; align-items: center; gap: 8px; }
+.freshness-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.freshness-dot.live { background: var(--success); box-shadow: 0 0 0 3px oklch(0.68 0.18 145 / 0.18); }
+.freshness-dot.cached { background: var(--primary); }
+.freshness-dot.stale { background: var(--warning); }
+.freshness-age { font-weight: 600; font-size: 12px; }
+.freshness-src {
+    margin-left: auto; font-size: 10px; color: var(--muted-fg);
+    font-family: 'SF Mono', Monaco, monospace; text-transform: uppercase;
+    letter-spacing: 0.3px;
+}
+.freshness-changes {
+    margin-top: 6px; font-size: 11px; color: var(--muted-fg); line-height: 1.45;
+}
+.freshness-warn { margin-top: 6px; font-size: 11px; color: var(--destructive); }
+.freshness-refresh {
+    margin-top: 8px; width: 100%;
+    background: var(--primary-soft); color: var(--primary);
+    border: 1px solid oklch(0.58 0.21 277 / 0.25);
+    border-radius: 7px; padding: 5px 10px;
+    font-size: 11px; font-weight: 600; cursor: pointer;
+    transition: background 0.15s;
+}
+.freshness-refresh:hover { background: oklch(0.58 0.21 277 / 0.28); }
+
+/* Блок изменений (в отчёте и в шторке) */
+.changes-card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+}
+.changes-head { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+.changes-stat {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--border);
+}
+.changes-stat.new { color: var(--success); background: oklch(0.68 0.18 145 / 0.12); border-color: oklch(0.68 0.18 145 / 0.25); }
+.changes-stat.closed { color: var(--destructive); background: oklch(0.65 0.22 25 / 0.12); border-color: oklch(0.65 0.22 25 / 0.25); }
+.changes-stat.vanished { color: var(--muted-fg); }
+.changes-sub { font-size: 11px; color: var(--muted-fg); margin-bottom: 8px; }
+.changes-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.changes-list li { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.changes-icon { width: 16px; text-align: center; font-weight: 700; }
+.changes-icon.new { color: var(--success); }
+.changes-icon.closed { color: var(--destructive); }
+.changes-icon.vanished { color: var(--muted-fg); }
+.changes-name { flex: 1; }
+.changes-tag { font-size: 10px; color: var(--muted-fg); }
+.changes-empty { font-size: 12px; color: var(--muted-fg); line-height: 1.5; }
+.changes-hint { margin-top: 6px; font-size: 11px; color: var(--muted-fg); opacity: 0.8; }
+
+/* Алерты */
+.alerts-grid { display: flex; flex-direction: column; gap: 8px; }
+.alert-card {
+    background: var(--secondary); border: 1px solid var(--border);
+    border-left: 3px solid var(--primary);
+    border-radius: 10px; padding: 10px 12px;
+}
+.alert-card.alert-closed_forever, .alert-card.alert-closed_now { border-left-color: var(--destructive); }
+.alert-card.alert-hidden_gem { border-left-color: var(--success); }
+.alert-card.alert-tourist_trap { border-left-color: var(--warning); }
+.alert-title { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.alert-detail { font-size: 11px; color: var(--muted-fg); line-height: 1.45; }
+.alert-names { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.alert-names span {
+    font-size: 10px; padding: 2px 7px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--border); color: var(--foreground);
+}
+.score-alerts { display: flex; flex-direction: column; gap: 8px; }
+
+/* Статусы в карточке метрик */
+.score-status-card .status-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
+.status-chip {
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--border);
+}
+.status-chip.open { color: var(--success); background: oklch(0.68 0.18 145 / 0.1); }
+.status-chip.temp { color: var(--warning); background: oklch(0.78 0.16 75 / 0.1); }
+.status-chip.closed { color: var(--destructive); background: oklch(0.65 0.22 25 / 0.1); }
+
+/* Шторка (drawer) — визуально тот же язык, что у .modal-box */
+.drawer-overlay { z-index: 20000; }
+.drawer {
+    position: relative; z-index: 1;
+    width: 440px; max-width: 92vw; height: 100%;
+    margin-left: auto;
+    background: var(--card); border-left: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    animation: drawerIn 0.22s ease;
+}
+@keyframes drawerIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+.drawer-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 18px; border-bottom: 1px solid var(--border);
+}
+.drawer-head h2 { font-size: 16px; font-weight: 700; color: var(--foreground); }
+.drawer-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.drawer-section-title {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--muted-fg);
+}
+.drawer-actions { display: flex; gap: 8px; }
+.drawer-hint { font-size: 11px; color: var(--muted-fg); line-height: 1.5; }
+
+.watch-list { display: flex; flex-direction: column; gap: 8px; }
+.watch-item {
+    background: var(--secondary); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+}
+.watch-city { font-size: 13px; font-weight: 600; }
+.watch-meta { font-size: 11px; color: var(--muted-fg); margin-top: 2px; }
+.digest-zone { border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 10px; }
+.digest-row { display: flex; gap: 8px; font-size: 11px; color: var(--muted-fg); margin-top: 5px; line-height: 1.4; }
+.digest-date { color: var(--primary); font-family: 'SF Mono', Monaco, monospace; flex-shrink: 0; }
