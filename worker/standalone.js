@@ -2323,47 +2323,53 @@ var INLINE_ASSETS = {
     "body": `* { margin: 0; padding: 0; box-sizing: border-box; }
 
 :root {
-    /* \u0422\u0451\u043C\u043D\u0430\u044F \u0442\u0435\u043C\u0430 \u2014 \u0441\u043C\u044F\u0433\u0447\u0435\u043D\u0430 */
-    --background: oklch(0.195 0.01 260);
-    --foreground: oklch(0.94 0.008 260);
-    --card: oklch(0.23 0.012 260);
-    --card-hover: oklch(0.27 0.015 260);
-    --popover: oklch(0.25 0.012 260);
-    --primary: oklch(0.62 0.23 277);
-    --primary-foreground: oklch(0.98 0.01 260);
-    --primary-soft: oklch(0.62 0.23 277 / 0.15);
-    --secondary: oklch(0.28 0.015 260);
-    --muted: oklch(0.28 0.015 260);
-    --muted-fg: oklch(0.65 0.018 260);
-    --accent: oklch(0.32 0.018 260);
-    --destructive: oklch(0.65 0.22 25);
-    --success: oklch(0.68 0.18 145);
-    --warning: oklch(0.78 0.16 75);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 13%);
-    --ring: oklch(0.62 0.23 277);
-    --sidebar: oklch(0.22 0.012 260);
+    /* \u0410\u0442\u043B\u0430\u0441: \u0442\u0451\u043F\u043B\u044B\u0439 \u0433\u0440\u0430\u0444\u0438\u0442 \u0438 \u0431\u0443\u043C\u0430\u0433\u0430. \u041E\u0434\u0438\u043D \u0430\u043A\u0446\u0435\u043D\u0442 (\u0433\u043B\u0438\u043D\u0430), \u043D\u0438\u043A\u0430\u043A\u043E\u0439 \u0440\u0430\u0434\u0443\u0433\u0438. */
+    --background: oklch(0.245 0.008 75);
+    --foreground: oklch(0.935 0.008 80);
+    --ink: oklch(0.318 0.026 45);
+    --ink-fg: oklch(0.955 0.01 80);
+    --card: oklch(0.285 0.009 75);
+    --card-hover: oklch(0.318 0.01 75);
+    --popover: oklch(0.295 0.009 75);
+    --primary: oklch(0.62 0.098 42);
+    --primary-foreground: oklch(0.19 0.012 60);
+    --primary-soft: oklch(0.62 0.098 42 / 0.14);
+    --secondary: oklch(0.345 0.008 75);
+    --muted: oklch(0.345 0.008 75);
+    --muted-fg: oklch(0.705 0.012 80);
+    --accent: oklch(0.35 0.01 75);
+    --destructive: oklch(0.6 0.135 28);
+    --success: oklch(0.62 0.07 150);
+    --warning: oklch(0.74 0.09 78);
+    --border: oklch(0.44 0.01 75);
+    --input: oklch(0.42 0.01 75);
+    --ring: oklch(0.7 0.09 45);
+    --sidebar: oklch(0.265 0.009 75);
+    /* \u041F\u0440\u044F\u043C\u044B\u0435 \u0443\u0433\u043B\u044B: \u0440\u0430\u0434\u0438\u0443\u0441 \u043E\u0434\u0438\u043D \u0438 \u043F\u043E\u0447\u0442\u0438 \u043D\u0443\u043B\u0435\u0432\u043E\u0439 */
+    --radius: 1px;
 }
 
 body[data-theme="light"] {
-    /* \u0421\u0432\u0435\u0442\u043B\u0430\u044F \u0442\u0435\u043C\u0430 \u2014 \u043C\u0435\u043D\u0435\u0435 \u043E\u0441\u043B\u0435\u043F\u0438\u0442\u0435\u043B\u044C\u043D\u0430\u044F */
-    --background: oklch(0.955 0.006 260);
-    --foreground: oklch(0.2 0.012 260);
-    --card: oklch(0.97 0.005 260);
-    --card-hover: oklch(0.935 0.008 260);
-    --popover: oklch(0.985 0.005 260);
-    --primary: oklch(0.52 0.22 277);
-    --primary-foreground: white;
-    --primary-soft: oklch(0.52 0.22 277 / 0.11);
-    --secondary: oklch(0.925 0.008 260);
-    --muted: oklch(0.925 0.008 260);
-    --muted-fg: oklch(0.5 0.018 260);
-    --accent: oklch(0.905 0.01 260);
-    --border: oklch(0.2 0.01 260 / 10%);
-    --input: oklch(0.2 0.01 260 / 12%);
-    --sidebar: oklch(0.945 0.006 260);
+    /* \u0411\u0443\u043C\u0430\u0433\u0430: \u043D\u0435 \u0431\u0435\u043B\u0430\u044F, \u0430 \u0442\u0451\u043F\u043B\u0430\u044F */
+    --background: oklch(0.935 0.008 82);
+    --foreground: oklch(0.25 0.012 70);
+    --ink: oklch(0.285 0.026 45);
+    --ink-fg: oklch(0.955 0.01 80);
+    --card: oklch(0.958 0.006 82);
+    --card-hover: oklch(0.915 0.01 82);
+    --popover: oklch(0.97 0.005 82);
+    --primary: oklch(0.47 0.1 40);
+    --primary-foreground: oklch(0.96 0.01 80);
+    --primary-soft: oklch(0.47 0.1 40 / 0.12);
+    --secondary: oklch(0.9 0.008 82);
+    --muted: oklch(0.9 0.008 82);
+    --muted-fg: oklch(0.49 0.012 70);
+    --accent: oklch(0.885 0.012 82);
+    --border: oklch(0.8 0.012 78);
+    --input: oklch(0.78 0.012 78);
+    --ring: oklch(0.5 0.1 42);
+    --sidebar: oklch(0.945 0.007 82);
 }
-
 
 #mobile-panel-btn { display: none; }
 #mobile-handle { display: none; }
@@ -2380,11 +2386,12 @@ body[data-theme="light"] {
 }
 
 /* \u0424\u0438\u043B\u044C\u0442\u0440\u044B \u043A\u0430\u0440\u0442 \u2014 \u0441\u043C\u044F\u0433\u0447\u0435\u043D\u0438\u0435 \u043A\u043E\u043D\u0442\u0440\u0430\u0441\u0442\u0430 \u0438 \u044F\u0440\u043A\u043E\u0441\u0442\u0438 */
+/* \u0422\u0451\u043C\u043D\u0430\u044F \u043F\u043E\u0434\u043B\u043E\u0436\u043A\u0430: \u0442\u0430 \u0436\u0435 \u043A\u0430\u0440\u0442\u0430 OSM, \u043D\u043E \u0438\u043D\u0432\u0435\u0440\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u0430\u044F (\u0431\u0435\u0437 \u0432\u0442\u043E\u0440\u043E\u0433\u043E \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u0430) */
 .leaflet-tile-pane {
-    filter: brightness(1.15) saturate(0.75) contrast(0.88);
+    filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(0.88) saturate(0.5);
 }
 body[data-theme="light"] .leaflet-tile-pane {
-    filter: brightness(0.9) saturate(0.8) contrast(0.93);
+    filter: saturate(0.7) contrast(0.94);
 }
 
 /* \u0410\u043D\u0438\u043C\u0430\u0446\u0438\u044F \u043F\u043E\u044F\u0432\u043B\u0435\u043D\u0438\u044F \u0442\u0443\u043B\u0431\u0430\u0440\u0430 \u0440\u0438\u0441\u043E\u0432\u0430\u043D\u0438\u044F */
@@ -2399,45 +2406,31 @@ body[data-theme="light"] .leaflet-tile-pane {
     padding: 10px 14px;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.35);
-    animation: slideUp 0.2s ease;
+    border-radius: var(--radius);
 }
 
-@keyframes slideUp {
-    from { opacity: 0; transform: translateX(-50%) translateY(10px); }
-    to { opacity: 1; transform: translateX(-50%) translateY(0); }
-}
 
 .draw-toolbar button {
     padding: 8px 16px;
-    border-radius: 8px;
+    border-radius: var(--radius);
     border: 1px solid var(--border);
     background: var(--background);
     color: var(--foreground);
     font-size: 13px;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.15s;
     display: flex;
     align-items: center;
     gap: 6px;
 }
 
-.draw-toolbar button:hover {
-    background: var(--accent);
-    border-color: var(--primary);
-}
 
 .draw-toolbar button.btn-finish {
     background: var(--primary);
-    color: white;
+    color: var(--ink-fg);
     border-color: var(--primary);
 }
 
-.draw-toolbar button.btn-finish:hover {
-    opacity: 0.9;
-}
 
 /* \u0421\u043A\u0440\u044B\u0432\u0430\u0435\u043C \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0439 \u0443\u0436\u0430\u0441\u043D\u044B\u0439 \u0442\u0443\u043B\u0431\u0430\u0440 Leaflet Draw */
 .leaflet-draw-actions {
@@ -2445,65 +2438,58 @@ body[data-theme="light"] .leaflet-tile-pane {
 }
 
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
     background: var(--background);
     color: var(--foreground);
     overflow: hidden;
     height: 100vh;
     font-size: 14px;
     -webkit-font-smoothing: antialiased;
-    transition: background 0.3s, color 0.3s;
 }
 
 #app { display: flex; height: 100vh; width: 100vw; }
 
-#rail {
-    width: 64px; background: var(--sidebar);
-    border-right: 1px solid var(--border);
-    display: flex; flex-direction: column; align-items: center;
-    padding: 16px 0; flex-shrink: 0;
+/* \u041D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F \u0436\u0438\u0432\u0451\u0442 \u0432 \u0448\u0430\u043F\u043A\u0435: \u043D\u0438\u043A\u0430\u043A\u043E\u0439 \u0432\u0435\u0440\u0442\u0438\u043A\u0430\u043B\u044C\u043D\u043E\u0439 \u043F\u043E\u043B\u043E\u0441\u044B \u0441\u043B\u0435\u0432\u0430. */
+.header-nav {
+    display: flex; align-items: center; gap: 2px;
+    margin-left: 18px; margin-right: auto;
+    border-left: 1px solid var(--border); padding-left: 12px;
 }
-.rail-logo {
-    width: 36px; height: 36px; border-radius: 10px;
-    background: var(--primary-soft); color: var(--primary);
-    border: 1px solid oklch(0.58 0.21 277 / 0.25);
+.nav-btn {
+    width: 32px; height: 32px; border: none; background: transparent;
+    color: var(--muted-fg); border-radius: var(--radius); cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 16px;
-    font-family: 'SF Mono', Monaco, monospace;
 }
-.rail-nav { margin-top: 24px; flex: 1; width: 100%; padding: 0 8px; display: flex; flex-direction: column; gap: 4px; }
-.rail-btn {
-    width: 100%; height: 44px; border: none; background: transparent;
-    color: var(--muted-fg); border-radius: 10px; cursor: pointer;
-    display: flex; align-items: center; justify-content: center;
-    transition: all 0.15s;
+.nav-btn.active { background: var(--accent); color: var(--foreground); }
+.nav-btn .ic { width: 17px; height: 17px; }
+.brand-mark {
+    width: 24px; height: 24px; border: 1px solid var(--primary);
+    color: var(--primary); display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+    font-family: ui-monospace, 'Courier New', monospace;
 }
-.rail-btn:hover { background: var(--accent); color: var(--foreground); }
-.rail-btn.active { background: var(--primary); color: var(--primary-foreground); }
-.rail-btn svg { width: 18px; height: 18px; }
-.rail-bottom { width: 100%; padding: 0 8px; border-top: 1px solid var(--border); padding-top: 12px; }
 
 #main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 
 #header {
-    height: 56px; background: var(--card);
+    height: 54px; background: var(--card);
     border-bottom: 1px solid var(--border);
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 0 20px; flex-shrink: 0;
+    display: flex; align-items: center;
+    padding: 0 16px 0 14px; flex-shrink: 0;
 }
 .header-left { display: flex; align-items: center; gap: 12px; }
 .header-title {
-    font-size: 13px; font-weight: 600; letter-spacing: 0.5px;
+    font-size: 14px; font-weight: 600; letter-spacing: 1.2px;
     text-transform: uppercase; color: var(--foreground);
 }
 .header-badge {
-    padding: 2px 8px; border-radius: 6px;
+    padding: 2px 8px; border-radius: var(--radius);
     background: var(--primary-soft); color: var(--primary);
     border: 1px solid oklch(0.58 0.21 277 / 0.2);
     font-size: 10px; font-weight: 600;
-    font-family: 'SF Mono', Monaco, monospace;
+    font-family: ui-monospace, 'Courier New', monospace;
 }
-.header-right { display: flex; align-items: center; gap: 14px; }
+.header-right { display: flex; align-items: center; gap: 12px; }
 
 .search-box { position: relative; width: 280px; z-index: 10001; }
 .search-icon {
@@ -2511,34 +2497,31 @@ body {
     width: 14px; height: 14px; color: var(--muted-fg);
 }
 #search-input {
-    width: 100%; height: 34px; border-radius: 8px;
+    width: 100%; height: 34px; border-radius: var(--radius);
     border: 1px solid var(--border); background: var(--background);
     color: var(--foreground); padding: 0 12px 0 36px;
-    font-size: 13px; outline: none; transition: border 0.15s;
+    font-size: 13px; outline: none;
 }
 #search-input:focus { border-color: var(--primary); }
 #search-results {
     position: absolute; top: 40px; left: 0; right: 0;
     background: var(--popover); border: 1px solid var(--border);
-    border-radius: 8px; max-height: 320px; overflow-y: auto;
-    z-index: 10000; box-shadow: 0 12px 40px rgba(0,0,0,0.6);
+    border-radius: var(--radius); max-height: 320px; overflow-y: auto;
+    z-index: 10000;
 }
 .leaflet-pane { z-index: 100 !important; }
 .leaflet-top, .leaflet-bottom { z-index: 200 !important; }
 .search-item { padding: 10px 14px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border); }
-.search-item:hover { background: var(--accent); }
 
 #theme-toggle {
     width: 34px; height: 34px;
     background: var(--background);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     color: var(--muted-fg);
     cursor: pointer;
     display: flex; align-items: center; justify-content: center;
-    transition: all 0.15s;
 }
-#theme-toggle:hover { background: var(--accent); color: var(--foreground); border-color: var(--primary); }
 #theme-toggle svg { width: 16px; height: 16px; }
 #theme-toggle .icon-light { display: none; }
 body[data-theme="light"] #theme-toggle .icon-dark { display: none; }
@@ -2563,12 +2546,11 @@ body[data-theme="light"] #theme-toggle .icon-light { display: block; }
 }
 
 #profile-trigger {
-    width: 34px; height: 34px; border-radius: 50%;
+    width: 34px; height: 34px; border-radius: var(--radius);
     background: var(--primary); color: var(--primary-foreground);
     display: flex; align-items: center; justify-content: center;
-    cursor: pointer; transition: opacity 0.15s;
+    cursor: pointer;
 }
-#profile-trigger:hover { opacity: 0.85; }
 #profile-trigger svg { width: 16px; height: 16px; }
 
 #workspace { flex: 1; display: flex; min-height: 0; }
@@ -2578,8 +2560,8 @@ body[data-theme="light"] #theme-toggle .icon-light { display: block; }
 
 #map-legend {
     position: absolute; bottom: 16px; left: 16px; z-index: 400;
-    background: var(--card); backdrop-filter: blur(10px);
-    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border); border-radius: var(--radius);
     padding: 10px 14px; pointer-events: none;
     opacity: 0.95;
 }
@@ -2591,22 +2573,20 @@ body[data-theme="light"] #theme-toggle .icon-light { display: block; }
 .legend-items { display: flex; gap: 12px; font-size: 11px; }
 .legend-items span { display: flex; align-items: center; gap: 5px; }
 .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
-.legend-dot.high { background: var(--primary); }
+.legend-dot.high { background: var(--ink); }
 .legend-dot.mid { background: var(--warning); }
 .legend-dot.low { background: var(--muted-fg); }
 
 #resizer {
     width: 4px; background: var(--border); cursor: col-resize;
-    position: relative; flex-shrink: 0; transition: background 0.15s;
+    position: relative; flex-shrink: 0;
 }
-#resizer:hover, #resizer.active { background: var(--primary); }
 .resizer-handle {
     position: absolute; top: 50%; left: 50%;
     transform: translate(-50%, -50%);
     width: 3px; height: 50px; background: var(--muted-fg);
-    border-radius: 2px; opacity: 0.5; transition: opacity 0.15s;
+    border-radius: var(--radius); opacity: 0.5;
 }
-#resizer:hover .resizer-handle { opacity: 1; background: var(--primary); }
 
 #sidebar {
     width: 400px; min-width: 360px; max-width: 760px;
@@ -2617,22 +2597,17 @@ body[data-theme="light"] #theme-toggle .icon-light { display: block; }
 #scores-panel { display: flex; flex-direction: column; gap: 12px; }
 .score-card {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 12px; padding: 16px;
-    transition: background 0.2s;
-}
-.score-card:hover {
-    background: var(--card-hover);
+    border-radius: var(--radius); padding: 16px;
 }
 body[data-theme="light"] .score-card {
-    box-shadow: 0 1px 3px rgba(0,0,0,0.06);
 }
 
 .score-overall {
-    background: linear-gradient(135deg, var(--primary), oklch(0.48 0.22 290));
-    border: none; color: #fff;
+    background: var(--ink);
+    border: none; color: var(--ink-fg);
 }
-.score-overall .score-label { color: rgba(255,255,255,0.85); }
-.score-overall .score-big { color: #fff; }
+.score-overall .score-label { color: oklch(0.9 0.01 80 / 0.8); }
+.score-overall .score-big { color: var(--ink-fg); }
 .score-label {
     font-size: 11px; font-weight: 600;
     text-transform: uppercase; letter-spacing: 0.5px;
@@ -2644,18 +2619,17 @@ body[data-theme="light"] .score-card {
 .metrics-grid { display: flex; flex-direction: column; gap: 8px; }
 .metric-row {
     display: flex; align-items: center; gap: 10px;
-    padding: 8px 10px; border-radius: 8px;
-    cursor: pointer; transition: background 0.15s;
+    padding: 8px 10px; border-radius: var(--radius);
+    cursor: pointer;
 }
-.metric-row:hover { background: var(--card-hover); }
 .metric-row.active { background: var(--primary-soft); }
 .metric-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .metric-label { flex: 1; font-size: 13px; color: var(--foreground); }
-.metric-bar-bg { width: 60px; height: 4px; background: var(--secondary); border-radius: 2px; overflow: hidden; }
-.metric-bar-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+.metric-bar-bg { width: 60px; height: 4px; background: var(--secondary); border-radius: var(--radius); overflow: hidden; }
+.metric-bar-fill { height: 100%; border-radius: var(--radius); }
 .metric-value {
     font-size: 12px; font-weight: 600; color: var(--foreground);
-    width: 30px; text-align: right; font-family: 'SF Mono', Monaco, monospace;
+    width: 30px; text-align: right; font-family: ui-monospace, 'Courier New', monospace;
 }
 
 #actions-panel { display: flex; flex-direction: column; gap: 8px; }
@@ -2663,44 +2637,38 @@ body[data-theme="light"] .score-card {
 
 .btn-primary, .btn-primary-sm {
     background: var(--primary); color: var(--primary-foreground);
-    border: none; border-radius: 8px; cursor: pointer;
-    font-weight: 600; transition: opacity 0.15s;
+    border: none; border-radius: var(--radius); cursor: pointer;
+    font-weight: 600;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
 }
 .btn-primary { padding: 10px 16px; font-size: 14px; width: 100%; }
 .btn-primary-sm { padding: 6px 14px; font-size: 12px; }
-.btn-primary:hover, .btn-primary-sm:hover { opacity: 0.9; }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn-outline {
     background: transparent; color: var(--foreground);
-    border: 1px solid var(--border); border-radius: 8px;
+    border: 1px solid var(--border); border-radius: var(--radius);
     padding: 9px 14px; font-size: 13px; cursor: pointer;
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    transition: all 0.15s;
 }
-.btn-outline:hover { background: var(--accent); border-color: var(--primary); }
 
 .btn-ghost {
     background: transparent; color: var(--muted-fg);
-    border: 1px solid var(--border); border-radius: 6px;
+    border: 1px solid var(--border); border-radius: var(--radius);
     padding: 5px 12px; font-size: 12px; cursor: pointer;
 }
-.btn-ghost:hover { background: var(--accent); color: var(--foreground); }
 
 .btn-chip {
-    padding: 6px 12px; border-radius: 16px;
+    padding: 6px 12px; border-radius: var(--radius);
     border: 1px solid var(--border); background: var(--card);
     color: var(--muted-fg); font-size: 12px; cursor: pointer;
-    transition: all 0.15s;
 }
-.btn-chip:hover { background: var(--primary-soft); border-color: var(--primary); color: var(--foreground); }
 
 .btn-primary svg, .btn-outline svg { width: 14px; height: 14px; }
 
 #chat-section {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 12px; display: flex; flex-direction: column;
+    border-radius: var(--radius); display: flex; flex-direction: column;
     flex: 1; min-height: 320px; overflow: hidden;
 }
 .chat-section-header {
@@ -2720,38 +2688,23 @@ body[data-theme="light"] .score-card {
     flex: 1; overflow-y: auto; padding: 12px;
     display: flex; flex-direction: column; gap: 10px;
 }
-.message { animation: fadeIn 0.25s ease; max-width: 90%; }
-@keyframes fadeIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
-}
+.message { max-width: 90%; }
 .msg-assistant {
-    background: var(--secondary); border-radius: 10px 10px 10px 4px;
+    background: var(--secondary); border-radius: var(--radius);
     padding: 11px 13px; font-size: 13px; line-height: 1.5;
     align-self: flex-start;
 }
 .msg-user {
     background: var(--primary); color: var(--primary-foreground);
-    border-radius: 10px 10px 4px 10px; padding: 11px 13px;
+    border-radius: var(--radius); padding: 11px 13px;
     font-size: 13px; align-self: flex-end;
 }
 body[data-theme="light"] #chat-messages .msg-user {
-    color: white;
+    color: var(--ink-fg);
 }
 .msg-loading {
-    background: var(--secondary); border-radius: 10px 10px 10px 4px;
-    padding: 12px 14px; display: inline-flex; align-items: center; gap: 4px;
-    align-self: flex-start;
-}
-.msg-loading .dot {
-    width: 6px; height: 6px; border-radius: 50%;
-    background: var(--primary); animation: typing 1.2s infinite;
-}
-.msg-loading .dot:nth-child(2) { animation-delay: 0.2s; }
-.msg-loading .dot:nth-child(3) { animation-delay: 0.4s; }
-@keyframes typing {
-    0%, 60%, 100% { opacity: 0.3; transform: scale(0.8); }
-    30% { opacity: 1; transform: scale(1.2); }
+    background: var(--secondary); padding: 10px 12px;
+    font-size: 12px; color: var(--muted-fg);
 }
 
 .chat-input-box {
@@ -2760,13 +2713,13 @@ body[data-theme="light"] #chat-messages .msg-user {
 }
 #chat-input {
     flex: 1; background: var(--background); border: 1px solid var(--border);
-    border-radius: 8px; padding: 8px 12px;
+    border-radius: var(--radius); padding: 8px 12px;
     color: var(--foreground); font-size: 13px; outline: none;
 }
 #chat-input:focus { border-color: var(--primary); }
 #send-btn {
     width: 32px; height: 32px; background: var(--primary);
-    border: none; border-radius: 8px; color: var(--primary-foreground);
+    border: none; border-radius: var(--radius); color: var(--primary-foreground);
     cursor: pointer; display: flex; align-items: center; justify-content: center;
 }
 #send-btn svg { width: 14px; height: 14px; }
@@ -2778,24 +2731,23 @@ body[data-theme="light"] #chat-messages .msg-user {
 }
 .modal-bg {
     position: absolute; top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0,0,0,0.7); backdrop-filter: blur(6px);
+    background: rgba(0,0,0,0.7);
 }
 .modal-box {
     position: relative; z-index: 1; background: var(--card);
-    border: 1px solid var(--border); border-radius: 16px;
+    border: 1px solid var(--border); border-radius: var(--radius);
     padding: 32px 28px; max-width: 420px; width: 90%;
-    text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    text-align: center;
 }
 .modal-box h2 { font-size: 20px; font-weight: 700; margin-bottom: 6px; color: var(--foreground); }
 .modal-sub, .modal-box p { font-size: 13px; color: var(--muted-fg); margin-bottom: 16px; }
 .modal-icon { font-size: 44px; margin-bottom: 12px; }
 .modal-close {
     position: absolute; top: 14px; right: 14px;
-    width: 30px; height: 30px; border-radius: 50%;
+    width: 30px; height: 30px; border-radius: var(--radius);
     border: none; background: var(--accent); color: var(--foreground);
     font-size: 18px; cursor: pointer;
 }
-.modal-close:hover { background: var(--card-hover); }
 .modal-actions { display: flex; gap: 8px; justify-content: center; }
 .modal-actions button { padding: 9px 20px; width: auto; }
 
@@ -2812,13 +2764,11 @@ body[data-theme="light"] #chat-messages .msg-user {
 .btn-social {
     width: 100%; padding: 10px 16px; margin-bottom: 8px;
     background: var(--secondary); border: 1px solid var(--border);
-    border-radius: 10px; color: var(--foreground); font-size: 14px;
+    border-radius: var(--radius); color: var(--foreground); font-size: 14px;
     cursor: pointer; display: flex; align-items: center; gap: 12px;
-    transition: background 0.15s;
 }
-.btn-social:hover { background: var(--accent); }
 .social-icon {
-    width: 24px; height: 24px; border-radius: 50%; color: #fff;
+    width: 24px; height: 24px; border-radius: var(--radius); color: var(--ink-fg);
     display: flex; align-items: center; justify-content: center;
     font-weight: 700; font-size: 13px; flex-shrink: 0;
 }
@@ -2831,7 +2781,7 @@ body[data-theme="light"] #chat-messages .msg-user {
 .auth-input {
     width: 100%; padding: 10px 14px; margin-bottom: 8px;
     background: var(--background); border: 1px solid var(--border);
-    border-radius: 8px; color: var(--foreground);
+    border-radius: var(--radius); color: var(--foreground);
     font-size: 14px; outline: none;
 }
 .auth-input:focus { border-color: var(--primary); }
@@ -2841,12 +2791,11 @@ body[data-theme="light"] #chat-messages .msg-user {
     background: none; border: none; color: var(--muted-fg);
     cursor: pointer; font-size: 13px; text-decoration: underline; margin-top: 12px;
 }
-.btn-link:hover { color: var(--foreground); }
 
 #city-input {
     width: 100%; padding: 10px 14px;
     background: var(--background); border: 1px solid var(--border);
-    border-radius: 8px; color: var(--foreground);
+    border-radius: var(--radius); color: var(--foreground);
     margin-bottom: 8px; outline: none;
 }
 
@@ -2858,7 +2807,7 @@ body[data-theme="light"] #chat-messages .msg-user {
 
 .report-content {
     position: relative; z-index: 1; background: var(--card);
-    border-radius: 16px; padding: 28px;
+    border-radius: var(--radius); padding: 28px;
     max-width: 860px; width: 92%; max-height: 88vh; overflow-y: auto;
 }
 .report-content h2 {
@@ -2870,27 +2819,26 @@ body[data-theme="light"] #chat-messages .msg-user {
 #report-charts { display: flex; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
 .chart-box {
     flex: 1; min-width: 280px; height: 260px;
-    background: var(--secondary); border-radius: 10px; padding: 12px;
+    background: var(--secondary); border-radius: var(--radius); padding: 12px;
 }
 .chart-box-full {
     width: 100%; height: 240px; background: var(--secondary);
-    border-radius: 10px; padding: 12px; margin-bottom: 16px;
+    border-radius: var(--radius); padding: 12px; margin-bottom: 16px;
 }
 #report-text { font-size: 14px; line-height: 1.6; color: var(--foreground); }
 
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--muted-fg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius); }
 
 /* \u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u043D\u044B\u0439 \u044F\u0440\u043B\u044B\u043A FREE - \u0447\u0435\u0442\u043A\u0438\u0439 \u0438 \u043A\u043E\u043D\u0442\u0440\u0430\u0441\u0442\u043D\u044B\u0439 */
 .btn-tag {
     margin-left: 8px;
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius);
     font-size: 9px;
     font-weight: 700;
-    font-family: 'SF Mono', Monaco, monospace;
+    font-family: ui-monospace, 'Courier New', monospace;
     letter-spacing: 0.5px;
 }
 .tag-free {
@@ -2900,18 +2848,15 @@ body[data-theme="light"] #chat-messages .msg-user {
     font-weight: 800;
 }
 .tag-pro {
-    background: linear-gradient(135deg, #feca57, #ff6b6b);
+    background: var(--primary);
     color: #000;
 }
 #analyze-pro-btn {
     border-color: oklch(0.7 0.18 50);
     color: var(--foreground);
 }
-#analyze-pro-btn:hover {
-    background: oklch(0.7 0.18 50 / 0.1);
-}
 .density-card {
-    background: linear-gradient(135deg, var(--card), var(--secondary));
+    background: var(--card);
 }
 
 .spinning {
@@ -2934,7 +2879,7 @@ body[data-theme="light"] #chat-messages .msg-user {
 }
 .opt-section {
     background: var(--secondary);
-    border-radius: 10px;
+    border-radius: var(--radius);
     padding: 12px 14px;
     margin: 12px 0;
 }
@@ -2958,17 +2903,15 @@ body[data-theme="light"] #chat-messages .msg-user {
     cursor: pointer;
     font-size: 13px;
     color: var(--foreground);
-    border-radius: 6px;
-    transition: background 0.1s;
+    border-radius: var(--radius);
 }
-.opt-cat-grid label:hover { background: var(--accent); }
 .opt-cat-grid input { margin-right: 8px; }
 
 .opt-toggle {
     display: flex;
     background: var(--background);
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: var(--radius);
     padding: 4px;
     gap: 4px;
     margin-bottom: 4px;
@@ -2979,11 +2922,10 @@ body[data-theme="light"] #chat-messages .msg-user {
     border: none;
     background: transparent;
     color: var(--muted-fg);
-    border-radius: 7px;
+    border-radius: var(--radius);
     cursor: pointer;
     font-size: 13px;
     font-weight: 600;
-    transition: all 0.15s;
     text-align: left;
 }
 .opt-toggle-btn.active {
@@ -3010,16 +2952,11 @@ body[data-theme="light"] #chat-messages .msg-user {
 .history-item {
     background: var(--secondary);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     padding: 10px 12px;
-    transition: all 0.15s;
     display: flex;
     align-items: center;
     gap: 8px;
-}
-.history-item:hover {
-    background: var(--accent);
-    border-color: var(--primary);
 }
 .history-item-title {
     font-size: 13px;
@@ -3042,24 +2979,14 @@ body[data-theme="light"] #chat-messages .msg-user {
     color: var(--muted-fg);
     width: 24px;
     height: 24px;
-    border-radius: 6px;
+    border-radius: var(--radius);
     cursor: pointer;
     font-size: 18px;
     line-height: 1;
     display: flex;
     align-items: center; justify-content: center;
     flex-shrink: 0;
-    transition: all 0.15s;
     opacity: 0.5;
-}
-.history-item:hover .history-item-del {
-    opacity: 1;
-}
-.history-item-del:hover {
-    background: var(--destructive);
-    color: #fff;
-    border-color: var(--destructive);
-    opacity: 1;
 }
 .history-empty {
     text-align: center;
@@ -3084,7 +3011,8 @@ body[data-theme="light"] #chat-messages .msg-user {
         flex-direction: column;
     }
 
-    #rail { display: none; }
+    #header-nav { display: none; }
+    .header-nav { display: none; }
     #sidebar { display: none !important; }
     #resizer { display: none !important; }
 
@@ -3125,7 +3053,6 @@ body[data-theme="light"] #chat-messages .msg-user {
     margin: 0 8px;
     height: 36px;
     flex: 0 0 36px;
-    transition: all 0.2s ease;
     z-index: 1200;
 }
 
@@ -3140,7 +3067,7 @@ body[data-theme="light"] #chat-messages .msg-user {
     padding: 0;
     color: transparent;
     cursor: pointer;
-    border-radius: 9px;
+    border-radius: var(--radius);
 }
 
 #search-input::placeholder {
@@ -3165,7 +3092,6 @@ body[data-theme="light"] #chat-messages .msg-user {
     color: var(--foreground);
     cursor: text;
     background: var(--popover);
-    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
 }
 
 .search-box.search-open #search-input::placeholder {
@@ -3232,16 +3158,14 @@ body[data-theme="light"] #chat-messages .msg-user {
     width: 30px;
     height: 84px;
     background: var(--primary);
-    border-radius: 42px 0 0 42px;
+    border-radius: var(--radius);
     display: flex;
     align-items: center;
     justify-content: center;
     z-index: 999;
-    box-shadow: -6px 0 20px rgba(0,0,0,0.35);
     cursor: pointer;
-    color: #fff;
+    color: var(--ink-fg);
     touch-action: none;
-    transition: transform 0.2s;
 }
 
 #mobile-handle:active {
@@ -3275,7 +3199,6 @@ body[data-theme="light"] #chat-messages .msg-user {
     border-top-right-radius: 20px;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 -10px 40px rgba(0,0,0,0.6);
     overflow: hidden;
 }
 
@@ -3303,14 +3226,13 @@ body[data-theme="light"] #chat-messages .msg-user {
         height: 34px;
         background: var(--background);
         border: 1px solid var(--border);
-        border-radius: 8px;
+        border-radius: var(--radius);
         color: var(--muted-fg);
         cursor: pointer;
         align-items: center;
         justify-content: center;
         flex-shrink: 0;
     }
-    #help-btn:hover { background: var(--accent); color: var(--foreground); border-color: var(--primary); }
     #help-btn svg { width: 16px; height: 16px; }
 }
 
@@ -3344,9 +3266,6 @@ body[data-theme="light"] #chat-messages .msg-user {
     justify-content: center;
     padding: 4px;
 }
-.btn-toggle-pw:hover {
-    color: var(--foreground);
-}
 .btn-toggle-pw svg {
     width: 18px;
     height: 18px;
@@ -3371,13 +3290,8 @@ body[data-theme="light"] #chat-messages .msg-user {
     align-items: center;
     justify-content: center;
     padding: 6px;
-    border-radius: 50%;
-    transition: color 0.15s, background 0.15s;
+    border-radius: var(--radius);
     position: relative;
-}
-.info-tooltip-trigger:hover {
-    color: var(--primary);
-    background: var(--primary-soft);
 }
 .info-tooltip-trigger svg {
     width: 18px;
@@ -3394,21 +3308,15 @@ body[data-theme="light"] #chat-messages .msg-user {
     background: var(--popover);
     color: var(--foreground);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius);
     font-size: 11px;
     line-height: 1.4;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
     pointer-events: none;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 0.2s, visibility 0.2s;
     z-index: 10000;
     font-weight: normal;
     text-transform: none;
-}
-.info-tooltip-trigger:hover::after {
-    opacity: 1;
-    visibility: visible;
 }
 
 
@@ -3421,17 +3329,15 @@ body[data-theme="light"] #chat-messages .msg-user {
     margin-top: 8px; align-self: flex-start;
     background: rgba(255,255,255,0.15);
     border: 1px solid rgba(255,255,255,0.25);
-    color: #fff; font-size: 11px; padding: 4px 10px;
-    border-radius: 6px; cursor: pointer; transition: background 0.15s;
+    color: var(--ink-fg); font-size: 11px; padding: 4px 10px;
+    border-radius: var(--radius); cursor: pointer;
 }
-.btn-density-details:hover { background: rgba(255,255,255,0.28); }
 
 .density-details-popup {
     display: none; position: absolute; top: 100%; right: 0;
     margin-top: 6px; width: 240px;
     background: var(--popover); border: 1px solid var(--border);
-    border-radius: 10px; padding: 10px 12px;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    border-radius: var(--radius); padding: 10px 12px;
     z-index: 500; color: var(--foreground);
 }
 .density-popup-title {
@@ -3451,20 +3357,14 @@ body[data-theme="light"] #chat-messages .msg-user {
 
 
 .combined-card {
-    background: linear-gradient(135deg, var(--primary), oklch(0.48 0.22 290)) !important;
+    background: var(--ink) !important;
     border: none !important;
-    color: #fff !important;
-    transition: none !important;
-}
-.combined-card:hover {
-    background: linear-gradient(135deg, var(--primary), oklch(0.48 0.22 290)) !important;
-    transform: none !important;
+    color: var(--ink-fg) !important;
 }
 .combined-card .score-big,
 .combined-card .score-sub,
 .combined-card .score-label,
 .combined-card .btn-density-details {
-    transition: none !important;
 }
 
 
@@ -3498,7 +3398,7 @@ input {
   border: 1px solid oklch(0.65 0.22 25 / 0.22);
   color: oklch(0.78 0.18 25);
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   margin: 8px 0;
   min-height: auto;
   display: none;
@@ -3510,8 +3410,8 @@ input {
 
 /* \u041E\u0448\u0438\u0431\u043A\u0438 \u0432 \u0447\u0430\u0442\u0435 */
 .msg-assistant.msg-error {
-  border-left: 3px solid var(--destructive);
-  background: oklch(0.65 0.22 25 / 0.12);
+  border: 1px solid var(--destructive);
+  background: oklch(0.65 0.22 25 / 0.1);
 }
 
 .analyze-toolbar {
@@ -3526,9 +3426,7 @@ input {
     padding: 10px 12px;
     background: var(--card);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
-    animation: slideUp 0.2s ease;
+    border-radius: var(--radius);
 }
 
 .analyze-toolbar .btn-primary,
@@ -3577,22 +3475,21 @@ input {
 #map-freshness {
     position: absolute; top: 16px; left: 16px; z-index: 450;
     max-width: 330px;
-    background: var(--card); backdrop-filter: blur(10px);
-    border: 1px solid var(--border); border-radius: 10px;
+    background: var(--card);
+    border: 1px solid var(--border); border-radius: var(--radius);
     padding: 10px 12px;
-    box-shadow: 0 8px 28px rgba(0,0,0,0.25);
     font-size: 12px; color: var(--foreground);
 }
 
 .freshness-top { display: flex; align-items: center; gap: 8px; }
 .freshness-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.freshness-dot.live { background: var(--success); box-shadow: 0 0 0 3px oklch(0.68 0.18 145 / 0.18); }
+.freshness-dot.live { background: var(--success); }
 .freshness-dot.cached { background: var(--primary); }
 .freshness-dot.stale { background: var(--warning); }
 .freshness-age { font-weight: 600; font-size: 12px; }
 .freshness-src {
     margin-left: auto; font-size: 10px; color: var(--muted-fg);
-    font-family: 'SF Mono', Monaco, monospace; text-transform: uppercase;
+    font-family: ui-monospace, 'Courier New', monospace; text-transform: uppercase;
     letter-spacing: 0.3px;
 }
 .freshness-changes {
@@ -3603,20 +3500,18 @@ input {
     margin-top: 8px; width: 100%;
     background: var(--primary-soft); color: var(--primary);
     border: 1px solid oklch(0.58 0.21 277 / 0.25);
-    border-radius: 7px; padding: 5px 10px;
+    border-radius: var(--radius); padding: 5px 10px;
     font-size: 11px; font-weight: 600; cursor: pointer;
-    transition: background 0.15s;
 }
-.freshness-refresh:hover { background: oklch(0.58 0.21 277 / 0.28); }
 
 /* \u0411\u043B\u043E\u043A \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439 (\u0432 \u043E\u0442\u0447\u0451\u0442\u0435 \u0438 \u0432 \u0448\u0442\u043E\u0440\u043A\u0435) */
 .changes-card {
     background: var(--card); border: 1px solid var(--border);
-    border-radius: 12px; padding: 14px 16px; margin-bottom: 16px;
+    border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px;
 }
 .changes-head { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
 .changes-stat {
-    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: var(--radius);
     border: 1px solid var(--border);
 }
 .changes-stat.new { color: var(--success); background: oklch(0.68 0.18 145 / 0.12); border-color: oklch(0.68 0.18 145 / 0.25); }
@@ -3638,17 +3533,13 @@ input {
 .alerts-grid { display: flex; flex-direction: column; gap: 8px; }
 .alert-card {
     background: var(--secondary); border: 1px solid var(--border);
-    border-left: 3px solid var(--primary);
-    border-radius: 10px; padding: 10px 12px;
+    border-radius: var(--radius); padding: 10px 12px;
 }
-.alert-card.alert-closed_forever, .alert-card.alert-closed_now { border-left-color: var(--destructive); }
-.alert-card.alert-hidden_gem { border-left-color: var(--success); }
-.alert-card.alert-tourist_trap { border-left-color: var(--warning); }
 .alert-title { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
 .alert-detail { font-size: 11px; color: var(--muted-fg); line-height: 1.45; }
 .alert-names { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
 .alert-names span {
-    font-size: 10px; padding: 2px 7px; border-radius: 999px;
+    font-size: 10px; padding: 2px 7px; border-radius: var(--radius);
     background: var(--card); border: 1px solid var(--border); color: var(--foreground);
 }
 .score-alerts { display: flex; flex-direction: column; gap: 8px; }
@@ -3656,7 +3547,7 @@ input {
 /* \u0421\u0442\u0430\u0442\u0443\u0441\u044B \u0432 \u043A\u0430\u0440\u0442\u043E\u0447\u043A\u0435 \u043C\u0435\u0442\u0440\u0438\u043A */
 .score-status-card .status-row { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 6px; }
 .status-chip {
-    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
+    font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: var(--radius);
     border: 1px solid var(--border);
 }
 .status-chip.open { color: var(--success); background: oklch(0.68 0.18 145 / 0.1); }
@@ -3669,14 +3560,8 @@ input {
     position: relative; z-index: 1;
     width: 440px; max-width: 92vw; height: 100%;
     margin-left: auto;
-    background: var(--card); border-left: 1px solid var(--border);
+    background: var(--card); border: 1px solid var(--border);
     display: flex; flex-direction: column;
-    animation: drawerIn 0.22s ease;
-}
-@keyframes drawerIn { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-.drawer-head {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 16px 18px; border-bottom: 1px solid var(--border);
 }
 .drawer-head h2 { font-size: 16px; font-weight: 700; color: var(--foreground); }
 .drawer-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
@@ -3690,19 +3575,188 @@ input {
 .watch-list { display: flex; flex-direction: column; gap: 8px; }
 .watch-item {
     background: var(--secondary); border: 1px solid var(--border);
-    border-radius: 10px; padding: 10px 12px;
+    border-radius: var(--radius); padding: 10px 12px;
 }
 .watch-city { font-size: 13px; font-weight: 600; }
 .watch-meta { font-size: 11px; color: var(--muted-fg); margin-top: 2px; }
 .digest-zone { border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 10px; }
 .digest-row { display: flex; gap: 8px; font-size: 11px; color: var(--muted-fg); margin-top: 5px; line-height: 1.4; }
-.digest-date { color: var(--primary); font-family: 'SF Mono', Monaco, monospace; flex-shrink: 0; }
+.digest-date { color: var(--primary); font-family: ui-monospace, 'Courier New', monospace; flex-shrink: 0; }
 
 /* \u0421\u0442\u0440\u043E\u043A\u0430 \u0441 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u0430\u043C\u0438 \u0441\u043A\u0440\u0430\u043F\u0435\u0440\u0430 \u0432\u043D\u0443\u0442\u0440\u0438 \u043F\u043B\u0430\u0448\u043A\u0438 \u0441\u0432\u0435\u0436\u0435\u0441\u0442\u0438 */
 .freshness-scraper {
     margin-top: 4px; font-size: 10px; color: var(--muted-fg);
-    font-family: 'SF Mono', Monaco, monospace; letter-spacing: 0.2px;
+    font-family: ui-monospace, 'Courier New', monospace; letter-spacing: 0.2px;
 }
+
+/* ============================================================
+   \u0412\u0438\u0437\u0443\u0430\u043B\u044C\u043D\u044B\u0439 \u0440\u0435\u0433\u043B\u0430\u043C\u0435\u043D\u0442 Atlas
+   ------------------------------------------------------------
+   \u041E\u0434\u0438\u043D \u0430\u043A\u0446\u0435\u043D\u0442 (\u0433\u043B\u0438\u043D\u0430), \u043F\u0440\u044F\u043C\u044B\u0435 \u0443\u0433\u043B\u044B, \u043F\u043B\u043E\u0441\u043A\u0438\u0435 \u0437\u0430\u043B\u0438\u0432\u043A\u0438, \u0431\u0435\u0437 \u0442\u0435\u043D\u0435\u0439,
+   \u0431\u0435\u0437 \u043F\u043E\u0434\u0441\u0432\u0435\u0442\u043A\u0438 \u043F\u0440\u0438 \u043D\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u0438, \u0431\u0435\u0437 \u0430\u043D\u0438\u043C\u0430\u0446\u0438\u0439 \u043A\u0440\u043E\u043C\u0435 \u0441\u043B\u0443\u0436\u0435\u0431\u043D\u043E\u0433\u043E
+   \u0441\u043F\u0438\u043D\u043D\u0435\u0440\u0430, \u0431\u0435\u0437 \u0440\u0430\u0434\u0443\u0436\u043D\u044B\u0445 \u0441\u0442\u0430\u0442\u0443\u0441\u043E\u0432. \u0412\u0441\u0451, \u0447\u0442\u043E \u0440\u0430\u043D\u044C\u0448\u0435 \u0440\u0438\u0441\u043E\u0432\u0430\u043B\u043E\u0441\u044C
+   \u0442\u0435\u043D\u044C\u044E \u0438\u043B\u0438 \u0433\u0440\u0430\u0434\u0438\u0435\u043D\u0442\u043E\u043C, \u0442\u0435\u043F\u0435\u0440\u044C \u0440\u0435\u0448\u0430\u0435\u0442\u0441\u044F \u0440\u0430\u043C\u043A\u043E\u0439 \u0438 \u043E\u0442\u0441\u0442\u0443\u043F\u043E\u043C.
+   ============================================================ */
+
+:root {
+    --radius: 1px;
+}
+
+body, button, input, textarea, select {
+    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+/* \u041F\u043B\u043E\u0441\u043A\u043E: \u043D\u0438 \u0442\u0435\u043D\u0435\u0439, \u043D\u0438 \u0440\u0430\u0437\u043C\u044B\u0442\u0438\u044F, \u043D\u0438 \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u043E\u0432 */
+* {
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+}
+*:hover {
+    transition: none !important;
+    animation: none !important;
+    transform: none !important;
+}
+
+/* \u0422\u0451\u043C\u043D\u0430\u044F \u0442\u0435\u043C\u0430: \u043F\u043E\u0434\u043B\u043E\u0436\u043A\u0430 \u043A\u0430\u0440\u0442\u044B \u0438\u043D\u0432\u0435\u0440\u0442\u0438\u0440\u0443\u0435\u0442\u0441\u044F, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043F\u043E\u0434\u043F\u0438\u0441\u0438 \u0441\u0432\u0435\u0442\u043B\u0435\u0435 */
+body[data-theme="dark"] .leaflet-container,
+body:not([data-theme="light"]) .leaflet-container {
+    background: var(--background) !important;
+}
+
+/* \u0418\u043A\u043E\u043D\u043A\u0438: \u043A\u043E\u043D\u0442\u0443\u0440, \u0440\u0430\u0437\u043C\u0435\u0440 \u043F\u043E \u043A\u043E\u043D\u0442\u0435\u043A\u0441\u0442\u0443 */
+.ic { display: block; }
+[data-icon] { display: inline-flex; align-items: center; justify-content: center; }
+#help-btn [data-icon] .ic,
+#theme-toggle [data-icon] .ic,
+#profile-trigger [data-icon] .ic,
+#auth-btn [data-icon] .ic { width: 16px; height: 16px; }
+.btn-primary [data-icon] .ic,
+.btn-outline [data-icon] .ic,
+.btn-ghost [data-icon] .ic { width: 14px; height: 14px; }
+#send-btn [data-icon] .ic { width: 14px; height: 14px; }
+.search-icon [data-icon] .ic, .search-icon .ic { width: 14px; height: 14px; }
+.modal-icon {
+    width: 34px; height: 34px; margin: 0 auto 14px;
+    border: 1px solid var(--border); color: var(--primary);
+    display: flex; align-items: center; justify-content: center;
+}
+.modal-icon .ic { width: 18px; height: 18px; }
+.btn-toggle-pw .ic { width: 15px; height: 15px; }
+
+/* \u041A\u043D\u043E\u043F\u043A\u0438: \u0440\u043E\u0432\u043D\u044B\u0439 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A, \u0440\u0430\u0437\u043B\u0438\u0447\u0438\u0435 \u0442\u043E\u043B\u044C\u043A\u043E \u0437\u0430\u043B\u0438\u0432\u043A\u043E\u0439 */
+.btn-primary, .btn-primary-sm {
+    background: var(--ink); color: var(--ink-fg);
+    border: 1px solid var(--ink);
+}
+.btn-primary-sm { padding: 6px 14px; }
+.btn-outline { border: 1px solid var(--border); }
+.btn-outline, .btn-ghost, .btn-chip, .btn-link {
+    background: transparent;
+}
+.btn-chip {
+    border: 1px solid var(--border);
+    background: var(--card);
+}
+.tag-free { background: var(--foreground); color: var(--background); }
+.tag-pro { background: var(--ink); color: var(--ink-fg); }
+.plan-badge {
+    display: inline-block; padding: 1px 7px; font-size: 10px; font-weight: 700;
+    letter-spacing: 0.6px; border: 1px solid var(--border);
+    font-family: ui-monospace, 'Courier New', monospace;
+}
+.plan-vip { border-color: var(--primary); color: var(--primary); }
+.plan-pro { background: var(--ink); color: var(--ink-fg); border-color: var(--ink); }
+
+/* \u0421\u0435\u043B\u0435\u043A\u0442\u044B \u0438 \u043F\u043E\u043B\u044F: \u0440\u0430\u043C\u043A\u0430 \u0432\u043C\u0435\u0441\u0442\u043E \u0442\u0435\u043D\u0438, \u043D\u0438\u043A\u0430\u043A\u043E\u0433\u043E \u0441\u0432\u0435\u0447\u0435\u043D\u0438\u044F \u043F\u0440\u0438 \u0444\u043E\u043A\u0443\u0441\u0435 */
+input:focus, textarea:focus, select:focus {
+    outline: none;
+    border-color: var(--primary);
+}
+::selection { background: oklch(0.62 0.098 42 / 0.35); }
+
+/* \u041A\u0430\u0440\u0442\u043E\u0447\u043A\u0438: \u0442\u043E\u043B\u044C\u043A\u043E \u0440\u0430\u043C\u043A\u0430 */
+.score-card, .chat-section, .drawer, .watch-item, .alert-card,
+.analysis-chip, .metric-row, .modal-box, .report-content {
+    border: 1px solid var(--border);
+    background: var(--card);
+}
+.score-overall {
+    background: var(--ink); color: var(--ink-fg);
+    border-color: var(--ink);
+}
+
+/* \u0421\u0430\u0439\u0434\u0431\u0430\u0440: \u0441\u043F\u043E\u043A\u043E\u0439\u043D\u044B\u0439 \u0444\u043E\u043D, \u043D\u0438\u043A\u0430\u043A\u043E\u0439 \u043A\u0430\u0440\u0443\u0441\u0435\u043B\u0438 \u043A\u0430\u0440\u0442\u043E\u0447\u0435\u043A */
+#sidebar { gap: 12px; }
+
+/* \u041F\u043B\u0430\u0448\u043A\u0430 \u0441\u0432\u0435\u0436\u0435\u0441\u0442\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 */
+#map-freshness, .freshness {
+    border: 1px solid var(--border);
+    background: var(--card);
+}
+
+/* \u0418\u043D\u0434\u0438\u043A\u0430\u0442\u043E\u0440 \u043F\u0440\u043E\u0431\u043B\u0435\u043C \u0441 \u043F\u043E\u0434\u043B\u043E\u0436\u043A\u043E\u0439 */
+#map-problem {
+    position: absolute; left: 16px; top: 16px; right: 16px; z-index: 500;
+    display: none; padding: 10px 12px; font-size: 12px; line-height: 1.45;
+    background: var(--card); color: var(--foreground);
+    border: 1px solid var(--destructive);
+}
+
+/* \u0421\u0441\u044B\u043B\u043A\u0438 \u043D\u0430 \u044E\u0440\u0438\u0434\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B */
+.legal-links {
+    display: flex; gap: 14px; flex-wrap: wrap;
+    padding: 10px 2px 2px; font-size: 11px;
+    border-top: 1px solid var(--border);
+}
+.legal-links a { color: var(--muted-fg); text-decoration: none; }
+.legal-links a:hover { color: var(--foreground); text-decoration: underline; }
+
+/* \u0421\u0442\u0440\u0430\u043D\u0438\u0446\u044B \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432 (terms.html, privacy.html) */
+.doc-page {
+    min-height: 100vh; background: var(--background); color: var(--foreground);
+    overflow-y: auto; font-size: 14px; line-height: 1.65;
+}
+.doc-wrap { max-width: 720px; margin: 0 auto; padding: 48px 20px 80px; }
+.doc-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 14px;
+    margin-bottom: 28px;
+}
+.doc-head .brand { font-size: 13px; letter-spacing: 1.4px; text-transform: uppercase; font-weight: 600; }
+.doc-head a { color: var(--muted-fg); font-size: 12px; text-decoration: none; }
+.doc-head a:hover { color: var(--foreground); text-decoration: underline; }
+.doc-wrap h1 { font-size: 26px; line-height: 1.2; margin-bottom: 6px; font-weight: 600; }
+.doc-wrap h2 { font-size: 16px; margin: 26px 0 8px; font-weight: 600; }
+.doc-wrap p, .doc-wrap li { color: var(--foreground); margin-bottom: 10px; }
+.doc-wrap ul { padding-left: 18px; }
+.doc-wrap .meta { color: var(--muted-fg); font-size: 12px; margin-bottom: 22px; }
+.doc-wrap a { color: var(--primary); }
+.doc-footer {
+    margin-top: 36px; padding-top: 14px; border-top: 1px solid var(--border);
+    display: flex; gap: 16px; font-size: 12px;
+}
+
+/* \u0412\u0441\u0442\u0443\u043F\u043B\u0435\u043D\u0438\u0435 \u0432 \u0447\u0430\u0442\u0435: \u043A\u0442\u043E \u044D\u0442\u043E \u0438 \u043E\u0442\u043A\u0443\u0434\u0430 \u0434\u0430\u043D\u043D\u044B\u0435, \u0431\u0435\u0437 \u043A\u0430\u0440\u0442\u043E\u0447\u0435\u043A \u0438 \u0438\u043A\u043E\u043D\u043E\u043A */
+.chat-intro {
+    padding: 2px 2px 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+}
+.chat-intro-mark {
+    font-size: 11px; letter-spacing: 1.6px; text-transform: uppercase;
+    color: var(--primary); font-weight: 700; margin-bottom: 4px;
+    font-family: ui-monospace, 'Courier New', monospace;
+}
+.chat-intro p {
+    margin: 0; font-size: 12px; line-height: 1.55; color: var(--muted-fg);
+}
+
+/* \u041B\u0435\u0433\u0435\u043D\u0434\u0430 \u043D\u0430 \u043A\u0430\u0440\u0442\u0435: \u0441\u0435\u0442\u043A\u0430 \u0438\u0437 \u0434\u0432\u0443\u0445 \u0441\u0442\u0440\u043E\u043A, \u0431\u0435\u0437 \u043F\u043E\u0434\u0441\u0432\u0435\u0442\u043A\u0438 */
+#map-legend { line-height: 1.5; }
+.legend-items { flex-wrap: wrap; row-gap: 4px; }
+
+/* \u0422\u0451\u043C\u043D\u0430\u044F \u0448\u0430\u043F\u043A\u0430 \u043D\u0430\u0434 \u043A\u0430\u0440\u0442\u043E\u0439 \u043D\u0435 \u0434\u043E\u043B\u0436\u043D\u0430 \u0441\u043B\u0438\u0432\u0430\u0442\u044C\u0441\u044F \u0441 \u0442\u0430\u0439\u043B\u0430\u043C\u0438 */
+#map-section { border-top: 0; }
 `,
     "type": "text/css; charset=utf-8",
     "encoding": "utf8"
@@ -3718,10 +3772,10 @@ input {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Atlas \u2014 \u041F\u043E\u0440\u0442\u0440\u0435\u0442 \u043A\u0432\u0430\u0440\u0442\u0430\u043B\u0430</title>
+    <title>Atlas. \u041F\u043E\u0440\u0442\u0440\u0435\u0442 \u043A\u0432\u0430\u0440\u0442\u0430\u043B\u0430</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=21">
+    <link rel="stylesheet" href="/css/style.css?v=22">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>
@@ -3731,53 +3785,45 @@ input {
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"><\/script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"><\/script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/script>
-    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"><\/script>
 </head>
 <body>
 <div id="app">
-    <!-- \u041B\u0435\u0432\u0430\u044F \u043D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F -->
-    <nav id="rail">
-        <div class="rail-logo">A</div>
-        <div class="rail-nav">
-            <button class="rail-btn active" title="\u041E\u0431\u0437\u043E\u0440" data-icon="compass"></button>
-            <button class="rail-btn" title="\u041A\u0430\u0440\u0442\u0430" data-icon="map"></button>
-            <button class="rail-btn" title="\u0422\u0440\u0435\u043D\u0434\u044B" data-icon="trending-up"></button>
-            <button class="rail-btn" title="\u0420\u0430\u0439\u043E\u043D\u044B" data-icon="layers"></button>
-            <button class="rail-btn" title="\u0421\u043E\u0431\u044B\u0442\u0438\u044F" data-icon="activity"></button>
-            <button class="rail-btn" id="rail-changes" title="\u0427\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C" data-icon="refresh-cw" onclick="openChanges()"></button>
-            <button class="rail-btn" id="rail-watch" title="\u041C\u043E\u0438 \u0437\u043E\u043D\u044B \u0438 \u0434\u0430\u0439\u0434\u0436\u0435\u0441\u0442" data-icon="bell" onclick="openWatchlist()"></button>
-        </div>
-
-        <div class="rail-bottom">
-            <button class="rail-btn" title="\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438" data-icon="settings"></button>
-        </div>
-    </nav>
-
-    <!-- \u041E\u0441\u043D\u043E\u0432\u043D\u0430\u044F \u043E\u0431\u043B\u0430\u0441\u0442\u044C -->
     <div id="main">
-        <!-- \u0412\u0435\u0440\u0445\u043D\u044F\u044F \u043F\u0430\u043D\u0435\u043B\u044C -->
+        <!-- \u0412\u0435\u0440\u0445\u043D\u044F\u044F \u043F\u0430\u043D\u0435\u043B\u044C: \u043D\u0430\u0432\u0438\u0433\u0430\u0446\u0438\u044F, \u043F\u043E\u0438\u0441\u043A, \u0442\u0435\u043C\u0430, \u0432\u0445\u043E\u0434 -->
         <header id="header">
             <div class="header-left">
-                <h1 class="header-title">Atlas Urban Analytics</h1>
+                <span class="brand-mark">A</span>
+                <h1 class="header-title">Atlas</h1>
                 <span class="header-badge">v2.0</span>
             </div>
-    <div class="header-right">
-        <button id="help-btn" onclick="toggleHelp()" title="\u041A\u0430\u043A \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F">
-            <i data-lucide="help-circle"></i>
-        </button>
-        <div class="search-box">
-            <i data-lucide="search" class="search-icon"></i>
-            <input type="text" id="search-input" placeholder="\u041F\u043E\u0438\u0441\u043A \u043C\u0435\u0441\u0442\u0430..." class="search-input" autocomplete="new-password" name="unique_search_id_8829" readonly onfocus="this.removeAttribute('readonly');">
-            <div id="search-results"></div>
-        </div>
-        <button id="theme-toggle" onclick="toggleTheme()" title="\u0422\u0435\u043C\u0430">
-            <i data-lucide="moon" class="icon-dark"></i>
-            <i data-lucide="sun" class="icon-light"></i>
-        </button>
-        <div id="user-info" style="display:none;">
-                    <div id="profile-trigger" onclick="openProfile()" title="\u041F\u0440\u043E\u0444\u0438\u043B\u044C">
-                        <i data-lucide="user"></i>
+
+            <nav class="header-nav" aria-label="\u0420\u0430\u0437\u0434\u0435\u043B\u044B">
+                <button class="nav-btn active" title="\u041E\u0431\u0437\u043E\u0440" data-icon="compass" aria-label="\u041E\u0431\u0437\u043E\u0440"></button>
+                <button class="nav-btn" title="\u041A\u0430\u0440\u0442\u0430" data-icon="grid" aria-label="\u041A\u0430\u0440\u0442\u0430"></button>
+                <button class="nav-btn" title="\u041C\u0435\u0442\u0440\u0438\u043A\u0438" data-icon="chart" aria-label="\u041C\u0435\u0442\u0440\u0438\u043A\u0438"></button>
+                <button class="nav-btn" title="\u0420\u0430\u0439\u043E\u043D\u044B" data-icon="layers" aria-label="\u0420\u0430\u0439\u043E\u043D\u044B"></button>
+                <button class="nav-btn" id="rail-changes" title="\u0427\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C" data-icon="clock" aria-label="\u0427\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C" onclick="openChanges()"></button>
+                <button class="nav-btn" id="rail-watch" title="\u041C\u043E\u0438 \u0437\u043E\u043D\u044B \u0438 \u0434\u0430\u0439\u0434\u0436\u0435\u0441\u0442" data-icon="bell" aria-label="\u041C\u043E\u0438 \u0437\u043E\u043D\u044B \u0438 \u0434\u0430\u0439\u0434\u0436\u0435\u0441\u0442" onclick="openWatchlist()"></button>
+            </nav>
+
+            <div class="header-right">
+                <button id="help-btn" onclick="toggleHelp()" title="\u041A\u0430\u043A \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F" aria-label="\u041A\u0430\u043A \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F">
+                    <span data-icon="help"></span>
+                </button>
+                <div class="search-box">
+                    <span class="search-icon" data-icon="search"></span>
+                    <input type="text" id="search-input" placeholder="\u041F\u043E\u0438\u0441\u043A \u043C\u0435\u0441\u0442\u0430" class="search-input" autocomplete="new-password" name="unique_search_id_8829" readonly onfocus="this.removeAttribute('readonly');">
+                    <div id="search-results"></div>
+                </div>
+                <button id="theme-toggle" onclick="toggleTheme()" title="\u0422\u0435\u043C\u0430" aria-label="\u0422\u0435\u043C\u0430">
+                    <span class="icon-dark" data-icon="moon"></span>
+                    <span class="icon-light" data-icon="sun"></span>
+                </button>
+                <div id="user-info" style="display:none;">
+                    <div id="profile-trigger" onclick="openProfile()" title="\u041F\u0440\u043E\u0444\u0438\u043B\u044C" aria-label="\u041F\u0440\u043E\u0444\u0438\u043B\u044C">
+                        <span data-icon="user"></span>
                     </div>
+                    <a class="btn-ghost" href="/terms.html" title="\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F">\u0423\u0441\u043B\u043E\u0432\u0438\u044F</a>
                     <button class="btn-ghost" onclick="confirmSignOut()">\u0412\u044B\u0439\u0442\u0438</button>
                 </div>
                 <button id="auth-btn" class="btn-primary-sm" onclick="toggleAuth()">\u0412\u043E\u0439\u0442\u0438</button>
@@ -3812,26 +3858,26 @@ input {
                 <div id="actions-panel" style="display:none;">
                     <div class="btn-with-info">
                         <button id="analyze-btn" class="btn-primary" onclick="openAnalyzeModal('free')">
-                            <i data-lucide="activity"></i> \u0410\u043D\u0430\u043B\u0438\u0437
+                            <span data-icon="activity"></span> \u0410\u043D\u0430\u043B\u0438\u0437
                             <span class="btn-tag tag-free">FREE</span>
                         </button>
-                        <div class="info-tooltip-trigger" data-tooltip="\u042D\u043A\u0441\u043F\u0440\u0435\u0441\u0441-\u0430\u043D\u0430\u043B\u0438\u0437 \u043A\u0432\u0430\u0440\u0442\u0430\u043B\u0430: \u0438\u043D\u0444\u0440\u0430\u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430, \u043C\u0435\u0442\u0440\u0438\u043A\u0438, \u0438\u043D\u0434\u0435\u043A\u0441 \u0438 \xAB\u0447\u0435\u0433\u043E \u043D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442\xBB. \u0414\u0430\u043D\u043D\u044B\u0435 \u043F\u043E\u043C\u0435\u0447\u0435\u043D\u044B \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u043E\u043C \u2014 \u0432\u0438\u0434\u043D\u043E, \u043D\u0430\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0438\u043C \u043C\u043E\u0436\u043D\u043E \u0432\u0435\u0440\u0438\u0442\u044C.">
-                            <i data-lucide="help-circle"></i>
+                        <div class="info-tooltip-trigger" data-tooltip="\u042D\u043A\u0441\u043F\u0440\u0435\u0441\u0441-\u0430\u043D\u0430\u043B\u0438\u0437 \u043A\u0432\u0430\u0440\u0442\u0430\u043B\u0430: \u0438\u043D\u0444\u0440\u0430\u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0430, \u043C\u0435\u0442\u0440\u0438\u043A\u0438, \u0438\u043D\u0434\u0435\u043A\u0441 \u0438 \xAB\u0447\u0435\u0433\u043E \u043D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442\xBB. \u0414\u0430\u043D\u043D\u044B\u0435 \u043F\u043E\u043C\u0435\u0447\u0435\u043D\u044B \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u043E\u043C, \u0432\u0438\u0434\u043D\u043E, \u043D\u0430\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0438\u043C \u043C\u043E\u0436\u043D\u043E \u0432\u0435\u0440\u0438\u0442\u044C.">
+                            <span data-icon="help"></span>
                         </div>
                     </div>
 
                     <div class="btn-with-info">
                         <button id="analyze-pro-btn" class="btn-outline" onclick="openAnalyzeModal('pro')">
-                            <i data-lucide="sparkles"></i> \u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437
+                            <span data-icon="plus"></span> \u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437
                             <span class="btn-tag tag-pro">PRO</span>
                         </button>
                         <div class="info-tooltip-trigger" data-tooltip="\u0416\u0438\u0432\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u043A\u0430\u0440\u0442: \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0438, \u043E\u0442\u0437\u044B\u0432\u044B, \u0441\u0442\u0430\u0442\u0443\u0441\u044B \xAB\u043E\u0442\u043A\u0440\u044B\u0442\u043E/\u0437\u0430\u043A\u0440\u044B\u0442\u043E \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430\xBB, \u0447\u0430\u0441\u044B \u0440\u0430\u0431\u043E\u0442\u044B \u0438 \u0441\u0440\u0430\u0432\u043D\u0435\u043D\u0438\u0435 \u0441 \u043F\u0440\u043E\u0448\u043B\u044B\u043C \u0441\u043B\u0435\u043F\u043A\u043E\u043C \u0440\u0430\u0439\u043E\u043D\u0430.">
-                            <i data-lucide="help-circle"></i>
+                            <span data-icon="help"></span>
                         </div>
                     </div>
 
                     <button id="report-btn" class="btn-outline" style="display:none;" onclick="generateReport()">
-                        <i data-lucide="file-text" id="report-icon"></i> \u041F\u043E\u043B\u043D\u044B\u0439 \u043E\u0442\u0447\u0451\u0442
+                        <span data-icon="pdf" id="report-icon"></span> \u041F\u043E\u043B\u043D\u044B\u0439 \u043E\u0442\u0447\u0451\u0442
                     </button>
                 </div>
 
@@ -3847,7 +3893,7 @@ input {
                 <!-- AI \u0427\u0430\u0442 -->
                 <div id="chat-section">
                     <div class="chat-section-header">
-                        <i data-lucide="sparkles" class="spark-icon"></i>
+                        <span class="spark-icon" data-icon="chart"></span>
                         <span>AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442</span>
                         <span class="version-badge">v2.0</span>
                     </div>
@@ -3855,9 +3901,13 @@ input {
                     <div class="chat-input-box">
                         <input type="text" id="chat-input" placeholder="\u0421\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u043F\u0440\u043E \u0440\u0430\u0439\u043E\u043D..." class="chat-input" autocomplete="new-password" name="unique_chat_id_9921" readonly onfocus="this.removeAttribute('readonly');">
                         <button id="send-btn" onclick="sendMessage()" title="\u041E\u0442\u043F\u0440\u0430\u0432\u0438\u0442\u044C">
-                            <i data-lucide="send"></i>
+                            <span data-icon="send"></span>
                         </button>
                     </div>
+                </div>
+                <div class="legal-links">
+                    <a href="/terms.html">\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F</a>
+                    <a href="/privacy.html">\u041A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u044C</a>
                 </div>
             </aside>
         </div>
@@ -3867,7 +3917,7 @@ input {
     <div id="city-modal">
         <div class="modal-bg"></div>
         <div class="modal-box">
-            <div class="modal-icon">\u{1F3D8}\uFE0F</div>
+            <div class="modal-icon" data-icon="compass"></div>
             <h2>Atlas Urban Analytics</h2>
             <p class="modal-sub">AI-\u0430\u043D\u0430\u043B\u0438\u0437 \u0433\u043E\u0440\u043E\u0434\u0441\u043A\u043E\u0439 \u0438\u043D\u0444\u0440\u0430\u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u044B</p>
             <div id="city-detecting">\u041E\u043F\u0440\u0435\u0434\u0435\u043B\u044F\u0435\u043C \u0432\u0430\u0448 \u0433\u043E\u0440\u043E\u0434...</div>
@@ -3902,7 +3952,7 @@ input {
             <input type="email" id="auth-email" placeholder="Email" class="auth-input">
             <div class="password-wrapper">
                 <input type="password" id="auth-password" placeholder="\u041F\u0430\u0440\u043E\u043B\u044C" class="auth-input" autocomplete="new-password">
-                <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility()" title="\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C/\u0441\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u0440\u043E\u043B\u044C">\u{1F441}</button>
+                <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility()" title="\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C/\u0441\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u0440\u043E\u043B\u044C" aria-label="\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u043F\u0430\u0440\u043E\u043B\u044C"><span data-icon="eye"></span></button>
             </div>
             <div id="auth-error"></div>
             <div style="text-align:right;margin-top:-4px;margin-bottom:4px">
@@ -3947,7 +3997,7 @@ input {
             <p>\u041F\u0440\u0438\u0434\u0443\u043C\u0430\u0439\u0442\u0435 \u043D\u043E\u0432\u044B\u0439 \u043F\u0430\u0440\u043E\u043B\u044C \u0434\u043B\u044F \u0432\u0445\u043E\u0434\u0430</p>
             <div class="password-wrapper">
                 <input type="password" id="new-password-input" placeholder="\u041D\u043E\u0432\u044B\u0439 \u043F\u0430\u0440\u043E\u043B\u044C" class="auth-input" autocomplete="new-password">
-                <button type="button" class="btn-toggle-pw" onclick="toggleNewPasswordVisibility()" title="\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C/\u0441\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u0440\u043E\u043B\u044C">\u{1F441}</button>
+                <button type="button" class="btn-toggle-pw" onclick="toggleNewPasswordVisibility()" title="\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C/\u0441\u043A\u0440\u044B\u0442\u044C \u043F\u0430\u0440\u043E\u043B\u044C" aria-label="\u041F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u043F\u0430\u0440\u043E\u043B\u044C"><span data-icon="eye"></span></button>
             </div>
             <div class="password-wrapper">
                 <input type="password" id="confirm-password-input" placeholder="\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u0430\u0440\u043E\u043B\u044C" class="auth-input" autocomplete="new-password">
@@ -3968,8 +4018,8 @@ input {
         <div class="modal-bg"></div>
         <div class="report-content" id="report-export-area">
             <div class="report-header">
-                <button class="btn-outline" onclick="closeReport()"><i data-lucide="x"></i> \u0417\u0430\u043A\u0440\u044B\u0442\u044C</button>
-                <button class="btn-outline" id="pdf-btn" onclick="exportPDF()"><i data-lucide="download"></i> PDF</button>
+                <button class="btn-outline" onclick="closeReport()"><span data-icon="close"></span> \u0417\u0430\u043A\u0440\u044B\u0442\u044C</button>
+                <button class="btn-outline" id="pdf-btn" onclick="exportPDF()"><span data-icon="download"></span> PDF</button>
             </div>
             <div id="report-changes"></div>
             <div id="report-charts">
@@ -3988,9 +4038,8 @@ input {
             <button class="modal-close" onclick="toggleHelp()">\xD7</button>
             <h2>\u041A\u0430\u043A \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F</h2>
             <p style="text-align:left;line-height:1.6;">
-                \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:<br>
-                \u2B21 \u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0438\u043B\u0438 \u25A2 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0441 \u043B\u0435\u0432\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \u043A\u0430\u0440\u0442\u044B<br>
-                \u2192 \u0434\u0430\u043B\u0435\u0435 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 <b>\u0410\u043D\u0430\u043B\u0438\u0437</b><br><br>
+                \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043D\u0430 \u043A\u0430\u0440\u0442\u0435: \u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0438\u043B\u0438 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C<br>
+                \u0432 \u043B\u0435\u0432\u043E\u043C \u043D\u0438\u0436\u043D\u0435\u043C \u0443\u0433\u043B\u0443 \u043A\u0430\u0440\u0442\u044B. \u0417\u0430\u0442\u0435\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 <b>\u0410\u043D\u0430\u043B\u0438\u0437</b>.<br><br>
                 \u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.
             </p>
         </div>
@@ -3998,7 +4047,7 @@ input {
 
     <!-- Mobile chat handle -->
     <div id="mobile-handle" title="AI-\u0447\u0430\u0442">
-        <i data-lucide="message-circle"></i>
+        <span data-icon="help"></span>
     </div>
 
     <!-- Mobile chat overlay -->
@@ -4006,7 +4055,7 @@ input {
         <div id="mobile-content">
             <div id="mobile-header">
                 <span>AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442</span>
-                <div id="mobile-close" style="cursor:pointer;font-size:14px;font-weight:600;">\u2190 \u041A\u0430\u0440\u0442\u0430</div>
+                <div id="mobile-close" style="cursor:pointer;font-size:14px;font-weight:600;">\u041D\u0430\u0437\u0430\u0434 \u043A \u043A\u0430\u0440\u0442\u0435</div>
             </div>
             <div id="mobile-body" style="flex:1;overflow-y:auto;padding:0;display:flex;flex-direction:column;"></div>
         </div>
@@ -4018,8 +4067,8 @@ input {
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 <\/script>
-<script src="/js/app.js?v=21"><\/script>
-<script>lucide.createIcons();<\/script>
+<script src="/js/app.js?v=22"><\/script>
+<script>paintSvgIcons();<\/script>
 </body>
 </html>
 `,
@@ -4064,29 +4113,129 @@ let cityInitTimeout = null;
 
 const map = L.map("map").setView([55.7558, 37.6173], 13);
 const initTheme = document.body.getAttribute("data-theme") || "dark";
-const initTileUrl = initTheme === "light"
-    ? "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-    : "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-window.currentTileLayer = L.tileLayer(initTileUrl, { attribution: "OpenStreetMap, CARTO", maxZoom: 19 }).addTo(map);
+window.currentTileLayer = makeTileLayer(initTheme).addTo(map);
 window.map = map;
+
+/**
+ * \u041F\u043E\u0434\u043B\u043E\u0436\u043A\u0430 \u043A\u0430\u0440\u0442\u044B: \u043E\u0431\u044B\u0447\u043D\u044B\u0435 \u0442\u0430\u0439\u043B\u044B OpenStreetMap, \u0431\u0435\u0437 \u043A\u043B\u044E\u0447\u0435\u0439 \u0438 \u0431\u0435\u0437 \u0441\u0442\u043E\u0440\u043E\u043D\u043D\u0438\u0445 CDN.
+ * \u0422\u0451\u043C\u043D\u0430\u044F \u0442\u0435\u043C\u0430 \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442\u0441\u044F \u0444\u0438\u043B\u044C\u0442\u0440\u043E\u043C \u0432 CSS (\u0438\u043D\u0432\u0435\u0440\u0441\u0438\u044F \u044F\u0440\u043A\u043E\u0441\u0442\u0438), \u0430 \u043D\u0435 \u0432\u0442\u043E\u0440\u044B\u043C
+ * \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u043E\u043C, \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u043A\u0430\u0440\u0442\u0430 \u043D\u0435 \u0437\u0430\u0432\u0438\u0441\u0438\u0442 \u043E\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E\u0441\u0442\u0438 CARTO/Mapbox.
+ */
+/* ==================== \u0418\u041A\u041E\u041D\u041A\u0418 ====================
+   \u0420\u0430\u043D\u044C\u0448\u0435 \u0438\u043A\u043E\u043D\u043A\u0438 \u043F\u043E\u0434\u0442\u044F\u0433\u0438\u0432\u0430\u043B Lucide \u0441 CDN: \u043B\u0438\u0448\u043D\u044F\u044F \u0437\u0430\u0432\u0438\u0441\u0438\u043C\u043E\u0441\u0442\u044C, \u043B\u0438\u0448\u043D\u0438\u0439 \u0432\u0435\u0441 \u0438
+   \u0447\u0443\u0436\u0438\u0435 \u0438\u043A\u043E\u043D\u043A\u0438. \u0417\u0434\u0435\u0441\u044C \u0441\u0432\u043E\u0439 \u043D\u0435\u0431\u043E\u043B\u044C\u0448\u043E\u0439 \u043D\u0430\u0431\u043E\u0440 \u043A\u043E\u043D\u0442\u0443\u0440\u043D\u044B\u0445 SVG. \u0420\u0430\u0437\u043C\u0435\u0442\u043A\u0430 \u0447\u0438\u0442\u0430\u0435\u0442
+   data-icon="\u0438\u043C\u044F", \u043F\u043E\u044D\u0442\u043E\u043C\u0443 \u0438 \u043C\u0435\u043D\u044F\u0442\u044C \u0438\u0445 \u043C\u043E\u0436\u043D\u043E \u043F\u0440\u044F\u043C\u043E \u0432 HTML \u0431\u0435\u0437 \u0431\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0438. */
+
+const ICON_PATHS = {
+    compass: 'M12 3v2M12 19v2M3 12h2M19 12h2M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4M17.7 17.7l-1.4-1.4M7.7 7.7L6.3 6.3M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+    grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    chart: 'M4 20V9M10 20V4M16 20v-7M22 20H2',
+    layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',
+    activity: 'M2 12h4l3-8 4 16 3-8h6',
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    bell: 'M6 9a6 6 0 1 1 12 0v5l2 3H4l2-3V9zM10 20a2 2 0 0 0 4 0',
+    gear: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
+    help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.1 1-1.1 1.7M12 16.5h.01',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+    close: 'M6 6l12 12M18 6L6 18',
+    menu: 'M4 7h16M4 12h16M4 17h16',
+    chevron: 'M8 10l4 4 4-4',
+    back: 'M14 6l-6 6 6 6',
+    pdf: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h5M10 17h5',
+    lock: 'M6 11h12v10H6zM9 11V8a3 3 0 0 1 6 0v3',
+    key: 'M14 7a4 4 0 1 0-3.5 4L4 17.5V21h3.5L14 14.5',
+    eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    'eye-off': 'M2 12s3.5-6 10-6c2 0 3.6.6 5 1.4M22 12s-3.5 6-10 6c-2 0-3.6-.6-5-1.4M4 4l16 16',
+    refresh: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5',
+    download: 'M12 4v10M8 11l4 4 4-4M4 20h16',
+    send: 'M4 12l16-8-6 16-3-6-7-2z',
+    search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.5 16.5L21 21',
+    sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+    moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+    check: 'M4 12l5 5L20 6',
+    alert: 'M12 4l9 16H3l9-16zM12 10v4M12 17h.01',
+    plus: 'M12 5v14M5 12h14',
+    minus: 'M5 12h14',
+    dot: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+    square: 'M4 4h16v16H4z',
+    polygon: 'M12 3l8 6-3 10H7L4 9l8-6z'
+};
+
+function iconSvg(name, size) {
+    const d = ICON_PATHS[name] || ICON_PATHS.dot;
+    const s = size || 16;
+    return '<svg class="ic" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" ' +
+        'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true"><path d="' + d + '"/></svg>';
+}
+
+/* \u0421\u0442\u0430\u0432\u0438\u0442 SVG \u0432 \u043A\u0430\u0436\u0434\u044B\u0439 [data-icon]: \u0438 \u0432 \u0441\u0442\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0439 \u0440\u0430\u0437\u043C\u0435\u0442\u043A\u0435, \u0438 \u0432 \u0434\u0438\u043D\u0430\u043C\u0438\u0447\u0435\u0441\u043A\u043E\u0439. */
+function paintSvgIcons(root) {
+    const scope = root || document;
+    scope.querySelectorAll('[data-icon]').forEach(function(el) {
+        const name = el.getAttribute('data-icon');
+        if (!name) return;
+        if (el.getAttribute('data-icon-done') === name) return;
+        const label = el.getAttribute('title') || el.getAttribute('aria-label') || '';
+        el.innerHTML = iconSvg(name, Number(el.getAttribute('data-icon-size') || 16));
+        el.setAttribute('data-icon-done', name);
+        if (!el.getAttribute('role')) el.setAttribute('role', 'img');
+        if (label) el.setAttribute('aria-label', label);
+    });
+}
+
+/* \u0418\u043A\u043E\u043D\u043A\u0438 \u0432 HTML \u0440\u0438\u0441\u0443\u044E\u0442\u0441\u044F \u0441\u0440\u0430\u0437\u0443 \u043F\u043E\u0441\u043B\u0435 \u0432\u0441\u0442\u0430\u0432\u043A\u0438 \u043D\u043E\u0432\u044B\u0445 \u0443\u0437\u043B\u043E\u0432. */
+window.paintIconsSoon = function() { paintSvgIcons(document); };
+
+function tileUrlFor(theme) {
+    return "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+}
+
+function makeTileLayer(theme) {
+    const layer = L.tileLayer(tileUrlFor(theme), {
+        attribution: "OpenStreetMap",
+        maxZoom: 19,
+        crossOrigin: true
+    });
+    let errors = 0, shown = false;
+    layer.on("tileerror", function() {
+        errors += 1;
+        if (errors === 4 && !shown) { shown = true; showMapProblem("\u0442\u0430\u0439\u043B\u044B OpenStreetMap \u043D\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u043B\u0438\u0441\u044C"); }
+    });
+    return layer;
+}
+
+function showMapProblem(text) {
+    let box = document.getElementById("map-problem");
+    if (!box) {
+        box = document.createElement("div");
+        box.id = "map-problem";
+        const host = document.getElementById("map-section") || document.body;
+        host.appendChild(box);
+    }
+    box.textContent = "\u041A\u0430\u0440\u0442\u0430 \u043D\u0435 \u0437\u0430\u0433\u0440\u0443\u0437\u0438\u043B\u0430\u0441\u044C: " + text + ". \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0449\u0438\u043A \u0440\u0435\u043A\u043B\u0430\u043C\u044B \u0438\u043B\u0438 \u0441\u0435\u0442\u044C; \u0430\u043D\u0430\u043B\u0438\u0437 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0438 \u0431\u0435\u0437 \u043F\u043E\u0434\u043B\u043E\u0436\u043A\u0438.";
+    box.style.display = "block";
+}
 
 
 window.confirmCity = function() {
     clearTimeout(cityInitTimeout);
+    markCityChosen();
     localStorage.setItem("qp_city", JSON.stringify({ name: detectedCity, lat: detectedLat, lon: detectedLon }));
     map.setView([detectedLat, detectedLon], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("\u041F\u0440\u0438\u0432\u0435\u0442! \u042F AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442\\n\\n\u0413\u043E\u0440\u043E\u0434: " + detectedCity + "\\n\\n\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:\\n\u2B21 \u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0438\u043B\u0438 \u25A2 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0441 \u043B\u0435\u0432\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \u043A\u0430\u0440\u0442\u044B\\n\u2192 \u0434\u0430\u043B\u0435\u0435 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437\\n\\n\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.");
+    addBotMessage("\u041F\u0440\u0438\u0432\u0435\u0442! \u042F AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442\\n\\n\u0413\u043E\u0440\u043E\u0434: " + detectedCity + "\\n\\n\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:\\n\u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0438\u043B\u0438 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0432 \u043B\u0435\u0432\u043E\u043C \u043D\u0438\u0436\u043D\u0435\u043C \u0443\u0433\u043B\u0443 \u043A\u0430\u0440\u0442\u044B\\n\u0437\u0430\u0442\u0435\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437\\n\\n\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.");
 };
 
 window.skipCity = function() {
     clearTimeout(cityInitTimeout);
+    markCityChosen();
     localStorage.setItem("qp_city", JSON.stringify({ name: "\u041C\u043E\u0441\u043A\u0432\u0430", lat: 55.7558, lon: 37.6173 }));
     map.setView([55.7558, 37.6173], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("\u041F\u0440\u0438\u0432\u0435\u0442! \u042F AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442\\n\\n\u0413\u043E\u0440\u043E\u0434: \u041C\u043E\u0441\u043A\u0432\u0430\\n\\n\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:\\n\u2B21 \u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0438\u043B\u0438 \u25A2 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0441 \u043B\u0435\u0432\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \u043A\u0430\u0440\u0442\u044B\\n\u2192 \u0434\u0430\u043B\u0435\u0435 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437\\n\\n\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.");
+    addBotMessage("\u041F\u0440\u0438\u0432\u0435\u0442! \u042F AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442\\n\\n\u0413\u043E\u0440\u043E\u0434: \u041C\u043E\u0441\u043A\u0432\u0430\\n\\n\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:\\n\u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0438\u043B\u0438 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0432 \u043B\u0435\u0432\u043E\u043C \u043D\u0438\u0436\u043D\u0435\u043C \u0443\u0433\u043B\u0443 \u043A\u0430\u0440\u0442\u044B\\n\u0437\u0430\u0442\u0435\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437\\n\\n\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.");
 };
 
 window.searchAndGoCity = async function() {
@@ -4119,13 +4268,8 @@ function toggleTheme() {
     document.body.setAttribute("data-theme", newTheme);
     localStorage.setItem("qp_theme", newTheme);
     if (window.currentTileLayer) map.removeLayer(window.currentTileLayer);
-    const tileUrl = newTheme === "light"
-        ? "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-    window.currentTileLayer = L.tileLayer(tileUrl, {
-        attribution: "OpenStreetMap, CARTO", maxZoom: 19
-    }).addTo(map);
-    setTimeout(() => lucide.createIcons(), 50);
+    window.currentTileLayer = makeTileLayer(newTheme).addTo(map);
+    paintSvgIcons();
 }
 const savedTheme = localStorage.getItem("qp_theme") || "dark";
 document.body.setAttribute("data-theme", savedTheme);
@@ -4147,7 +4291,7 @@ async function initAuth() {
         console.warn("Supabase \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D:", e);
         updateAuthUILoggedOut();
         if (!localStorage.getItem("qp_supabase_warned")) {
-            setTimeout(() => addBotMessage("\u26A0 \u0421\u0435\u0440\u0432\u0438\u0441 \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u0438 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u0410\u043D\u0430\u043B\u0438\u0437 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0431\u0435\u0437 \u0432\u0445\u043E\u0434\u0430."), 1500);
+            setTimeout(() => addBotMessage("\u0421\u0435\u0440\u0432\u0438\u0441 \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u0438 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u043D\u0435\u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D. \u0410\u043D\u0430\u043B\u0438\u0437 \u0440\u0430\u0431\u043E\u0442\u0430\u0435\u0442 \u0431\u0435\u0437 \u0432\u0445\u043E\u0434\u0430."), 1500);
             localStorage.setItem("qp_supabase_warned", "1");
         }
     }
@@ -4190,7 +4334,7 @@ function updateChatInputState() {
     } else {
         // \u0414\u043B\u044F \u0432\u0441\u0435\u0445 \u043E\u0441\u0442\u0430\u043B\u044C\u043D\u044B\u0445 (\u043D\u0435\u0430\u0432\u0442\u043E\u0440\u0438\u0437\u043E\u0432\u0430\u043D\u043D\u044B\u0445 \u0438 Free) \u043F\u043E\u043B\u0435 \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u043E
         chatInput.disabled = true;
-        chatInput.placeholder = "\u{1F512} \u0412\u0432\u043E\u0434 \u0442\u0435\u043A\u0441\u0442\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0432 PRO. \u0416\u043C\u0438\u0442\u0435 \u043A\u043D\u043E\u043F\u043A\u0438!";
+        chatInput.placeholder = "\u0412\u0432\u043E\u0434 \u0442\u0435\u043A\u0441\u0442\u0430 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0432 PRO. \u0418\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0431\u044B\u0441\u0442\u0440\u044B\u0435 \u043A\u043D\u043E\u043F\u043A\u0438";
         if (sendBtn) sendBtn.disabled = true;
     }
 }
@@ -4239,7 +4383,7 @@ function processOAuthCallback() {
             var modal = document.getElementById("reset-password-modal");
             if (modal) {
                 modal.style.display = "flex";
-                if (typeof lucide !== "undefined") lucide.createIcons();
+                paintSvgIcons();
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
         }, 200);
@@ -4360,7 +4504,7 @@ async function emailSignUp() {
 
     const { error } = await supabaseClient.auth.signUp({ email: e, password: p });
     if (error) showAuthError(translateError(error.message));
-    else showAuthError("\u2713 \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u043E\u0447\u0442\u0443");
+    else showAuthError("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u043E\u0447\u0442\u0443");
 }
 function translateError(m) {
     if (m.includes("rate limit")) return "\u041F\u043E\u0434\u043E\u0436\u0434\u0438\u0442\u0435 \u0447\u0430\u0441";
@@ -4429,12 +4573,12 @@ function openProfile() {
     const info = document.createElement("div");
     const plan = localStorage.getItem("plan_" + currentUser.id) || "free";
     let planBadge = '<span style="color:var(--muted-fg)">Free</span>';
-    if (plan === "vip") planBadge = '<span style="background:linear-gradient(135deg,#feca57,#ff6b6b);color:#000;padding:2px 8px;border-radius:5px;font-weight:700;font-size:11px">\u{1F451} VIP LIFETIME</span>';
-    else if (plan === "pro") planBadge = '<span style="background:var(--primary);color:#fff;padding:2px 8px;border-radius:5px;font-weight:700;font-size:11px">PRO</span>';
+    if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
+    else if (plan === "pro") planBadge = '<span class="plan-badge plan-pro">PRO</span>';
 
     info.innerHTML =
         '<div class="profile-row"><span class="profile-label">\u0422\u0430\u0440\u0438\u0444</span><span>' + planBadge + '</span></div>' +
-        '<div class="profile-row"><span class="profile-label">Email</span><span>' + (currentUser.email || "\u2014") + '</span></div>' +
+        '<div class="profile-row"><span class="profile-label">Email</span><span>' + (currentUser.email || "\u043D\u0435 \u0443\u043A\u0430\u0437\u0430\u043D") + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">\u0421\u043F\u043E\u0441\u043E\u0431 \u0432\u0445\u043E\u0434\u0430</span><span style="text-transform:capitalize">' + p + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">\u0420\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u044F</span><span>' + d + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">\u0417\u0430\u043F\u0440\u043E\u0441\u043E\u0432</span><span>' + userStats.requests + '</span></div>';
@@ -4463,15 +4607,15 @@ function openProfile() {
         history.forEach((item, idx) => {
             const dt = new Date(item.date);
             const dtStr = dt.toLocaleDateString("ru-RU") + " " + dt.toLocaleTimeString("ru-RU", {hour:'2-digit', minute:'2-digit'});
-            const modeIcon = item.mode === "free" ? "\u26A1" : item.mode === "pro+ai" ? "\u{1F916}" : "\u{1F48E}";
-            const shapeIcon = (item.shape && item.shape.type === "polygon") ? "\u2B21" : "\u25A2";
+            const modeLabel = item.mode === "free" ? "\u0431\u044B\u0441\u0442\u0440\u044B\u0439" : item.mode === "pro+ai" ? "\u043F\u0440\u0435\u043C\u0438\u0443\u043C \u0438 AI" : "\u043F\u0440\u0435\u043C\u0438\u0443\u043C";
+            const shapeLabel = (item.shape && item.shape.type === "polygon") ? "\u043F\u043E\u043B\u0438\u0433\u043E\u043D" : "\u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A";
             const histItem = document.createElement("div");
             histItem.className = "history-item";
             const itemContent = document.createElement("div");
             itemContent.className = "history-item-content";
             itemContent.style.cssText = "flex:1;cursor:pointer;min-width:0";
             itemContent.innerHTML =
-                '<div class="history-item-title">' + modeIcon + ' ' + shapeIcon + ' \u0418\u043D\u0434\u0435\u043A\u0441: ' + (item.score || "?") + '/100, \u043C\u0435\u0441\u0442: ' + (item.places || 0) + '</div>' +
+                '<div class="history-item-title">' + modeLabel + ', ' + shapeLabel + ', \u0438\u043D\u0434\u0435\u043A\u0441: ' + (item.score || "?") + '/100, \u043C\u0435\u0441\u0442: ' + (item.places || 0) + '</div>' +
                 '<div class="history-item-meta"><span>' + dtStr + '</span><span>' + (item.mode || "free") + '</span></div>';
             itemContent.onclick = function() { loadFromHistory(idx); };
             const delBtn = document.createElement("button");
@@ -4492,6 +4636,15 @@ function closeProfile() { document.getElementById("profile-modal").style.display
 // ========== \u0418\u0421\u0422\u041E\u0420\u0418\u042F \u0417\u0410\u041F\u0420\u041E\u0421\u041E\u0412 ==========
 function getHistoryKey() {
     return currentUser ? "qp_history_" + currentUser.id : "qp_history_guest";
+}
+
+/* \u0413\u0435\u043E-\u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043F\u0440\u0438 \u0432\u0445\u043E\u0434\u0435 \u0431\u043E\u043B\u044C\u0448\u0435 \u043D\u0435 \u043F\u043E\u0432\u0442\u043E\u0440\u044F\u0435\u0442\u0441\u044F: \u043F\u043E\u0441\u043B\u0435 \u043F\u0435\u0440\u0432\u043E\u0433\u043E \u0432\u044B\u0431\u043E\u0440\u0430 \u0433\u043E\u0440\u043E\u0434\u0430
+   \u0441\u0442\u0430\u0432\u0438\u043C \u0444\u043B\u0430\u0433, \u0447\u0442\u043E\u0431\u044B \u0432\u043E\u0437\u0432\u0440\u0430\u0442 \u0441 oauth (?code=...) \u043D\u0435 \u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043B \u043A\u0430\u0440\u0442\u0443. */
+function markCityChosen() {
+    try { localStorage.setItem("qp_city_ready", "1"); } catch (e) {}
+}
+function cityAlreadyChosen() {
+    try { return localStorage.getItem("qp_city_ready") === "1"; } catch (e) { return false; }
 }
 
 function saveToHistory(mode, placesCount, score) {
@@ -4550,7 +4703,7 @@ function loadFromHistory(idx) {
     let shape = null;
     if (h.shape && h.shape.points && h.shape.points.length >= 2) {
         const latlngs = h.shape.points.map(p => [p.lat, p.lng]);
-        const style = { color: "#7c5cff", fillOpacity: 0.15, weight: 2 };
+        const style = { color: "#b07a5a", fillOpacity: 0.15, weight: 2 };
         if (h.shape.type === "polygon") {
             shape = L.polygon(latlngs, style);
         } else {
@@ -4560,7 +4713,7 @@ function loadFromHistory(idx) {
     } else if (h.bbox) {
         const parts = h.bbox.split(",").map(parseFloat);
         shape = L.rectangle([[parts[0], parts[1]], [parts[2], parts[3]]], {
-            color: "#7c5cff", fillOpacity: 0.15, weight: 2
+            color: "#b07a5a", fillOpacity: 0.15, weight: 2
         });
     }
     if (shape) {
@@ -4574,7 +4727,7 @@ function loadFromHistory(idx) {
     if (state.organizations.length > 0) {
         state.heatLayer = L.heatLayer(
             state.organizations.filter(o => o.lat && o.lon).map(o => [o.lat, o.lon, 1]),
-            { radius: 22, blur: 18, gradient: { 0.2: "#7c5cff", 0.5: "#a472ff", 0.7: "#d68aff", 1: "#ff8eb8" } }
+            { radius: 22, blur: 20, gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" } }
         ).addTo(map);
     }
     if (h.mode && h.mode.startsWith("pro")) renderApifyMarkers();
@@ -4584,7 +4737,7 @@ function loadFromHistory(idx) {
     document.getElementById("report-btn").style.display = "inline-flex";
     document.getElementById("quick-questions").style.display = "flex";
     closeProfile();
-    addBotMessage("\u{1F4C2} \u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043E \u0438\u0437 \u0438\u0441\u0442\u043E\u0440\u0438\u0438: " + new Date(h.date).toLocaleString("ru-RU"));
+    addBotMessage("\u0417\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u043E \u0438\u0437 \u0438\u0441\u0442\u043E\u0440\u0438\u0438: " + new Date(h.date).toLocaleString("ru-RU"));
 }
 
 function clearHistory() {
@@ -4680,7 +4833,7 @@ const drawControl = new L.Control.Draw({
     draw: {
         polyline: false, circle: false, circlemarker: false, marker: false,
         polygon: {
-            shapeOptions: { color: "#7c5cff", fillOpacity: 0.15, weight: 2 },
+            shapeOptions: { color: "#b07a5a", fillOpacity: 0.15, weight: 2 },
             allowIntersection: true,
             showArea: false,
             drawError: {
@@ -4689,7 +4842,7 @@ const drawControl = new L.Control.Draw({
                 message: ''
             }
         },
-        rectangle: { shapeOptions: { color: "#7c5cff", fillOpacity: 0.15, weight: 2 } }
+        rectangle: { shapeOptions: { color: "#b07a5a", fillOpacity: 0.15, weight: 2 } }
     },
     edit: { featureGroup: drawnItems }
 });
@@ -4808,7 +4961,7 @@ function createToolbar() {
     btnCancel.className = "btn-finish";
     btnCancel.style.background = "#333";
     btnCancel.style.color = "#fff";
-    btnCancel.innerHTML = "\u2715 \u041E\u0442\u043C\u0435\u043D\u0430";
+    btnCancel.innerHTML = "\u041E\u0442\u043C\u0435\u043D\u0430";
     btnCancel.onclick = function(e) {
         e.stopPropagation();
         if (currentMode === "edit") {
@@ -4822,14 +4975,14 @@ function createToolbar() {
     };
     drawToolbar.appendChild(btnCancel);
 
-    // === \u041A\u041D\u041E\u041F\u041A\u0410 "\u0423\u0414\u0410\u041B\u0418\u0422\u042C \u0422\u041E\u0427\u041A\u0423" \u2014 \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0440\u0438\u0441\u043E\u0432\u0430\u043D\u0438\u044F \u043F\u043E\u043B\u0438\u0433\u043E\u043D\u0430 ===
+    // === \u041A\u041D\u041E\u041F\u041A\u0410 "\u0423\u0414\u0410\u041B\u0418\u0422\u042C \u0422\u041E\u0427\u041A\u0423". \u0442\u043E\u043B\u044C\u043A\u043E \u0434\u043B\u044F \u0440\u0438\u0441\u043E\u0432\u0430\u043D\u0438\u044F \u043F\u043E\u043B\u0438\u0433\u043E\u043D\u0430 ===
     if (currentMode === "polygon") {
         const btnUndo = document.createElement("button");
         btnUndo.id = "btn-undo";
         btnUndo.className = "btn-finish";
         btnUndo.style.background = "#333";
         btnUndo.style.color = "#fff";
-        btnUndo.innerHTML = "\u21B6 \u0423\u0434\u0430\u043B\u0438\u0442\u044C";
+        btnUndo.innerHTML = "\u0423\u0434\u0430\u043B\u0438\u0442\u044C";
         btnUndo.onclick = function(e) {
             e.stopPropagation();
             if (currentHandler && typeof currentHandler.deleteLastVertex === "function") {
@@ -4849,10 +5002,10 @@ function createToolbar() {
     btnFinish.style.color = "#fff";
 
     if (currentMode === "edit") {
-        btnFinish.innerHTML = "\u2713 \u041F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C";
+        btnFinish.innerHTML = "\u041F\u0440\u0438\u043C\u0435\u043D\u0438\u0442\u044C";
     } else {
         const maxPts = (currentMode === "rectangle") ? 2 : MAX_POINTS;
-        btnFinish.innerHTML = "\u2713 \u0413\u043E\u0442\u043E\u0432\u043E <span id='point-counter'>0/" + maxPts + "</span>";
+        btnFinish.innerHTML = "\u0413\u043E\u0442\u043E\u0432\u043E <span id='point-counter'>0/" + maxPts + "</span>";
     }
 
     btnFinish.onclick = function(e) {
@@ -4914,18 +5067,18 @@ function showAnalyzeToolbar() {
 
     analyzeToolbar.innerHTML = \`
         <button class="btn-primary" onclick="openAnalyzeModal('free')">
-            <i data-lucide="activity"></i>
+            <span data-icon="activity"></span>
             \u0410\u043D\u0430\u043B\u0438\u0437
             <span class="btn-tag tag-free">FREE</span>
         </button>
 
         <button class="btn-outline" onclick="openAnalyzeModal('pro')">
-            <i data-lucide="sparkles"></i>
+            <span data-icon="chart"></span>
             \u041F\u0440\u0435\u043C\u0438\u0443\u043C
             <span class="btn-tag tag-pro">PRO</span>
         </button>
 
-        <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()">\u2715</button>
+        <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()" aria-label="\u0417\u0430\u043A\u0440\u044B\u0442\u044C"><span data-icon="close"></span></button>
     \`;
 
     analyzeToolbar.addEventListener("click", function(e) { e.stopPropagation(); });
@@ -4933,9 +5086,7 @@ function showAnalyzeToolbar() {
 
     mapSection.appendChild(analyzeToolbar);
 
-    if (typeof lucide !== "undefined") {
-        lucide.createIcons();
-    }
+    paintSvgIcons();
 }
 
 function hideAnalyzeToolbar() {
@@ -5148,8 +5299,8 @@ function acceptEdit() {
     const layer = drawnItems.getLayers()[0];
     if (layer) {
         layer.setStyle({
-            color: "#7c5cff",
-            fillColor: "#7c5cff",
+            color: "#b07a5a",
+            fillColor: "#b07a5a",
             fillOpacity: 0.15,
             weight: 2,
             dashArray: null
@@ -5166,7 +5317,7 @@ function acceptEdit() {
     killDrawing();
     editMode = false;
     editBackupLatLngs = null;
-    addBotMessage("\u2705 \u041E\u0431\u043B\u0430\u0441\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0430");
+    addBotMessage("\u041E\u0431\u043B\u0430\u0441\u0442\u044C \u043E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0430");
 }
 
 function cancelEdit() {
@@ -5190,8 +5341,8 @@ function cancelEdit() {
     }
     if (layer) {
         layer.setStyle({
-            color: "#7c5cff",
-            fillColor: "#7c5cff",
+            color: "#b07a5a",
+            fillColor: "#b07a5a",
             fillOpacity: 0.15,
             weight: 2,
             dashArray: null
@@ -5202,7 +5353,7 @@ function cancelEdit() {
     killDrawing();
     editMode = false;
     editBackupLatLngs = null;
-    addBotMessage("\u21A9 \u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u044B");
+    addBotMessage("\u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043E\u0442\u043C\u0435\u043D\u0435\u043D\u044B");
 }
 
 function cleanupEditMarkers() {
@@ -5292,9 +5443,17 @@ function initCity() {
     if (saved) {
         const d = JSON.parse(saved);
         map.setView([d.lat, d.lon], 13);
+        markCityChosen();
         document.getElementById("city-modal").style.display = "none";
-        const msg = "\u041F\u0440\u0438\u0432\u0435\u0442! \u042F AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442\\n\\n\u0413\u043E\u0440\u043E\u0434: " + d.name + "\\n\\n\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:\\n\u2B21 \u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0438\u043B\u0438 \u25A2 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0441 \u043B\u0435\u0432\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \u043A\u0430\u0440\u0442\u044B\\n\u2192 \u0434\u0430\u043B\u0435\u0435 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437\\n\\n\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.";
+        const msg = "\u041F\u0440\u0438\u0432\u0435\u0442! \u042F AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442\\n\\n\u0413\u043E\u0440\u043E\u0434: " + d.name + "\\n\\n\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:\\n\u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0438\u043B\u0438 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0432 \u043B\u0435\u0432\u043E\u043C \u043D\u0438\u0436\u043D\u0435\u043C \u0443\u0433\u043B\u0443 \u043A\u0430\u0440\u0442\u044B\\n\u0437\u0430\u0442\u0435\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437\\n\\n\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.";
         addBotMessage(msg);
+        return;
+    }
+
+    if (cityAlreadyChosen()) {
+        map.setView([detectedLat, detectedLon], 13);
+        document.getElementById("city-modal").style.display = "none";
+        addBotMessage("\u0421 \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0435\u043D\u0438\u0435\u043C. \u0413\u043E\u0440\u043E\u0434: " + detectedCity + ". \u0412\u044B\u0434\u0435\u043B\u0438\u0442\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043D\u0430 \u043A\u0430\u0440\u0442\u0435 \u0438 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437.");
         return;
     }
 
@@ -5331,9 +5490,10 @@ function skipToMoscow() {
     document.getElementById("city-detecting").style.display = "none";
     document.getElementById("city-confirm").style.display = "none";
     document.getElementById("city-input-block").style.display = "none";
+    markCityChosen();
     map.setView([55.7558, 37.6173], 13);
     document.getElementById("city-modal").style.display = "none";
-    addBotMessage("\u041F\u0440\u0438\u0432\u0435\u0442! \u042F AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442\\n\\n\u0413\u043E\u0440\u043E\u0434: \u041C\u043E\u0441\u043A\u0432\u0430\\n\\n\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:\\n\u2B21 \u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0438\u043B\u0438 \u25A2 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u0430 \u0441 \u043B\u0435\u0432\u043E\u0439 \u0441\u0442\u043E\u0440\u043E\u043D\u044B \u043A\u0430\u0440\u0442\u044B\\n\u2192 \u0434\u0430\u043B\u0435\u0435 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437\\n\\n\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.");
+    addBotMessage("\u041F\u0440\u0438\u0432\u0435\u0442! \u042F AI-\u0443\u0440\u0431\u0430\u043D\u0438\u0441\u0442\\n\\n\u0413\u043E\u0440\u043E\u0434: \u041C\u043E\u0441\u043A\u0432\u0430\\n\\n\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0443\u044E\u0449\u0443\u044E \u0432\u0430\u0441 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u0441 \u043F\u043E\u043C\u043E\u0449\u044C\u044E:\\n\u043C\u043D\u043E\u0433\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0438\u043B\u0438 \u043F\u0440\u044F\u043C\u043E\u0443\u0433\u043E\u043B\u044C\u043D\u0438\u043A\u043E\u043C \u0432 \u043B\u0435\u0432\u043E\u043C \u043D\u0438\u0436\u043D\u0435\u043C \u0443\u0433\u043B\u0443 \u043A\u0430\u0440\u0442\u044B\\n\u0437\u0430\u0442\u0435\u043C \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \u0410\u043D\u0430\u043B\u0438\u0437\\n\\n\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0437\u043C\u0435\u043D\u0438\u0442\u044C \u0442\u043E\u0447\u043A\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u043D\u0435\u0443\u0434\u0430\u0447\u043D\u0443\u044E \u0447\u0435\u0440\u0435\u0437 \u043C\u0435\u043D\u044E \u0440\u0435\u0434\u0430\u043A\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.");
 }
 
 function showCityConfirm(c, lat, lon) {
@@ -5415,7 +5575,7 @@ document.getElementById("search-input").addEventListener("input", e => {
 function processApifyResults(items, fromCache, freshness, changes, alerts) {
     const filtered = items.filter(o => o.lat && o.lon && isInsideDrawn(o.lat, o.lon));
     if (filtered.length === 0) {
-        addBotMessage("\u26A0 \u0412 \u0432\u044B\u0434\u0435\u043B\u0435\u043D\u043D\u043E\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E");
+        addBotMessage("\u0412 \u0432\u044B\u0434\u0435\u043B\u0435\u043D\u043D\u043E\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D\u043E");
         return;
     }
     state.organizations = filtered.map(x => ({
@@ -5431,14 +5591,14 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
     state.scores = calculateApifyScores(filtered);
     state.categories = countApifyCategories(filtered);
     state.orgText = filtered.slice(0, 30).map(x =>
-        "- " + x.name + " [" + (x.category || "?") + "] \u2605" + (x.rating || "?")
+        "- " + x.name + " [" + (x.category || "?") + "] " + (x.rating || "?")
     ).join("\\n");
     state.activeFilter = null;
     applyFreshness({ freshness: freshness || null, changes: changes || null, alerts: alerts || [], source: (freshness && freshness.source) || "apify" });
     if (state.heatLayer) map.removeLayer(state.heatLayer);
     state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
         radius: 22, blur: 18,
-        gradient: { 0.2: "#7c5cff", 0.5: "#a472ff", 0.7: "#d68aff", 1: "#ff8eb8" }
+        gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
     }).addTo(map);
     renderApifyMarkers();
     showScores(state.scores);
@@ -5446,11 +5606,11 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
         .filter(x => x.rating >= 4.5 && x.reviews_count >= 10 && x.status !== "CLOSED_PERMANENTLY")
         .sort((a, b) => (b.reviews_count || 0) - (a.reviews_count || 0))
         .slice(0, 3);
-    let msg = (fromCache ? "\u26A1 " : "\u2713 ") + "\u0413\u043E\u0442\u043E\u0432\u043E \xB7 " + (SOURCE_LABELS[state.dataSource] || "\u043A\u0430\u0440\u0442\u044B") + "\\n\u0418\u043D\u0434\u0435\u043A\u0441: " + state.scores.overall + "/100\\n\u0417\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u0439: " + filtered.length;
-    if (state.scores.avg_rating) msg += "\\n\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433: \u2605" + state.scores.avg_rating;
+    let msg = (fromCache ? "\u0418\u0437 \u043A\u0435\u0448\u0430. " : "") + "\u0413\u043E\u0442\u043E\u0432\u043E. " + (SOURCE_LABELS[state.dataSource] || "\u043A\u0430\u0440\u0442\u044B") + "\\n\u0418\u043D\u0434\u0435\u043A\u0441: " + state.scores.overall + "/100\\n\u0417\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u0439: " + filtered.length;
+    if (state.scores.avg_rating) msg += "\\n\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433: " + state.scores.avg_rating;
     if (topPlaces.length > 0) {
-        msg += "\\n\\n\u2B50 \u0422\u043E\u043F:";
-        topPlaces.forEach(p => { msg += "\\n\u2022 " + p.name + " (\u2605" + p.rating + ")"; });
+        msg += "\\n\\n\u0422\u043E\u043F \u043C\u0435\u0441\u0442:";
+        topPlaces.forEach(p => { msg += "\\n- " + p.name + " (" + p.rating + ")"; });
     }
     addBotMessage(msg);
     document.getElementById("report-btn").style.display = "inline-flex";
@@ -5467,21 +5627,19 @@ function renderApifyMarkers() {
         if (state.activeFilter && state.activeFilter !== "\u0420\u0430\u0437\u043D\u043E\u043E\u0431\u0440\u0430\u0437\u0438\u0435") {
             if (!(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
         }
-        let color = "#888";
-        if (o.rating >= 4.5) color = "#1dd1a1";
-        else if (o.rating >= 4.0) color = "#7bd389";
-        else if (o.rating >= 3.5) color = "#feca57";
-        else if (o.rating > 0) color = "#ff6b6b";
+        /* \u041E\u0434\u0438\u043D \u0442\u043E\u043D \u043D\u0430 \u0432\u0441\u0435 \u0442\u043E\u0447\u043A\u0438: \u0441\u043C\u044B\u0441\u043B \u043D\u0435\u0441\u0451\u0442 \u0437\u0430\u043B\u0438\u0432\u043A\u0430, \u0430 \u043D\u0435 \xAB\u0440\u0430\u0434\u0443\u0433\u0430 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u043E\u0432\xBB.
+           \u0417\u0430\u043A\u0440\u044B\u0442\u044B\u0435 \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u044F \u0438 \u0442\u0435\u043A\u0443\u0449\u0430\u044F \u0442\u043E\u0447\u043A\u0430 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u043E\u0442\u043B\u0438\u0447\u0430\u044E\u0442\u0441\u044F \u0440\u0430\u043C\u043A\u043E\u0439. */
+        let color = "#b07a5a";
         const isClosed = o.status === "CLOSED_PERMANENTLY" || o.status === "CLOSED_TEMPORARILY";
-        if (isClosed) color = "#8891a8";
+        if (isClosed) color = "#6f6a63";
         const radius = Math.min(11, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
         let tt = "<b>" + o.name + "</b>";
-        if (o.rating) tt += "<br>\u2605 " + o.rating + " (" + (o.reviews_count || 0) + " \u043E\u0442\u0437.)";
+        if (o.rating) tt += "<br>\u0440\u0435\u0439\u0442\u0438\u043D\u0433 " + o.rating + " (" + (o.reviews_count || 0) + " \u043E\u0442\u0437.)";
         if (o.category_raw || o.category) tt += "<br><i>" + (o.category_raw || o.category) + "</i>";
-        if (o.status === "CLOSED_PERMANENTLY") tt += "<br>\u2715 \u0437\u0430\u043A\u0440\u044B\u0442\u043E \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
-        else if (o.status === "CLOSED_TEMPORARILY") tt += "<br>\u23F8 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u0437\u0430\u043A\u0440\u044B\u0442\u043E";
-        else if (o.open_now === true) tt += "<br>\u25CF \u0441\u0435\u0439\u0447\u0430\u0441 \u043E\u0442\u043A\u0440\u044B\u0442\u043E";
-        else if (o.open_now === false) tt += "<br>\u25CB \u0441\u0435\u0439\u0447\u0430\u0441 \u0437\u0430\u043A\u0440\u044B\u0442\u043E";
+        if (o.status === "CLOSED_PERMANENTLY") tt += "<br>\u0437\u0430\u043A\u0440\u044B\u0442\u043E \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430";
+        else if (o.status === "CLOSED_TEMPORARILY") tt += "<br>\u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u0437\u0430\u043A\u0440\u044B\u0442\u043E";
+        else if (o.open_now === true) tt += "<br>\u0441\u0435\u0439\u0447\u0430\u0441 \u043E\u0442\u043A\u0440\u044B\u0442\u043E";
+        else if (o.open_now === false) tt += "<br>\u0441\u0435\u0439\u0447\u0430\u0441 \u0437\u0430\u043A\u0440\u044B\u0442\u043E";
         L.circleMarker([o.lat, o.lon], {
             radius: radius, color: "#fff", weight: 1.5,
             fillColor: color, fillOpacity: 0.85
@@ -5567,12 +5725,19 @@ const CAT_MAP = {
     "\u0424\u0438\u043D\u0430\u043D\u0441\u044B": ["bank", "atm"],
     "\u0423\u0441\u043B\u0443\u0433\u0438": ["laundry", "dry_cleaning", "tailor", "post_office"]
 };
-const CAT_COLORS = {
-    "\u0415\u0434\u0430": "#feca57", "\u0417\u0434\u043E\u0440\u043E\u0432\u044C\u0435": "#ff6b6b", "\u0428\u043E\u043F\u0438\u043D\u0433": "#48dbfb",
-    "\u041A\u0440\u0430\u0441\u043E\u0442\u0430": "#f093fb", "\u0421\u043F\u043E\u0440\u0442": "#1dd1a1", "\u041E\u0431\u0440\u0430\u0437\u043E\u0432\u0430\u043D\u0438\u0435": "#54a0ff",
-    "\u0414\u043E\u0441\u0443\u0433": "#a29bfe", "\u0410\u0432\u0442\u043E": "#fd9644", "\u0424\u0438\u043D\u0430\u043D\u0441\u044B": "#20bf6b",
-    "\u0423\u0441\u043B\u0443\u0433\u0438": "#778ca3", "\u0420\u0430\u0437\u043D\u043E\u043E\u0431\u0440\u0430\u0437\u0438\u0435": "#7c5cff"
+/* \u041A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0438 \u0440\u0430\u0437\u043B\u0438\u0447\u0430\u044E\u0442\u0441\u044F \u0441\u0432\u0435\u0442\u043B\u043E\u0442\u043E\u0439 \u043E\u0434\u043D\u043E\u0433\u043E \u0442\u0451\u043F\u043B\u043E\u0433\u043E \u0442\u043E\u043D\u0430, \u0430 \u043D\u0435 \u0446\u0432\u0435\u0442\u0430\u043C\u0438 \u0440\u0430\u0434\u0443\u0433\u0438.
+   \u042D\u0442\u043E \u0447\u0438\u0442\u0430\u0435\u0442\u0441\u044F \u043D\u0430 \u043A\u0430\u0440\u0442\u0435 \u0438 \u043D\u0435 \u0441\u043F\u043E\u0440\u0438\u0442 \u0441 \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u043E\u043C. */
+const CAT_TONES = {
+    "\u0415\u0434\u0430": "#c08a63", "\u0417\u0434\u043E\u0440\u043E\u0432\u044C\u0435": "#a9795a", "\u0428\u043E\u043F\u0438\u043D\u0433": "#d3a17a",
+    "\u041A\u0440\u0430\u0441\u043E\u0442\u0430": "#b98a6e", "\u0421\u043F\u043E\u0440\u0442": "#9d7156", "\u041E\u0431\u0440\u0430\u0437\u043E\u0432\u0430\u043D\u0438\u0435": "#c9a184",
+    "\u0414\u043E\u0441\u0443\u0433": "#a67c5c", "\u0410\u0432\u0442\u043E": "#8f6a52", "\u0424\u0438\u043D\u0430\u043D\u0441\u044B": "#d0b39a",
+    "\u0423\u0441\u043B\u0443\u0433\u0438": "#a89484", "\u0420\u0430\u0437\u043D\u043E\u043E\u0431\u0440\u0430\u0437\u0438\u0435": "#b07a5a"
 };
+const CAT_COLORS = CAT_TONES;
+
+/* \u0413\u0440\u0430\u0444\u0438\u043A\u0438: \u0442\u0430 \u0436\u0435 \u0448\u043A\u0430\u043B\u0430, \u0447\u0442\u043E\u0431\u044B \u043E\u0442\u0447\u0451\u0442 \u043D\u0435 \u043F\u0435\u0441\u0442\u0440\u0435\u043B */
+const CHART_TONES = ["#c08a63", "#a9795a", "#d3a17a", "#b98a6e", "#9d7156",
+    "#c9a184", "#a67c5c", "#8f6a52", "#d0b39a", "#a89484"];
 
 function toggleFilter(c) {
     state.activeFilter = state.activeFilter === c ? null : c;
@@ -5605,15 +5770,15 @@ function renderFilteredMarkers() {
         }
 
         // \u041A\u0430\u0436\u0434\u0430\u044F \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F \u043E\u043A\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u0432 \u0441\u0432\u043E\u0439 \u0446\u0432\u0435\u0442 \u0438\u0437 CAT_COLORS
-        const color = CAT_COLORS[poiCategory] || "#7c5cff";
+        const color = CAT_COLORS[poiCategory] || "#b07a5a";
 
         L.circleMarker([o.lat, o.lon], {
             radius: 5,
-            color: "#ffffff",
+            color: "#3a332e",
             fillColor: color,
             fillOpacity: 0.9,
             weight: 1
-        }).bindTooltip("<b>" + (o.name || "\u0422\u043E\u0447\u043A\u0430 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0430") + "</b><br><span style='color:" + color + "'>\u25CF</span> " + (poiCategory || "\u0414\u0440\u0443\u0433\u043E\u0435"), { direction: "top" }).addTo(state.markersLayer);
+        }).bindTooltip("<b>" + (o.name || "\u0422\u043E\u0447\u043A\u0430 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0430") + "</b><br><span style='color:" + color + "'>\u0442\u043E\u0447\u043A\u0430</span> " + (poiCategory || "\u0414\u0440\u0443\u0433\u043E\u0435"), { direction: "top" }).addTo(state.markersLayer);
     });
     state.markersLayer.addTo(map);
 }
@@ -5679,14 +5844,14 @@ function renderFreshnessChip() {
     const srcKey = (f && f.source) || state.dataSource;
     const src = SOURCE_LABELS[srcKey] || "\u0434\u0430\u043D\u043D\u044B\u0435";
     const hint = SOURCE_HINTS[srcKey] || "";
-    const age = f ? f.age_label : "\u2014";
+    const age = f ? f.age_label : "\u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445";
     const cls = f ? (f.stale ? "stale" : (f.cached ? "cached" : "live")) : "live";
     const ch = state.changes;
     let html = '<div class="freshness-top"><span class="freshness-dot ' + cls + '"></span>';
     html += '<span class="freshness-age">' + (f ? (f.cached ? "\u0421\u043B\u0435\u043F\u043E\u043A: " : "\u0414\u0430\u043D\u043D\u044B\u0435: ") + age : "\u0414\u0430\u043D\u043D\u044B\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u044B") + '</span>';
     html += '<span class="freshness-src" title="' + hint + '">' + src + '</span></div>';
     if (state.apify) {
-        html += '<div class="freshness-scraper">\u{1F577} ' + Math.round((state.apify.duration_ms || 0) / 1000) + ' \u0441 \xB7 ' +
+        html += '<div class="freshness-scraper">' + Math.round((state.apify.duration_ms || 0) / 1000) + ' \u0441 \xB7 ' +
             state.apify.items_raw + ' \u0441\u0442\u0440\u043E\u043A \u2192 ' + state.apify.items_used + ' \u043C\u0435\u0441\u0442' +
             (state.apify.cached ? " \xB7 \u043A\u0435\u0448" : "") + '</div>';
     }
@@ -5694,44 +5859,44 @@ function renderFreshnessChip() {
         html += '<div class="freshness-changes">' + ch.headline + '</div>';
     }
     const closed = state.scores && state.scores.closed_permanently;
-    if (closed) html += '<div class="freshness-warn">\u2715 \u0417\u0430\u043A\u0440\u044B\u0442\u043E \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430: ' + closed + '</div>';
-    html += '<button class="freshness-refresh" onclick="refreshAnalysis()" title="\u0417\u0430\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0441\u0432\u0435\u0436\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435">\u21BB \u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C</button>';
+    if (closed) html += '<div class="freshness-warn">\u0417\u0430\u043A\u0440\u044B\u0442\u043E \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430: ' + closed + '</div>';
+    html += '<button class="freshness-refresh" onclick="refreshAnalysis()" title="\u0417\u0430\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0441\u0432\u0435\u0436\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435">\u041E\u0431\u043D\u043E\u0432\u0438\u0442\u044C</button>';
     el.innerHTML = html;
     el.style.display = "block";
 }
 
 function refreshAnalysis() {
-    if (!state.bbox) { addBotMessage("\u26A0 \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0434\u0435\u043B\u0438\u0442\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043D\u0430 \u043A\u0430\u0440\u0442\u0435"); return; }
+    if (!state.bbox) { addBotMessage("\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0434\u0435\u043B\u0438\u0442\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043D\u0430 \u043A\u0430\u0440\u0442\u0435"); return; }
     runFreeAnalysis(state.lastCategories || [], { refresh: true });
 }
 
 function changesTypeLabel(t) {
-    if (t === "closed") return { icon: "\u2715", cls: "closed", text: "\u0437\u0430\u043A\u0440\u044B\u043B\u043E\u0441\u044C" };
-    if (t === "new") return { icon: "\uFF0B", cls: "new", text: "\u043D\u043E\u0432\u043E\u0435 \u043C\u0435\u0441\u0442\u043E" };
-    if (t === "reopened") return { icon: "\u21BB", cls: "new", text: "\u0441\u043D\u043E\u0432\u0430 \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C" };
-    if (t === "vanished") return { icon: "\u2014", cls: "vanished", text: "\u043F\u0440\u043E\u043F\u0430\u043B\u043E \u0438\u0437 \u043A\u0430\u0440\u0442" };
+    if (t === "closed") return { icon: "minus", cls: "closed", text: "\u0437\u0430\u043A\u0440\u044B\u043B\u043E\u0441\u044C" };
+    if (t === "new") return { icon: "plus", cls: "new", text: "\u043D\u043E\u0432\u043E\u0435 \u043C\u0435\u0441\u0442\u043E" };
+    if (t === "reopened") return { icon: "refresh", cls: "new", text: "\u0441\u043D\u043E\u0432\u0430 \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C" };
+    if (t === "vanished") return { icon: "minus", cls: "vanished", text: "\u043F\u0440\u043E\u043F\u0430\u043B\u043E \u0438\u0437 \u043A\u0430\u0440\u0442" };
     return { icon: "\u2022", cls: "new", text: "" };
 }
 
 function changesHtml(changes) {
     if (!changes) return "";
     if (!changes.available) {
-        return '<div class="changes-empty">' + (changes.headline || "\u041F\u0435\u0440\u0432\u044B\u0439 \u0441\u043B\u0435\u043F\u043E\u043A \u0437\u043E\u043D\u044B \u2014 \u0441\u0440\u0430\u0432\u043D\u0438\u0442\u044C \u043F\u043E\u043A\u0430 \u043D\u0435 \u0441 \u0447\u0435\u043C.") +
+        return '<div class="changes-empty">' + (changes.headline || "\u041F\u0435\u0440\u0432\u044B\u0439 \u0441\u043B\u0435\u043F\u043E\u043A \u0437\u043E\u043D\u044B, \u0441\u0440\u0430\u0432\u043D\u0438\u0432\u0430\u0442\u044C \u043F\u043E\u043A\u0430 \u043D\u0435 \u0441 \u0447\u0435\u043C.") +
             '<div class="changes-hint">\u0421\u043B\u0435\u0434\u0443\u044E\u0449\u0438\u0439 \u0430\u043D\u0430\u043B\u0438\u0437 \u044D\u0442\u043E\u0439 \u0436\u0435 \u0437\u043E\u043D\u044B \u043F\u043E\u043A\u0430\u0436\u0435\u0442, \u0447\u0442\u043E \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C \u0438 \u0437\u0430\u043A\u0440\u044B\u043B\u043E\u0441\u044C.</div></div>';
     }
     let html = '<div class="changes-head">';
-    html += '<span class="changes-stat new">+' + (changes.opened || 0) + ' \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C</span>';
+    html += '<span class="changes-stat new">' + (changes.opened || 0) + ' \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C</span>';
     html += '<span class="changes-stat closed">\u2212' + (changes.closed || 0) + ' \u0437\u0430\u043A\u0440\u044B\u043B\u043E\u0441\u044C</span>';
     if (changes.vanished) html += '<span class="changes-stat vanished">' + changes.vanished + ' \u043F\u0440\u043E\u043F\u0430\u043B\u043E</span>';
     html += '</div>';
-    html += '<div class="changes-sub">\u0421\u043B\u0435\u043F\u043E\u043A \u043E\u0442 ' + (changes.baseline_age_days != null ? changes.baseline_age_days + " \u0434\u043D \u043D\u0430\u0437\u0430\u0434" : "\u2014") +
+    html += '<div class="changes-sub">\u0421\u043B\u0435\u043F\u043E\u043A \u043E\u0442 ' + (changes.baseline_age_days != null ? changes.baseline_age_days + " \u0434\u043D \u043D\u0430\u0437\u0430\u0434" : "\u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445") +
         ' \xB7 \u0431\u044B\u043B\u043E ' + (changes.total_before || 0) + ' \u043C\u0435\u0441\u0442, \u0441\u0442\u0430\u043B\u043E ' + (changes.total_after || 0) + '</div>';
     const items = (changes.items || []).slice(0, 8);
     if (items.length) {
         html += '<ul class="changes-list">';
         items.forEach(it => {
             const l = changesTypeLabel(it.type);
-            html += '<li><span class="changes-icon ' + l.cls + '">' + l.icon + '</span>' +
+            html += '<li><span class="changes-icon ' + l.cls + '">' + (ICON_PATHS[l.icon] ? iconSvg(l.icon, 12) : l.icon) + '</span>' +
                 '<span class="changes-name">' + (it.name || "\u0431\u0435\u0437 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F") + '</span>' +
                 '<span class="changes-tag">' + l.text + '</span></li>';
         });
@@ -5747,7 +5912,7 @@ function renderChangesBlock() {
         block.innerHTML = html ? '<div class="changes-card">' + html + '</div>' : "";
     }
     const panel = document.getElementById("changes-modal-body");
-    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445 \u2014 \u0441\u0434\u0435\u043B\u0430\u0439\u0442\u0435 \u0430\u043D\u0430\u043B\u0438\u0437 \u043E\u0431\u043B\u0430\u0441\u0442\u0438.</div>';
+    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">\u041F\u043E\u043A\u0430 \u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445. \u0441\u0434\u0435\u043B\u0430\u0439\u0442\u0435 \u0430\u043D\u0430\u043B\u0438\u0437 \u043E\u0431\u043B\u0430\u0441\u0442\u0438.</div>';
     if (Array.isArray(state.alerts) && state.alerts.length) {
         const alertsEl = document.getElementById("changes-modal-alerts");
         if (alertsEl) alertsEl.innerHTML = alertsHtml(state.alerts);
@@ -5770,7 +5935,7 @@ function alertsHtml(alerts) {
     return html;
 }
 
-// \u041F\u043B\u0430\u0448\u043A\u0430 \u0430\u043B\u0435\u0440\u0442\u043E\u0432 \u0432\u043D\u0443\u0442\u0440\u0438 \u043F\u0430\u043D\u0435\u043B\u0438 \u043C\u0435\u0442\u0440\u0438\u043A (\u0434\u0438\u0437\u0430\u0439\u043D \u0442\u043E\u0442 \u0436\u0435 \u2014 score-card)
+// \u041F\u043B\u0430\u0448\u043A\u0430 \u0430\u043B\u0435\u0440\u0442\u043E\u0432 \u0432\u043D\u0443\u0442\u0440\u0438 \u043F\u0430\u043D\u0435\u043B\u0438 \u043C\u0435\u0442\u0440\u0438\u043A (\u0434\u0438\u0437\u0430\u0439\u043D \u0442\u043E\u0442 \u0436\u0435. score-card)
 function renderAlertsInScores() {
     const panel = document.getElementById("scores-panel");
     if (!panel || !state.alerts || !state.alerts.length) return;
@@ -5789,7 +5954,7 @@ function openChanges() {
         '<div id="changes-modal-body"></div>' +
         '<div class="drawer-section-title">\u041D\u0430 \u0447\u0442\u043E \u043E\u0431\u0440\u0430\u0442\u0438\u0442\u044C \u0432\u043D\u0438\u043C\u0430\u043D\u0438\u0435</div>' +
         '<div id="changes-modal-alerts"></div>' +
-        '<div class="drawer-hint">\u0421\u0440\u0430\u0432\u043D\u0435\u043D\u0438\u0435 \u0438\u0434\u0451\u0442 \u0441 \u043F\u0440\u043E\u0448\u043B\u044B\u043C \u0441\u043B\u0435\u043F\u043A\u043E\u043C \u044D\u0442\u043E\u0439 \u0436\u0435 \u0437\u043E\u043D\u044B. \u0414\u0435\u0448\u0435\u0432\u043B\u0435 \u0432\u0441\u0435\u0433\u043E \u2014 \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0434\u0430\u0439\u0434\u0436\u0435\u0441\u0442 \u043F\u043E \u0441\u0432\u043E\u0438\u043C \u0437\u043E\u043D\u0430\u043C \u0440\u0430\u0437 \u0432 \u043D\u0435\u0434\u0435\u043B\u044E.</div>');
+        '<div class="drawer-hint">\u0421\u0440\u0430\u0432\u043D\u0435\u043D\u0438\u0435 \u0438\u0434\u0451\u0442 \u0441 \u043F\u0440\u043E\u0448\u043B\u044B\u043C \u0441\u043B\u0435\u043F\u043A\u043E\u043C \u044D\u0442\u043E\u0439 \u0436\u0435 \u0437\u043E\u043D\u044B. \u0414\u0435\u0448\u0435\u0432\u043B\u0435 \u0432\u0441\u0435\u0433\u043E. \u043E\u0442\u043A\u0440\u044B\u0442\u044C \u0434\u0430\u0439\u0434\u0436\u0435\u0441\u0442 \u043F\u043E \u0441\u0432\u043E\u0438\u043C \u0437\u043E\u043D\u0430\u043C \u0440\u0430\u0437 \u0432 \u043D\u0435\u0434\u0435\u043B\u044E.</div>');
     renderChangesBlock();
 }
 
@@ -5804,13 +5969,13 @@ async function openWatchlist() {
         if (!body) return;
         const zones = d.zones || [];
         if (!zones.length) {
-            body.innerHTML = '<div class="changes-empty">\u041F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u043E. \u0421\u0434\u0435\u043B\u0430\u0439\u0442\u0435 \u0430\u043D\u0430\u043B\u0438\u0437 \u043A\u0432\u0430\u0440\u0442\u0430\u043B\u0430 \u2014 \u0437\u043E\u043D\u0430 \u043F\u043E\u043F\u0430\u0434\u0451\u0442 \u0432 \u043D\u0430\u0431\u043B\u044E\u0434\u0435\u043D\u0438\u0435 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438.' +
+            body.innerHTML = '<div class="changes-empty">\u041F\u043E\u043A\u0430 \u043F\u0443\u0441\u0442\u043E. \u0421\u0434\u0435\u043B\u0430\u0439\u0442\u0435 \u0430\u043D\u0430\u043B\u0438\u0437 \u043A\u0432\u0430\u0440\u0442\u0430\u043B\u0430. \u0437\u043E\u043D\u0430 \u043F\u043E\u043F\u0430\u0434\u0451\u0442 \u0432 \u043D\u0430\u0431\u043B\u044E\u0434\u0435\u043D\u0438\u0435 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u0438.' +
                 '<div class="changes-hint">\u0420\u0430\u0437 \u0432 \u043D\u0435\u0434\u0435\u043B\u044E \u0441\u0435\u0440\u0432\u0435\u0440 \u0441\u0430\u043C \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u0442 \u0441\u043B\u0435\u043F\u043E\u043A \u0438 \u0441\u0447\u0438\u0442\u0430\u0435\u0442, \u0447\u0442\u043E \u043E\u0442\u043A\u0440\u044B\u043B\u043E\u0441\u044C/\u0437\u0430\u043A\u0440\u044B\u043B\u043E\u0441\u044C.</div></div>';
             return;
         }
         let html = '<div class="watch-list">';
         zones.forEach(z => {
-            const when = z.snapshot_as_of ? new Date(z.snapshot_as_of).toLocaleString("ru-RU") : "\u2014";
+            const when = z.snapshot_as_of ? new Date(z.snapshot_as_of).toLocaleString("ru-RU") : "\u043D\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0445";
             html += '<div class="watch-item"><div class="watch-city">' + (z.city || z.key) + '</div>' +
                 '<div class="watch-meta">' + (z.places || 0) + ' \u043C\u0435\u0441\u0442 \xB7 \u0441\u043B\u0435\u043F\u043E\u043A ' + when + '</div></div>';
         });
@@ -5866,7 +6031,7 @@ function openDrawer(id, title, bodyHtml) {
     }
     el.querySelector(".drawer-body").innerHTML = bodyHtml;
     el.style.display = "flex";
-    if (window.lucide) lucide.createIcons();
+    paintSvgIcons();
 }
 
 function closeDrawer(id) {
@@ -5909,7 +6074,7 @@ function showScores(s) {
     if (s.avg_rating) {
         html += '<div class="score-card">';
         html += '<div class="score-label">\u0421\u0440\u0435\u0434\u043D\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433</div>';
-        html += '<div class="score-big" style="font-size:24px">\u2605' + s.avg_rating + '</div>';
+        html += '<div class="score-big" style="font-size:24px">' + s.avg_rating + '</div>';
         html += '<div class="score-sub">' + (SOURCE_LABELS[state.dataSource] || "\u043F\u043E \u0434\u0430\u043D\u043D\u044B\u043C \u043A\u0430\u0440\u0442") + '</div>';
         html += '</div>';
     }
@@ -5917,9 +6082,9 @@ function showScores(s) {
         html += '<div class="score-card score-status-card">';
         html += '<div class="score-label">\u0421\u0442\u0430\u0442\u0443\u0441 \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u0439</div>';
         html += '<div class="status-row">' +
-            '<span class="status-chip open">\u25CF \u041E\u0442\u043A\u0440\u044B\u0442\u043E: ' + (s.open_now || 0) + '</span>' +
+            '<span class="status-chip open">\u041E\u0442\u043A\u0440\u044B\u0442\u043E: ' + (s.open_now || 0) + '</span>' +
             '<span class="status-chip temp">\u23F8 \u0412\u0440\u0435\u043C\u0435\u043D\u043D\u043E: ' + (s.closed_temporarily || 0) + '</span>' +
-            '<span class="status-chip closed">\u2715 \u041D\u0430\u0432\u0441\u0435\u0433\u0434\u0430: ' + (s.closed_permanently || 0) + '</span></div>';
+            '<span class="status-chip closed">\u0417\u0430\u043A\u0440\u044B\u0442\u043E \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430: ' + (s.closed_permanently || 0) + '</span></div>';
         html += '<div class="score-sub">' + (state.freshness ? "\u041F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u043E: " + state.freshness.age_label : "") + '</div>';
         html += '</div>';
     }
@@ -5935,7 +6100,7 @@ function showScores(s) {
         const color = m.value >= 60 ? "var(--success)" : m.value >= 30 ? "var(--warning)" : "var(--destructive)";
         const active = state.activeFilter === m.label ? "active" : "";
         html += '<div class="metric-row ' + active + '" onclick="toggleFilter(\\'' + m.label + '\\')">';
-        html += '<span class="metric-dot" style="background:' + (CAT_COLORS[m.label] || "#7c5cff") + '"></span>';
+        html += '<span class="metric-dot" style="background:' + (CAT_COLORS[m.label] || "#b07a5a") + '"></span>';
         html += '<span class="metric-label">' + m.label + '</span>';
         html += '<div class="metric-bar-bg"><div class="metric-bar-fill" style="width:' + m.value + '%;background:' + color + '"></div></div>';
         html += '<span class="metric-value">' + m.value + '</span></div>';
@@ -5991,8 +6156,8 @@ async function generateReport() {
         return;
     }
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> \u0413\u0435\u043D\u0435\u0440\u0430\u0446\u0438\u044F...';
-    lucide.createIcons();
+    btn.innerHTML = '<span data-icon="refresh" class="spinning"></span> \u0413\u0435\u043D\u0435\u0440\u0430\u0446\u0438\u044F...';
+    paintSvgIcons();
     trackRequest();
     try {
         const controller = new AbortController();
@@ -6013,34 +6178,34 @@ async function generateReport() {
         clearTimeout(timeoutId);
         if (!r.ok) {
             const txt = await r.text();
-            addBotMessage("\u2717 \u041E\u0448\u0438\u0431\u043A\u0430 " + r.status + ": " + txt.substring(0, 200));
+            addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430 " + r.status + ": " + txt.substring(0, 200));
             return;
         }
         let data;
         try { data = await safeJson(r); }
-        catch (jsonErr) { addBotMessage("\u2717 " + jsonErr.message); return; }
-        if (!data.report) { addBotMessage("\u2717 \u041F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442"); return; }
+        catch (jsonErr) { addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + jsonErr.message); return; }
+        if (!data.report) { addBotMessage("\u041F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442"); return; }
         state.reportCache = data.report;
         document.getElementById("report-text").innerHTML = markdownToHtml(data.report);
         renderCharts();
         document.getElementById("report-modal").style.display = "flex";
     } catch (e) {
         if (e.name === 'AbortError') {
-            addBotMessage("\u2717 \u041F\u0440\u0435\u0432\u044B\u0448\u0435\u043D\u043E \u0432\u0440\u0435\u043C\u044F \u043E\u0436\u0438\u0434\u0430\u043D\u0438\u044F (>90 \u0441\u0435\u043A). AI \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0436\u0435\u043D, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437.");
+            addBotMessage("\u041F\u0440\u0435\u0432\u044B\u0448\u0435\u043D\u043E \u0432\u0440\u0435\u043C\u044F \u043E\u0436\u0438\u0434\u0430\u043D\u0438\u044F (>90 \u0441\u0435\u043A). AI \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0436\u0435\u043D, \u043F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0435\u0449\u0451 \u0440\u0430\u0437.");
         } else {
-            addBotMessage("\u2717 " + e.message);
+            addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + e.message);
         }
     }
     finally {
         btn.disabled = false;
-        btn.innerHTML = '<i data-lucide="file-text"></i> \u041F\u043E\u043B\u043D\u044B\u0439 \u043E\u0442\u0447\u0451\u0442';
-        lucide.createIcons();
+        btn.innerHTML = '<span data-icon="pdf"></span> \u041F\u043E\u043B\u043D\u044B\u0439 \u043E\u0442\u0447\u0451\u0442';
+        paintSvgIcons();
     }
 }
 
 function renderCharts() {
     const cats = state.categories, s = state.scores;
-    const colors = ["#7c5cff", "#a472ff", "#d68aff", "#ff8eb8", "#feca57", "#48dbfb", "#1dd1a1", "#54a0ff", "#fd9644", "#20bf6b"];
+    const colors = CHART_TONES;
     if (state.pieChart) state.pieChart.destroy();
     state.pieChart = new Chart(document.getElementById("pieChart"), {
         type: "doughnut",
@@ -6058,7 +6223,7 @@ function renderCharts() {
     if (state.radarChart) state.radarChart.destroy();
     state.radarChart = new Chart(document.getElementById("radarChart"), {
         type: "radar",
-        data: { labels: bl, datasets: [{ label: "\u0420\u0430\u0439\u043E\u043D", data: bv, backgroundColor: "rgba(124,92,255,0.2)", borderColor: "#7c5cff", borderWidth: 2, pointBackgroundColor: "#7c5cff", pointRadius: 3 }] },
+        data: { labels: bl, datasets: [{ label: "\u0420\u0430\u0439\u043E\u043D", data: bv, backgroundColor: "rgba(176,122,90,0.18)", borderColor: "#b07a5a", borderWidth: 2, pointBackgroundColor: "#b07a5a", pointRadius: 3 }] },
         options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100, ticks: { color: "#666", backdropColor: "transparent" } } }, plugins: { legend: { display: false } } }
     });
 }
@@ -6073,7 +6238,7 @@ async function exportPDF() {
         const el = document.getElementById("report-export-area");
         el.style.maxHeight = "none"; el.style.overflow = "visible";
         await new Promise(r => setTimeout(r, 200));
-        const canvas = await html2canvas(el, { scale: 1.5, backgroundColor: "#1a1a2e", useCORS: true });
+        const canvas = await html2canvas(el, { scale: 1.5, backgroundColor: "#2b2724", useCORS: true });
         el.style.maxHeight = "88vh"; el.style.overflow = "auto";
         const pdf = new jspdf.jsPDF("p", "mm", "a4");
         const w = 210, m = 8, cw = w - m * 2;
@@ -6088,14 +6253,14 @@ async function exportPDF() {
             pdf.addImage(pc.toDataURL("image/jpeg", 0.92), "JPEG", m, m, cw, pc.height / px);
         }
         pdf.save("quarter-report.pdf");
-    } catch (e) { addBotMessage("\u2717 PDF: " + e.message); }
-    finally { btn.disabled = false; btn.innerHTML = '<i data-lucide="download"></i> PDF'; lucide.createIcons(); }
+    } catch (e) { addBotMessage("PDF: " + e.message); }
+    finally { btn.disabled = false; btn.innerHTML = '<span data-icon="download"></span> PDF'; paintSvgIcons(); }
 }
 
 // ========== \u0415\u0414\u0418\u041D\u041E\u0415 \u041E\u041A\u041D\u041E \u041D\u0410\u0421\u0422\u0420\u041E\u0415\u041A \u0410\u041D\u0410\u041B\u0418\u0417\u0410 ==========
 function openAnalyzeModal(mode) {
     if (!state.bbox) {
-        addBotMessage("\u26A0 \u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0434\u0435\u043B\u0438\u0442\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043D\u0430 \u043A\u0430\u0440\u0442\u0435");
+        addBotMessage("\u0421\u043D\u0430\u0447\u0430\u043B\u0430 \u0432\u044B\u0434\u0435\u043B\u0438\u0442\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u044C \u043D\u0430 \u043A\u0430\u0440\u0442\u0435");
         return;
     }
     const isPro = mode === 'pro';
@@ -6108,7 +6273,7 @@ function openAnalyzeModal(mode) {
     closeBtn.onclick = closeAnalyzeModal;
     container.appendChild(closeBtn);
     const h2 = document.createElement("h2");
-    h2.textContent = isPro ? "\u{1F48E} \u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437" : "\u26A1 \u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0430\u043D\u0430\u043B\u0438\u0437";
+    h2.textContent = isPro ? "\u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437" : "\u0411\u044B\u0441\u0442\u0440\u044B\u0439 \u0430\u043D\u0430\u043B\u0438\u0437";
     container.appendChild(h2);
     const p = document.createElement("p");
     p.textContent = isPro ? "\u0421\u0432\u0435\u0436\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0441 \u042F\u043D\u0434\u0435\u043A\u0441.\u041A\u0430\u0440\u0442" : "\u0414\u0430\u043D\u043D\u044B\u0435 \u0438\u0437 OpenStreetMap (\u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E)";
@@ -6199,11 +6364,11 @@ async function runFreeAnalysis(categories, opts) {
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> \u0410\u043D\u0430\u043B\u0438\u0437...';
-        lucide.createIcons();
+        btn.innerHTML = '<span data-icon="clock" class="spinning"></span> \u0410\u043D\u0430\u043B\u0438\u0437...';
+        paintSvgIcons();
     }
     if (runBtn) runBtn.disabled = true;
-    addBotMessage(forceRefresh ? "\u{1F504} \u0417\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u044E \u0441\u0432\u0435\u0436\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435..." : "\u{1F504} \u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E \u0434\u0430\u043D\u043D\u044B\u0435 \u043E \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u044F\u0445...");
+    addBotMessage(forceRefresh ? "\u0417\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u044E \u0441\u0432\u0435\u0436\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435..." : "\u0417\u0430\u0433\u0440\u0443\u0436\u0430\u044E \u0434\u0430\u043D\u043D\u044B\u0435 \u043E \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u044F\u0445...");
     addLoading();
     try {
         const r = await fetch("/api/analyze" + (forceRefresh ? "?refresh=1" : ""), {
@@ -6213,10 +6378,10 @@ async function runFreeAnalysis(categories, opts) {
         });
         let data;
         try { data = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("\u2717 " + jsonErr.message); return; }
+        catch (jsonErr) { removeLoading(); addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + jsonErr.message); return; }
         removeLoading();
-        if (!r.ok) { addBotMessage("\u26A0 " + (data.error || data.detail || ("\u041E\u0448\u0438\u0431\u043A\u0430 " + r.status))); return; }
-        if (data.error) { addBotMessage("\u26A0 " + data.error); return; }
+        if (!r.ok) { addBotMessage((data.error || data.detail || ("\u041E\u0448\u0438\u0431\u043A\u0430 " + r.status))); return; }
+        if (data.error) { addBotMessage(data.error); return; }
         state.organizations = data.organizations;
         state.scores = data.scores;
         state.categories = data.categories;
@@ -6228,18 +6393,18 @@ async function runFreeAnalysis(categories, opts) {
         if (filtered.length > 0) {
             state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
                 radius: 22, blur: 18,
-                gradient: { 0.2: "#7c5cff", 0.5: "#a472ff", 0.7: "#d68aff", 1: "#ff8eb8" }
+                gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
             }).addTo(map);
         }
         renderFilteredMarkers();
         showScores(data.scores);
         const namedCount = data.organizations.length;
         const hiddenCount = data.scores.total_places - namedCount;
-        let msg = "\u2713 " + (state.areaName ? state.areaName + " \xB7 " : "") + "\u0418\u043D\u0434\u0435\u043A\u0441: " + data.scores.overall + "/100\\n\u041C\u0435\u0441\u0442: " + namedCount;
+        let msg = (state.areaName ? state.areaName + " \xB7 " : "") + "\u0418\u043D\u0434\u0435\u043A\u0441: " + data.scores.overall + "/100\\n\u041C\u0435\u0441\u0442: " + namedCount;
         if (hiddenCount > 0) msg += " (\u0441\u043A\u0440\u044B\u0442\u043E " + hiddenCount + " \u0431\u0435\u0437\u044B\u043C\u044F\u043D\u043D\u044B\u0445)";
         if (state.scores.closed_permanently) msg += "\\n\u0417\u0430\u043A\u0440\u044B\u0442\u043E \u043D\u0430\u0432\u0441\u0435\u0433\u0434\u0430: " + state.scores.closed_permanently;
         if (state.freshness) msg += "\\n\u23F1 \u0414\u0430\u043D\u043D\u044B\u0435: " + state.freshness.age_label;
-        if (data.apify) msg += "\\n\u{1F577} \u0421\u043A\u0440\u0430\u043F\u0435\u0440: " + Math.round((data.apify.duration_ms || 0) / 1000) + " \u0441, " +
+        if (data.apify) msg += "\\n\u0421\u043A\u0440\u0430\u043F\u0435\u0440: " + Math.round((data.apify.duration_ms || 0) / 1000) + " \u0441, " +
             data.apify.items_raw + " \u0441\u0442\u0440\u043E\u043A \u2192 " + data.apify.items_used + " \u043C\u0435\u0441\u0442" + (data.apify.cached ? " (\u043A\u0435\u0448)" : "");
         if (state.changes && state.changes.available) msg += "\\n" + state.changes.headline;
     if (state.brief && state.brief.recommendation) msg += "\\n" + state.brief.recommendation;
@@ -6249,35 +6414,35 @@ async function runFreeAnalysis(categories, opts) {
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
         document.getElementById("quick-questions").style.display = "flex";
-    } catch (e) { removeLoading(); addBotMessage("\u2717 " + e.message); }
+    } catch (e) { removeLoading(); addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + e.message); }
     finally {
         removeLoading();
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="activity"></i> \u0410\u043D\u0430\u043B\u0438\u0437 <span class="btn-tag tag-free">FREE</span>';
+            btn.innerHTML = '<span data-icon="activity"></span> \u0410\u043D\u0430\u043B\u0438\u0437 <span class="btn-tag tag-free">FREE</span>';
         }
         if (runBtn) runBtn.disabled = false;
-        lucide.createIcons();
+        paintSvgIcons();
     }
 }
 
 async function runProAnalysis(categories, enrichData) {
     const isPro = currentUser && (localStorage.getItem("is_pro_" + currentUser.id) === "1");
     if (!isPro && !currentUser) {
-        addBotMessage("\u{1F48E} \u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043F\u043E\u0441\u043B\u0435 \u0432\u0445\u043E\u0434\u0430.");
+        addBotMessage("\u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u043F\u043E\u0441\u043B\u0435 \u0432\u0445\u043E\u0434\u0430.");
         toggleAuth();
         return;
     }
     if (!isPro) {
-        const ok = confirm("\u{1F48E} \u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437 (~$0.4-1 \u0437\u0430 \u0437\u0430\u043F\u0440\u043E\u0441).\\n\u041D\u0430 \u044D\u0442\u0430\u043F\u0435 \u0442\u0435\u0441\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E.\\n\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C?");
+        const ok = confirm("\u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437 (\u043E\u043A\u043E\u043B\u043E $0.4-1 \u0437\u0430 \u0437\u0430\u043F\u0440\u043E\u0441).\\n\u041D\u0430 \u044D\u0442\u0430\u043F\u0435 \u0442\u0435\u0441\u0442\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E.\\n\u0417\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u044C?");
         if (!ok) return;
     }
     const btn = document.getElementById("analyze-pro-btn");
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> \u0421\u043E\u0431\u0438\u0440\u0430\u044E...';
-    lucide.createIcons();
-    const msg = enrichData ? "\u{1F916} \u0413\u043B\u0443\u0431\u043E\u043A\u0438\u0439 \u0440\u0430\u0437\u0431\u043E\u0440 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u043E\u0432 \u0438 \u043E\u0442\u0437\u044B\u0432\u043E\u0432..." : "\u{1F504} \u0421\u043E\u0431\u0438\u0440\u0430\u044E \u0436\u0438\u0432\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u0439...";
+    btn.innerHTML = '<span data-icon="clock" class="spinning"></span> \u0421\u043E\u0431\u0438\u0440\u0430\u044E...';
+    paintSvgIcons();
+    const msg = enrichData ? "\u0413\u043B\u0443\u0431\u043E\u043A\u0438\u0439 \u0440\u0430\u0437\u0431\u043E\u0440 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u043E\u0432 \u0438 \u043E\u0442\u0437\u044B\u0432\u043E\u0432..." : "\u0421\u043E\u0431\u0438\u0440\u0430\u044E \u0436\u0438\u0432\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u0439...";
     addBotMessage(msg);
     try {
         const r = await fetch("/api/scrape/start", {
@@ -6292,20 +6457,20 @@ async function runProAnalysis(categories, enrichData) {
         });
         let d;
         try { d = await safeJson(r); }
-        catch (jsonErr) { addBotMessage("\u2717 " + jsonErr.message); return; }
-        if (!d.run_id) { addBotMessage("\u2717 \u041E\u0448\u0438\u0431\u043A\u0430: " + (d.detail || "unknown")); return; }
-        if (d.from_cache) addBotMessage("\u26A1 \u0418\u0437 \u043A\u0435\u0448\u0430 (" + (d.cache_age_min || 0) + " \u043C\u0438\u043D)");
+        catch (jsonErr) { addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + jsonErr.message); return; }
+        if (!d.run_id) { addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + (d.detail || "unknown")); return; }
+        if (d.from_cache) addBotMessage("\u0418\u0437 \u043A\u0435\u0448\u0430 (" + (d.cache_age_min || 0) + " \u043C\u0438\u043D)");
         applyFreshness(d);
         if (d.status === "SUCCEEDED" && d.freshness && d.freshness.age_label) addBotMessage("\u23F1 \u0414\u0430\u043D\u043D\u044B\u0435: " + d.freshness.age_label);
         state.scrapeRunId = d.run_id;
         state.scrapeEnriched = enrichData;
         pollProAnalyze(d.run_id);
-    } catch (e) { addBotMessage("\u2717 " + e.message); }
+    } catch (e) { addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + e.message); }
     finally {
         setTimeout(() => {
             btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="sparkles"></i> \u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437 <span class="btn-tag tag-pro">PRO</span>';
-            lucide.createIcons();
+            btn.innerHTML = '<span data-icon="chart"></span> \u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437 <span class="btn-tag tag-pro">PRO</span>';
+            paintSvgIcons();
         }, 2000);
     }
 }
@@ -6319,19 +6484,19 @@ function pollProAnalyze(runId) {
     // \u0441\u0442\u0430\u0442\u0443\u0441\u0430 \u0434\u0435\u043B\u0430\u0435\u043C \u043D\u0435\u043C\u0435\u0434\u043B\u0435\u043D\u043D\u043E, \u0430 \u043D\u0435 \u0447\u0435\u0440\u0435\u0437 10 \u0441\u0435\u043A\u0443\u043D\u0434.
     const pollOnce = async () => {
         attempts++;
-        if (attempts > max) { clearInterval(scrapingPollInterval); addBotMessage("\u23F1 \u0422\u0430\u0439\u043C\u0430\u0443\u0442"); return; }
+        if (attempts > max) { clearInterval(scrapingPollInterval); addBotMessage("\u0422\u0430\u0439\u043C\u0430\u0443\u0442"); return; }
         try {
             const r = await fetch("/api/scrape/status/" + runId);
             let d;
             try { d = await safeJson(r); }
-            catch (jsonErr) { clearInterval(scrapingPollInterval); addBotMessage("\u2717 " + jsonErr.message); return; }
+            catch (jsonErr) { clearInterval(scrapingPollInterval); addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + jsonErr.message); return; }
             if (d.status === "SUCCEEDED") {
                 clearInterval(scrapingPollInterval);
                 processApifyResults(d.data || [], d.from_cache, d.freshness, d.changes, d.alerts);
                 saveToHistory(state.scrapeEnriched ? "pro+ai" : "pro", (d.data || []).length, state.scores.overall);
             } else if (["FAILED", "ABORTED", "TIMED-OUT"].includes(d.status)) {
                 clearInterval(scrapingPollInterval);
-                addBotMessage("\u2717 \u041F\u0430\u0440\u0441\u0438\u043D\u0433 \u043D\u0435 \u0443\u0434\u0430\u043B\u0441\u044F");
+                addBotMessage("\u041F\u0430\u0440\u0441\u0438\u043D\u0433 \u043D\u0435 \u0443\u0434\u0430\u043B\u0441\u044F");
             } else {
                 if (attempts === 3) addBotMessage("\u23F3 \u041F\u0430\u0440\u0441\u0438\u043C...");
                 if (attempts === 12) addBotMessage("\u23F3 \u0415\u0449\u0451 \u043F\u0430\u0440\u0441\u0438\u043C...");
@@ -6350,13 +6515,14 @@ function renderScrapedMarkers() {
         if (!o.lat || !o.lon) return;
         if (!isInsideDrawn(o.lat, o.lon)) return;
         let color = "#888";
-        if (o.rating >= 4.5) color = "#1dd1a1";
-        else if (o.rating >= 4.0) color = "#7bd389";
-        else if (o.rating >= 3.5) color = "#feca57";
-        else if (o.rating > 0) color = "#ff6b6b";
+        /* \u0422\u043E\u043D \u043E\u0434\u0438\u043D: \u0432\u044B\u0441\u043E\u043A\u0438\u0439 \u0440\u0435\u0439\u0442\u0438\u043D\u0433 \u0447\u0443\u0442\u044C \u0442\u0435\u043C\u043D\u0435\u0435, \u043D\u0438\u0437\u043A\u0438\u0439 \u0441\u0432\u0435\u0442\u043B\u0435\u0435. */
+        if (o.rating >= 4.5) color = "#c08a63";
+        else if (o.rating >= 4.0) color = "#b07a5a";
+        else if (o.rating >= 3.5) color = "#9d7050";
+        else if (o.rating > 0) color = "#86604a";
         const radius = Math.min(12, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
         let tt = "<b>" + o.name + "</b>";
-        if (o.rating) tt += "<br>\u2605 " + o.rating + " (" + (o.reviews_count || 0) + " \u043E\u0442\u0437.)";
+        if (o.rating) tt += "<br>\u0440\u0435\u0439\u0442\u0438\u043D\u0433 " + o.rating + " (" + (o.reviews_count || 0) + " \u043E\u0442\u0437.)";
         L.circleMarker([o.lat, o.lon], { radius, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.85 })
             .bindTooltip(tt, { direction: "top" }).addTo(state.scrapedMarkersLayer);
     });
@@ -6364,11 +6530,26 @@ function renderScrapedMarkers() {
 }
 
 // ========== CHAT ==========
+/* \u041F\u0440\u0438\u0432\u0435\u0442\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0439 \u0431\u043B\u043E\u043A \u0432 \u0447\u0430\u0442\u0435: \u0441\u0440\u0430\u0437\u0443 \u0432\u0438\u0434\u043D\u043E, \u0447\u0442\u043E \u044D\u0442\u043E \u0437\u0430 \u0441\u0435\u0440\u0432\u0438\u0441 \u0438 \u043E\u0442\u043A\u0443\u0434\u0430 \u0434\u0430\u043D\u043D\u044B\u0435. */
+function ensureChatIntro() {
+    const box = document.getElementById("chat-messages");
+    if (!box || box.querySelector(".chat-intro")) return;
+    const intro = document.createElement("div");
+    intro.className = "chat-intro";
+    intro.innerHTML =
+        '<div class="chat-intro-mark">Atlas</div>' +
+        '<p>\u0410\u043D\u0430\u043B\u0438\u0437 \u0433\u043E\u0440\u043E\u0434\u0441\u043A\u043E\u0439 \u0438\u043D\u0444\u0440\u0430\u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u044B \u043F\u043E \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u043A\u0430\u0440\u0442\u044B. ' +
+        '\u0414\u0430\u043D\u043D\u044B\u0435 \u043E \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u044F\u0445 \u0441\u043E\u0431\u0438\u0440\u0430\u044E\u0442\u0441\u044F \u0441\u043A\u0440\u0430\u043F\u0435\u0440\u0430\u043C\u0438 \u043A\u0430\u0440\u0442 \u0438 OpenStreetMap, ' +
+        '\u0443 \u043A\u0430\u0436\u0434\u043E\u0439 \u0441\u0432\u043E\u0434\u043A\u0438 \u0443\u043A\u0430\u0437\u0430\u043D \u0432\u043E\u0437\u0440\u0430\u0441\u0442.</p>';
+    box.insertBefore(intro, box.firstChild || null);
+}
+
 function addBotMessage(t) {
     state.chatHistory.push({ role: "assistant", content: t });
     const c = document.getElementById("chat-messages");
+    ensureChatIntro();
     const d = document.createElement("div");
-    const isError = t.trim().startsWith("\u2717") || t.trim().startsWith("\u26A0") || t.trim().startsWith("\u{1F512}") || t.trim().startsWith("\u23F1");
+    const isError = /^(\u041E\u0448\u0438\u0431\u043A\u0430|\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C|\u0422\u0430\u0439\u043C\u0430\u0443\u0442|\u041F\u0440\u0435\u0432\u044B\u0448\u0435\u043D\u043E)/.test(t.trim());
     d.className = "message msg-assistant" + (isError ? " msg-error" : "");
     d.innerHTML = markdownToHtml(t);
     c.appendChild(d);
@@ -6390,7 +6571,7 @@ function addLoading() {
     const c = document.getElementById("chat-messages");
     const d = document.createElement("div");
     d.className = "message msg-loading"; d.id = "loading-msg";
-    d.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+    d.textContent = "\u0421\u043E\u0431\u0438\u0440\u0430\u044E \u0434\u0430\u043D\u043D\u044B\u0435";
     c.appendChild(d); c.scrollTop = c.scrollHeight;
 }
 
@@ -6409,7 +6590,7 @@ function checkGuestActionAllowed() {
 
     let guestRequests = parseInt(localStorage.getItem("qp_guest_requests") || "0");
     if (guestRequests >= 3) {
-        addBotMessage("\u{1F512} \u0412\u044B \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043B\u0438 3 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0431\u0435\u0437 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438. \u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0438\u043B\u0438 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0439\u0442\u0435\u0441\u044C, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C!");
+        addBotMessage("\u0411\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0437\u0430\u043A\u043E\u043D\u0447\u0438\u043B\u0438\u0441\u044C. \u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0438\u043B\u0438 \u0437\u0430\u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0438\u0440\u0443\u0439\u0442\u0435\u0441\u044C, \u0447\u0442\u043E\u0431\u044B \u043F\u0440\u043E\u0434\u043E\u043B\u0436\u0438\u0442\u044C.");
         toggleAuth();
         return false;
     }
@@ -6442,7 +6623,7 @@ async function submitNewPassword() {
     } else {
         errorEl.textContent = "";
         document.getElementById("reset-password-modal").style.display = "none";
-        addBotMessage("\u2705 \u041F\u0430\u0440\u043E\u043B\u044C \u0443\u0441\u043F\u0435\u0448\u043D\u043E \u0438\u0437\u043C\u0435\u043D\u0451\u043D! \u0422\u0435\u043F\u0435\u0440\u044C \u0432\u043E\u0439\u0434\u0438\u0442\u0435 \u0441 \u043D\u043E\u0432\u044B\u043C \u043F\u0430\u0440\u043E\u043B\u0435\u043C.");
+        addBotMessage("\u041F\u0430\u0440\u043E\u043B\u044C \u0438\u0437\u043C\u0435\u043D\u0451\u043D. \u0412\u043E\u0439\u0434\u0438\u0442\u0435 \u0441 \u043D\u043E\u0432\u044B\u043C \u043F\u0430\u0440\u043E\u043B\u0435\u043C.");
         toggleAuth(); // \u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u043C \u043E\u043A\u043D\u043E \u0432\u0445\u043E\u0434\u0430
     }
 }
@@ -6456,7 +6637,7 @@ async function sendMessage() {
     if (!currentUser && !checkGuestActionAllowed()) return;
 
     if (currentUser && !isUserPro()) {
-        addBotMessage("\u{1F512} \u041F\u0440\u043E\u0438\u0437\u0432\u043E\u043B\u044C\u043D\u044B\u0439 \u0432\u0432\u043E\u0434 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 AI \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0442\u043E\u043B\u044C\u043A\u043E \u0432 PRO-\u0432\u0435\u0440\u0441\u0438\u0438. \u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u043D\u0430\u0436\u0438\u043C\u0430\u0442\u044C \u0431\u044B\u0441\u0442\u0440\u044B\u0435 \u043A\u043D\u043E\u043F\u043A\u0438 \u0432\u044B\u0448\u0435!");
+        addBotMessage("\u0421\u0432\u043E\u0431\u043E\u0434\u043D\u044B\u0439 \u0432\u0432\u043E\u0434 \u0432\u043E\u043F\u0440\u043E\u0441\u043E\u0432 \u0434\u043E\u0441\u0442\u0443\u043F\u0435\u043D \u0432 PRO. \u041C\u043E\u0436\u043D\u043E \u043D\u0430\u0436\u0438\u043C\u0430\u0442\u044C \u0431\u044B\u0441\u0442\u0440\u044B\u0435 \u043A\u043D\u043E\u043F\u043A\u0438 \u0432\u044B\u0448\u0435!");
         return;
     }
 
@@ -6480,13 +6661,13 @@ async function sendMessage() {
         clearTimeout(timeoutId);
         let d;
         try { d = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("\u2717 " + jsonErr.message); return; }
+        catch (jsonErr) { removeLoading(); addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + jsonErr.message); return; }
         removeLoading();
         addBotMessage(d.answer || "\u041F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442");
     } catch (e) {
         removeLoading();
         if (e.name === 'AbortError') addBotMessage("\u23F1 \u0422\u0430\u0439\u043C\u0430\u0443\u0442 AI");
-        else addBotMessage("\u2717 " + e.message);
+        else addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + e.message);
     }
     finally { setChatBusy(false); }
 }
@@ -6511,13 +6692,13 @@ async function askQuick(q) {
         clearTimeout(timeoutId);
         let d;
         try { d = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("\u2717 " + jsonErr.message); return; }
+        catch (jsonErr) { removeLoading(); addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + jsonErr.message); return; }
         removeLoading();
         addBotMessage(d.answer || "\u041F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442");
     } catch (e) {
         removeLoading();
         if (e.name === 'AbortError') addBotMessage("\u23F1 \u0422\u0430\u0439\u043C\u0430\u0443\u0442 AI");
-        else addBotMessage("\u2717 " + e.message);
+        else addBotMessage("\u041E\u0448\u0438\u0431\u043A\u0430: " + e.message);
     }
     finally { setChatBusy(false); }
 }
@@ -6591,7 +6772,7 @@ function openMobileChat() {
         const chatMessages = document.getElementById("chat-messages");
         if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
     }, 100);
-    lucide.createIcons();
+    paintSvgIcons();
 }
 
 function closeMobileChat() {
@@ -6644,10 +6825,17 @@ window.addEventListener("resize", () => {
 });
 
 
+// \u0418\u043A\u043E\u043D\u043A\u0438 \u0432 \u0441\u0442\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0439 \u0440\u0430\u0437\u043C\u0435\u0442\u043A\u0435 (\u043F\u0435\u0440\u0432\u0430\u044F \u043E\u0442\u0440\u0438\u0441\u043E\u0432\u043A\u0430)
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", paintSvgIcons);
+} else {
+    paintSvgIcons();
+}
+
 // \u0417\u0430\u043F\u0443\u0441\u043A \u0438\u043D\u0438\u0446\u0438\u0430\u043B\u0438\u0437\u0430\u0446\u0438\u0438 \u0433\u043E\u0440\u043E\u0434\u0430
 setTimeout(() => {
     initCity();
-    lucide.createIcons();
+    paintSvgIcons();
     // OAuth callback \u043E\u0431\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u043C \u0422\u041E\u041B\u042C\u041A\u041E \u043F\u043E\u0441\u043B\u0435 \u0442\u043E\u0433\u043E, \u043A\u0430\u043A \u043A\u0430\u0440\u0442\u0430 \u0441\u043E\u0437\u0434\u0430\u043D\u0430
     try { processOAuthCallback(); } catch(e) { console.warn(e); }
 }, 100);
@@ -6659,10 +6847,10 @@ function togglePasswordVisibility() {
     if (!pw) return;
     if (pw.type === "password") {
         pw.type = "text";
-        if (btn) btn.innerHTML = "\u{1F441}";
+        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
     } else {
         pw.type = "password";
-        if (btn) btn.innerHTML = "\u{1F441}";
+        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
     }
 }
 
@@ -6672,10 +6860,10 @@ function toggleNewPasswordVisibility() {
     if (!pw) return;
     if (pw.type === "password") {
         pw.type = "text";
-        if (btn) btn.innerHTML = "\u{1F648}";
+        if (btn) btn.innerHTML = '<span data-icon="eye-off"></span>';
     } else {
         pw.type = "password";
-        if (btn) btn.innerHTML = "\u{1F441}";
+        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
     }
 }
 
@@ -6709,12 +6897,12 @@ async function forgotPassword() {
 
         if (error) {
             if (error.message.includes("rate limit") || error.status === 429) {
-                showAuthError("\u23F3 \u0421\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u043D\u043E\u0433\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 15 \u043C\u0438\u043D\u0443\u0442.");
+                showAuthError("\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u043D\u043E\u0433\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432. \u041F\u043E\u043F\u0440\u043E\u0431\u0443\u0439\u0442\u0435 \u0447\u0435\u0440\u0435\u0437 15 \u043C\u0438\u043D\u0443\u0442.");
             } else {
                 showAuthError("\u041E\u0448\u0438\u0431\u043A\u0430: " + translateError(error.message));
             }
         } else {
-            showAuthError("\u2713 \u0421\u0441\u044B\u043B\u043A\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0430 \u043D\u0430 \u043F\u043E\u0447\u0442\u0443. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u0430\u043F\u043A\u0443 \xAB\u0421\u043F\u0430\u043C\xBB.");
+            showAuthError("\u0421\u0441\u044B\u043B\u043A\u0430 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0430 \u043D\u0430 \u043F\u043E\u0447\u0442\u0443, \u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u0430\u043F\u043A\u0443 \xAB\u0421\u043F\u0430\u043C\xBB.");
             localStorage.setItem("qp_recovery_pending", "1");
         }
     } catch (e) {
@@ -6730,6 +6918,16 @@ async function forgotPassword() {
 
 `,
     "type": "text/javascript; charset=utf-8",
+    "encoding": "utf8"
+  },
+  "privacy.html": {
+    "body": '<!DOCTYPE html>\n<html lang="ru">\n<head>\n    <meta charset="UTF-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1.0">\n    <title>\u041F\u043E\u043B\u0438\u0442\u0438\u043A\u0430 \u043A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u0438. Atlas</title>\n    <link rel="icon" type="image/png" href="/favicon.png">\n    <link rel="stylesheet" href="/css/style.css?v=22">\n</head>\n<body class="doc-page">\n<script>\n    (function () {\n        var t = localStorage.getItem("qp_theme") || "dark";\n        document.body.setAttribute("data-theme", t);\n    })();\n<\/script>\n<div class="doc-wrap">\n    <div class="doc-head">\n        <span class="brand">Atlas</span>\n        <a href="/">\u0412\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u043D\u0430 \u043A\u0430\u0440\u0442\u0443</a>\n    </div>\n\n    <h1>\u041F\u043E\u043B\u0438\u0442\u0438\u043A\u0430 \u043A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u0438</h1>\n    <p class="meta">\u0420\u0435\u0434\u0430\u043A\u0446\u0438\u044F \u043E\u0442 7 \u0434\u0435\u043A\u0430\u0431\u0440\u044F 2026 \u0433\u043E\u0434\u0430</p>\n\n    <p>\u0417\u0434\u0435\u0441\u044C \u043E\u043F\u0438\u0441\u0430\u043D\u043E, \u043A\u0430\u043A\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 Atlas \u0441\u043E\u0431\u0438\u0440\u0430\u0435\u0442, \u0437\u0430\u0447\u0435\u043C \u043E\u043D\u0438 \u043D\u0443\u0436\u043D\u044B, \u0433\u0434\u0435 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F\n    \u0438 \u043A\u0430\u043A \u0438\u0445 \u0443\u0434\u0430\u043B\u0438\u0442\u044C. \u041F\u043E\u043B\u0438\u0442\u0438\u043A\u0430 \u043E\u0442\u043D\u043E\u0441\u0438\u0442\u0441\u044F \u043A \u0441\u0430\u0439\u0442\u0443 portrait.tgmg.workers.dev \u0438\n    \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0441 \u043D\u0438\u043C \u0434\u043E\u043C\u0435\u043D\u0430\u043C.</p>\n\n    <h2>1. \u041A\u0430\u043A\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u043C\u044B \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u043C</h2>\n    <ul>\n        <li><b>\u0423\u0447\u0451\u0442\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435.</b> Email \u0438 \u043F\u0430\u0440\u043E\u043B\u044C \u043F\u0440\u0438 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 (\u043F\u0430\u0440\u043E\u043B\u044C \u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F\n        \u0432 \u0432\u0438\u0434\u0435 \u0445\u0435\u0448\u0430 \u043D\u0430 \u0441\u0442\u043E\u0440\u043E\u043D\u0435 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440\u0430 \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u0438), \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 \u043F\u0440\u0438\n        \u0432\u0445\u043E\u0434\u0435 \u0447\u0435\u0440\u0435\u0437 \u042F\u043D\u0434\u0435\u043A\u0441 \u0438\u043B\u0438 Mail.ru.</li>\n        <li><b>\u041E\u0431\u043B\u0430\u0441\u0442\u044C \u0430\u043D\u0430\u043B\u0438\u0437\u0430.</b> \u041A\u043E\u043E\u0440\u0434\u0438\u043D\u0430\u0442\u044B \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438 \u0441\u043F\u0438\u0441\u043E\u043A \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0439.\n        \u042D\u0442\u043E \u043D\u0443\u0436\u043D\u043E, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u044C \u0441\u043B\u0435\u043F\u043E\u043A \u0440\u0430\u0439\u043E\u043D\u0430.</li>\n        <li><b>\u0418\u0441\u0442\u043E\u0440\u0438\u044F \u0430\u043D\u0430\u043B\u0438\u0437\u043E\u0432.</b> \u0421\u043E\u0445\u0440\u0430\u043D\u0451\u043D\u043D\u044B\u0435 \u043E\u0431\u043B\u0430\u0441\u0442\u0438, \u043E\u0446\u0435\u043D\u043A\u0438 \u0438 \u043C\u0435\u0442\u043A\u0438 \u0432\u0440\u0435\u043C\u0435\u043D\u0438,\n        \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0442\u044C \xAB\u0447\u0442\u043E \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u043E\u0441\u044C\xBB \u043F\u0440\u0438 \u0441\u043B\u0435\u0434\u0443\u044E\u0449\u0435\u043C \u0437\u0430\u043F\u0440\u043E\u0441\u0435.</li>\n        <li><b>\u0422\u0435\u0445\u043D\u0438\u0447\u0435\u0441\u043A\u0438\u0435 \u0434\u0430\u043D\u043D\u044B\u0435.</b> \u041E\u0431\u0435\u0437\u043B\u0438\u0447\u0435\u043D\u043D\u044B\u0435 \u0436\u0443\u0440\u043D\u0430\u043B\u044B \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432 \u043D\u0430 \u0441\u0442\u043E\u0440\u043E\u043D\u0435\n        \u0445\u043E\u0441\u0442\u0438\u043D\u0433\u0430: \u043A\u043E\u0434 \u043E\u0442\u0432\u0435\u0442\u0430, \u0432\u0440\u0435\u043C\u044F, \u0440\u0435\u0433\u0438\u043E\u043D. \u041E\u043D\u0438 \u043D\u0443\u0436\u043D\u044B \u0434\u043B\u044F \u043E\u0442\u043B\u0430\u0434\u043A\u0438 \u0438 \u0437\u0430\u0449\u0438\u0442\u044B \u043E\u0442\n        \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0437\u043A\u0438.</li>\n    </ul>\n    <p>\u041C\u044B \u043D\u0435 \u0437\u0430\u043F\u0440\u0430\u0448\u0438\u0432\u0430\u0435\u043C \u043F\u0430\u0441\u043F\u043E\u0440\u0442\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435, \u043F\u043B\u0430\u0442\u0451\u0436\u043D\u044B\u0435 \u0440\u0435\u043A\u0432\u0438\u0437\u0438\u0442\u044B \u0438 \u043D\u0435 \u0441\u043E\u0431\u0438\u0440\u0430\u0435\u043C\n    \u0434\u0430\u043D\u043D\u044B\u0435 \u043E \u0437\u0434\u043E\u0440\u043E\u0432\u044C\u0435 \u0438\u043B\u0438 \u043F\u043E\u043B\u0438\u0442\u0438\u0447\u0435\u0441\u043A\u0438\u0445 \u0432\u0437\u0433\u043B\u044F\u0434\u0430\u0445.</p>\n\n    <h2>2. \u0413\u0435\u043E\u043B\u043E\u043A\u0430\u0446\u0438\u044F</h2>\n    <p>\u041F\u0440\u0438 \u043F\u0435\u0440\u0432\u043E\u043C \u043E\u0442\u043A\u0440\u044B\u0442\u0438\u0438 \u0431\u0440\u0430\u0443\u0437\u0435\u0440 \u043C\u043E\u0436\u0435\u0442 \u0441\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0440\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043D\u0430 \u043E\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u0438\u0435\n    \u0433\u043E\u0440\u043E\u0434\u0430. \u0420\u0430\u0437\u0440\u0435\u0448\u0435\u043D\u0438\u0435 \u043D\u0435\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E: \u043C\u043E\u0436\u043D\u043E \u0443\u043A\u0430\u0437\u0430\u0442\u044C \u0433\u043E\u0440\u043E\u0434 \u0432\u0440\u0443\u0447\u043D\u0443\u044E \u0438\u043B\u0438 \u043F\u0440\u043E\u043F\u0443\u0441\u0442\u0438\u0442\u044C\n    \u0448\u0430\u0433. \u041A\u043E\u043E\u0440\u0434\u0438\u043D\u0430\u0442\u044B \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0430 \u0432 \u044D\u0442\u043E\u043C \u0441\u043B\u0443\u0447\u0430\u0435 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u044E\u0442\u0441\u044F, \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442\u0441\u044F \u0442\u043E\u043B\u044C\u043A\u043E\n    \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435 \u0433\u043E\u0440\u043E\u0434\u0430 \u0434\u043B\u044F \u0441\u0442\u0430\u0440\u0442\u043E\u0432\u043E\u0439 \u0442\u043E\u0447\u043A\u0438 \u043A\u0430\u0440\u0442\u044B.</p>\n\n    <h2>3. \u0417\u0430\u0447\u0435\u043C \u043E\u0431\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u044E\u0442\u0441\u044F \u0434\u0430\u043D\u043D\u044B\u0435</h2>\n    <ul>\n        <li>\u043F\u043E\u0441\u0442\u0440\u043E\u0438\u0442\u044C \u043E\u0442\u0447\u0451\u0442 \u043F\u043E \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u043E\u0431\u043B\u0430\u0441\u0442\u0438;</li>\n        <li>\u043F\u043E\u043A\u0430\u0437\u0430\u0442\u044C \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0438 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0440\u0430\u0439\u043E\u043D\u0430;</li>\n        <li>\u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0438\u0442\u044C \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0438 \u0438 \u043D\u0435 \u0434\u043E\u043F\u0443\u0441\u0442\u0438\u0442\u044C \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0437\u043A\u0443;</li>\n        <li>\u0438\u0441\u043F\u0440\u0430\u0432\u0438\u0442\u044C \u043E\u0448\u0438\u0431\u043A\u0438 \u0432 \u0440\u0430\u0431\u043E\u0442\u0435 \u0441\u0435\u0440\u0432\u0438\u0441\u0430.</li>\n    </ul>\n    <p>\u041C\u044B \u043D\u0435 \u043F\u0440\u043E\u0434\u0430\u0451\u043C \u0434\u0430\u043D\u043D\u044B\u0435 \u0438 \u043D\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u043C \u0438\u0445 \u0434\u043B\u044F \u0440\u0435\u043A\u043B\u0430\u043C\u043D\u043E\u0433\u043E \u043F\u0440\u043E\u0444\u0438\u043B\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u044F.</p>\n\n    <h2>4. \u041A\u0442\u043E \u043E\u0431\u0440\u0430\u0431\u0430\u0442\u044B\u0432\u0430\u0435\u0442 \u0434\u0430\u043D\u043D\u044B\u0435</h2>\n    <ul>\n        <li><b>Cloudflare</b> (Workers, KV) \u0445\u0440\u0430\u043D\u0438\u0442 \u043A\u043E\u0434, \u0441\u043D\u0430\u043F\u0448\u043E\u0442\u044B \u0440\u0430\u0439\u043E\u043D\u043E\u0432 \u0438 \u0436\u0443\u0440\u043D\u0430\u043B\u044B.</li>\n        <li><b>Supabase</b> \u0445\u0440\u0430\u043D\u0438\u0442 \u0443\u0447\u0451\u0442\u043D\u044B\u0435 \u0437\u0430\u043F\u0438\u0441\u0438 \u0438 \u0441\u0435\u0441\u0441\u0438\u0438.</li>\n        <li><b>Apify</b> \u043F\u043E\u043B\u0443\u0447\u0430\u0435\u0442 \u0442\u043E\u043B\u044C\u043A\u043E \u043A\u043E\u043E\u0440\u0434\u0438\u043D\u0430\u0442\u044B \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u0438 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u044F \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0439\n        \u0434\u043B\u044F \u0441\u0431\u043E\u0440\u0430 \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u0445 \u0441\u0432\u0435\u0434\u0435\u043D\u0438\u0439 \u043E\u0431 \u043E\u0440\u0433\u0430\u043D\u0438\u0437\u0430\u0446\u0438\u044F\u0445. \u0414\u0430\u043D\u043D\u044B\u0435 \u0432\u0430\u0448\u0435\u0433\u043E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 \u0442\u0443\u0434\u0430\n        \u043D\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u044E\u0442\u0441\u044F.</li>\n        <li><b>OpenStreetMap</b> \u043E\u0442\u0434\u0430\u0451\u0442 \u043A\u0430\u0440\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0447\u0435\u0441\u043A\u0443\u044E \u043F\u043E\u0434\u043B\u043E\u0436\u043A\u0443; \u0437\u0430\u043F\u0440\u043E\u0441 \u0441\u043E\u0434\u0435\u0440\u0436\u0438\u0442\n        \u0442\u043E\u043B\u044C\u043A\u043E \u0441\u0442\u0430\u043D\u0434\u0430\u0440\u0442\u043D\u044B\u0435 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u044B \u0442\u0430\u0439\u043B\u043E\u0432.</li>\n    </ul>\n\n    <h2>5. \u0427\u0442\u043E \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442\u0441\u044F \u0432 \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435</h2>\n    <p>\u041B\u043E\u043A\u0430\u043B\u044C\u043D\u043E \u043D\u0430 \u0432\u0430\u0448\u0435\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F: \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u0430\u044F \u0442\u0435\u043C\u0430, \u043F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0439 \u0433\u043E\u0440\u043E\u0434,\n    \u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0430\u043D\u0430\u043B\u0438\u0437\u043E\u0432 \u0438 \u0441\u043B\u0443\u0436\u0435\u0431\u043D\u044B\u0435 \u0444\u043B\u0430\u0433\u0438. \u042D\u0442\u043E \u043D\u0435 \u043F\u0435\u0440\u0435\u0434\u0430\u0451\u0442\u0441\u044F \u0442\u0440\u0435\u0442\u044C\u0438\u043C \u043B\u0438\u0446\u0430\u043C \u0438\n    \u043E\u0447\u0438\u0449\u0430\u0435\u0442\u0441\u044F \u043A\u043D\u043E\u043F\u043A\u043E\u0439 \xAB\u041E\u0447\u0438\u0441\u0442\u0438\u0442\u044C \u0432\u0441\u0451\xBB \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435 \u0438\u043B\u0438 \u043E\u0447\u0438\u0441\u0442\u043A\u043E\u0439 \u0434\u0430\u043D\u043D\u044B\u0445 \u0441\u0430\u0439\u0442\u0430 \u0432\n    \u0431\u0440\u0430\u0443\u0437\u0435\u0440\u0435.</p>\n\n    <h2>6. \u0421\u0440\u043E\u043A\u0438 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F</h2>\n    <p>\u0421\u043D\u0430\u043F\u0448\u043E\u0442\u044B \u0440\u0430\u0439\u043E\u043D\u043E\u0432 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u043D\u0435 \u0434\u043E\u043B\u044C\u0448\u0435 30 \u0434\u043D\u0435\u0439 \u0438 \u0441\u043E\u0434\u0435\u0440\u0436\u0430\u0442 \u0441\u0432\u0435\u0434\u0435\u043D\u0438\u044F \u043E\u0431\n    \u043E\u0440\u0433\u0430\u043D\u0438\u0437\u0430\u0446\u0438\u044F\u0445, \u0430 \u043D\u0435 \u043E \u043B\u044E\u0434\u044F\u0445. \u0423\u0447\u0451\u0442\u043D\u0430\u044F \u0437\u0430\u043F\u0438\u0441\u044C \u0445\u0440\u0430\u043D\u0438\u0442\u0441\u044F, \u043F\u043E\u043A\u0430 \u0432\u044B \u0435\u044E \u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442\u0435\u0441\u044C.\n    \u0416\u0443\u0440\u043D\u0430\u043B\u044B \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432 \u0445\u0440\u0430\u043D\u044F\u0442\u0441\u044F \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u043D\u043E\u0435 \u0432\u0440\u0435\u043C\u044F \u043D\u0430 \u0441\u0442\u043E\u0440\u043E\u043D\u0435 \u0445\u043E\u0441\u0442\u0438\u043D\u0433\u0430.</p>\n\n    <h2>7. \u0412\u0430\u0448\u0438 \u043F\u0440\u0430\u0432\u0430</h2>\n    <p>\u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0437\u0430\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u043A\u043E\u043F\u0438\u044E \u0441\u0432\u043E\u0438\u0445 \u0434\u0430\u043D\u043D\u044B\u0445, \u0438\u0441\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \u0438\u043B\u0438 \u0443\u0434\u0430\u043B\u0435\u043D\u0438\u0435 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430,\n    \u043D\u0430\u043F\u0438\u0441\u0430\u0432 \u043D\u0430 <a href="mailto:tech@tim2030.by">tech@tim2030.by</a>. \u0423\u0434\u0430\u043B\u0435\u043D\u0438\u0435\n    \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 \u0443\u0434\u0430\u043B\u044F\u0435\u0442 \u0443\u0447\u0451\u0442\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435 \u0438 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u0443\u044E \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u0430\u043D\u0430\u043B\u0438\u0437\u043E\u0432. \u041B\u043E\u043A\u0430\u043B\u044C\u043D\u0443\u044E\n    \u0438\u0441\u0442\u043E\u0440\u0438\u044E \u043C\u043E\u0436\u043D\u043E \u0443\u0434\u0430\u043B\u0438\u0442\u044C \u0441\u0430\u043C\u043E\u0441\u0442\u043E\u044F\u0442\u0435\u043B\u044C\u043D\u043E \u0432 \u043F\u0440\u043E\u0444\u0438\u043B\u0435.</p>\n\n    <h2>8. \u0414\u0435\u0442\u0438</h2>\n    <p>\u0421\u0435\u0440\u0432\u0438\u0441 \u043D\u0435 \u043F\u0440\u0435\u0434\u043D\u0430\u0437\u043D\u0430\u0447\u0435\u043D \u0434\u043B\u044F \u0434\u0435\u0442\u0435\u0439 \u043C\u043B\u0430\u0434\u0448\u0435 14 \u043B\u0435\u0442, \u0438 \u043C\u044B \u0441\u043E\u0437\u043D\u0430\u0442\u0435\u043B\u044C\u043D\u043E \u043D\u0435\n    \u0441\u043E\u0431\u0438\u0440\u0430\u0435\u043C \u0438\u0445 \u0434\u0430\u043D\u043D\u044B\u0435.</p>\n\n    <h2>9. \u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043F\u043E\u043B\u0438\u0442\u0438\u043A\u0438</h2>\n    <p>\u041F\u0440\u0438 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0438 \u043F\u0440\u0430\u043A\u0442\u0438\u043A \u043E\u0431\u0440\u0430\u0431\u043E\u0442\u043A\u0438 \u0434\u0430\u043D\u043D\u044B\u0445 \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0435\u0442\u0441\u044F \u044D\u0442\u043E\u0442 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442 \u0438 \u0434\u0430\u0442\u0430\n    \u0440\u0435\u0434\u0430\u043A\u0446\u0438\u0438. \u0421\u0443\u0449\u0435\u0441\u0442\u0432\u0435\u043D\u043D\u044B\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0434\u043E\u043F\u043E\u043B\u043D\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u043E\u0442\u043C\u0435\u0447\u0430\u044E\u0442\u0441\u044F \u0432 \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0435.</p>\n\n    <div class="doc-footer">\n        <a href="/terms.html">\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F</a>\n        <a href="/privacy.html">\u041F\u043E\u043B\u0438\u0442\u0438\u043A\u0430 \u043A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u0438</a>\n        <a href="/">\u041A\u0430\u0440\u0442\u0430</a>\n    </div>\n</div>\n</body>\n</html>\n',
+    "type": "text/html; charset=utf-8",
+    "encoding": "utf8"
+  },
+  "terms.html": {
+    "body": '<!DOCTYPE html>\n<html lang="ru">\n<head>\n    <meta charset="UTF-8">\n    <meta name="viewport" content="width=device-width, initial-scale=1.0">\n    <title>\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F. Atlas</title>\n    <link rel="icon" type="image/png" href="/favicon.png">\n    <link rel="stylesheet" href="/css/style.css?v=22">\n</head>\n<body class="doc-page">\n<script>\n    (function () {\n        var t = localStorage.getItem("qp_theme") || "dark";\n        document.body.setAttribute("data-theme", t);\n    })();\n<\/script>\n<div class="doc-wrap">\n    <div class="doc-head">\n        <span class="brand">Atlas</span>\n        <a href="/">\u0412\u0435\u0440\u043D\u0443\u0442\u044C\u0441\u044F \u043D\u0430 \u043A\u0430\u0440\u0442\u0443</a>\n    </div>\n\n    <h1>\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F</h1>\n    <p class="meta">\u0420\u0435\u0434\u0430\u043A\u0446\u0438\u044F \u043E\u0442 7 \u0434\u0435\u043A\u0430\u0431\u0440\u044F 2026 \u0433\u043E\u0434\u0430</p>\n\n    <p>\u042D\u0442\u043E\u0442 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442 \u043E\u043F\u0438\u0441\u044B\u0432\u0430\u0435\u0442 \u043F\u0440\u0430\u0432\u0438\u043B\u0430 \u0440\u0430\u0431\u043E\u0442\u044B \u0441 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u043C Atlas (\u0434\u0430\u043B\u0435\u0435 \xAB\u0441\u0435\u0440\u0432\u0438\u0441\xBB),\n    \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u043C \u043F\u043E \u0430\u0434\u0440\u0435\u0441\u0443 portrait.tgmg.workers.dev \u0438 \u0441\u0432\u044F\u0437\u0430\u043D\u043D\u044B\u043C \u0441 \u043D\u0438\u043C \u0434\u043E\u043C\u0435\u043D\u0430\u043C.\n    \u041E\u0442\u043A\u0440\u044B\u0432\u0430\u044F \u0441\u0430\u0439\u0442 \u0438\u043B\u0438 \u043D\u0430\u0436\u0438\u043C\u0430\u044F \xAB\u0410\u043D\u0430\u043B\u0438\u0437\xBB, \u0432\u044B \u043F\u0440\u0438\u043D\u0438\u043C\u0430\u0435\u0442\u0435 \u044D\u0442\u0438 \u0443\u0441\u043B\u043E\u0432\u0438\u044F.</p>\n\n    <h2>1. \u0427\u0442\u043E \u0434\u0435\u043B\u0430\u0435\u0442 \u0441\u0435\u0440\u0432\u0438\u0441</h2>\n    <p>Atlas \u0441\u043E\u0431\u0438\u0440\u0430\u0435\u0442 \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u0435 \u0441\u0432\u0435\u0434\u0435\u043D\u0438\u044F \u043E \u0433\u043E\u0440\u043E\u0434\u0441\u043A\u043E\u0439 \u0438\u043D\u0444\u0440\u0430\u0441\u0442\u0440\u0443\u043A\u0442\u0443\u0440\u0435 (\u043E\u0440\u0433\u0430\u043D\u0438\u0437\u0430\u0446\u0438\u0438,\n    \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u044F, \u0442\u043E\u0447\u043A\u0438 \u0438\u043D\u0442\u0435\u0440\u0435\u0441\u0430) \u043F\u043E \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u0432\u0430\u043C\u0438 \u043E\u0431\u043B\u0430\u0441\u0442\u0438 \u043A\u0430\u0440\u0442\u044B \u0438 \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u0435\u0442\n    \u0441\u0432\u043E\u0434\u043A\u0443: \u043F\u043B\u043E\u0442\u043D\u043E\u0441\u0442\u044C \u043E\u0431\u044A\u0435\u043A\u0442\u043E\u0432, \u0441\u043E\u0441\u0442\u0430\u0432 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0439, \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u0438, \u0441\u0442\u0430\u0442\u0443\u0441\u044B \u0440\u0430\u0431\u043E\u0442\u044B,\n    \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u043E\u0442\u043D\u043E\u0441\u0438\u0442\u0435\u043B\u044C\u043D\u043E \u043F\u0440\u0435\u0434\u044B\u0434\u0443\u0449\u0435\u0433\u043E \u043D\u0430\u0431\u043B\u044E\u0434\u0435\u043D\u0438\u044F \u0442\u043E\u0433\u043E \u0436\u0435 \u0440\u0430\u0439\u043E\u043D\u0430.</p>\n    <p>\u0418\u0441\u0442\u043E\u0447\u043D\u0438\u043A \u0434\u0430\u043D\u043D\u044B\u0445: \u0441\u043A\u0440\u0430\u043F\u0435\u0440\u044B \u043A\u0430\u0440\u0442 (\u0441\u0435\u0440\u0432\u0438\u0441 Apify) \u0438 \u043E\u0442\u043A\u0440\u044B\u0442\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435\n    OpenStreetMap. \u0421\u0435\u0440\u0432\u0438\u0441 \u043D\u0435 \u044F\u0432\u043B\u044F\u0435\u0442\u0441\u044F \u043A\u0430\u0440\u0442\u043E\u0433\u0440\u0430\u0444\u0438\u0447\u0435\u0441\u043A\u0438\u043C \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u043C, \u043D\u0435 \u0437\u0430\u043C\u0435\u043D\u044F\u0435\u0442\n    \u043E\u0444\u0438\u0446\u0438\u0430\u043B\u044C\u043D\u044B\u0435 \u0441\u043F\u0440\u0430\u0432\u043E\u0447\u043D\u0438\u043A\u0438 \u0438 \u043D\u0435 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0430\u0435\u0442 \u044E\u0440\u0438\u0434\u0438\u0447\u0435\u0441\u043A\u0438 \u0437\u043D\u0430\u0447\u0438\u043C\u044B\u0435 \u0441\u0432\u0435\u0434\u0435\u043D\u0438\u044F\n    \u043E \u0440\u0430\u0431\u043E\u0442\u0435 \u043E\u0440\u0433\u0430\u043D\u0438\u0437\u0430\u0446\u0438\u0439.</p>\n\n    <h2>2. \u0410\u043A\u043A\u0430\u0443\u043D\u0442</h2>\n    <p>\u0427\u0430\u0441\u0442\u044C \u0444\u0443\u043D\u043A\u0446\u0438\u0439 (\u0438\u0441\u0442\u043E\u0440\u0438\u044F \u0430\u043D\u0430\u043B\u0438\u0437\u0430, \u043F\u0440\u0435\u043C\u0438\u0443\u043C-\u0440\u0430\u0437\u0431\u043E\u0440, \u0443\u0432\u0435\u0434\u043E\u043C\u043B\u0435\u043D\u0438\u044F \u043E\u0431 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F\u0445)\n    \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u0430 \u043F\u043E\u0441\u043B\u0435 \u0432\u0445\u043E\u0434\u0430 \u043F\u043E email \u0438\u043B\u0438 \u0447\u0435\u0440\u0435\u0437 \u0432\u043D\u0435\u0448\u043D\u0438\u0439 \u043F\u0440\u043E\u0432\u0430\u0439\u0434\u0435\u0440 \u0430\u0432\u0442\u043E\u0440\u0438\u0437\u0430\u0446\u0438\u0438.\n    \u0412\u044B \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442\u0435 \u0437\u0430 \u0441\u043E\u0445\u0440\u0430\u043D\u043D\u043E\u0441\u0442\u044C \u043F\u0430\u0440\u043E\u043B\u044F \u0438 \u0437\u0430 \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F, \u0441\u043E\u0432\u0435\u0440\u0448\u0451\u043D\u043D\u044B\u0435 \u043F\u043E\u0434 \u0432\u0430\u0448\u0438\u043C\n    \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u043E\u043C. \u041E\u0434\u0438\u043D \u0447\u0435\u043B\u043E\u0432\u0435\u043A \u043C\u043E\u0436\u0435\u0442 \u0438\u043C\u0435\u0442\u044C \u043E\u0434\u0438\u043D \u0430\u043A\u043A\u0430\u0443\u043D\u0442; \u043F\u0435\u0440\u0435\u0434\u0430\u0432\u0430\u0442\u044C \u0435\u0433\u043E \u0442\u0440\u0435\u0442\u044C\u0438\u043C\n    \u043B\u0438\u0446\u0430\u043C \u043D\u0435\u043B\u044C\u0437\u044F.</p>\n\n    <h2>3. \u0414\u043E\u043F\u0443\u0441\u0442\u0438\u043C\u043E\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u0435</h2>\n    <ul>\n        <li>\u0410\u043D\u0430\u043B\u0438\u0437 \u0440\u0430\u0439\u043E\u043D\u043E\u0432 \u0434\u043B\u044F \u043B\u0438\u0447\u043D\u044B\u0445 \u0437\u0430\u0434\u0430\u0447, \u0438\u0441\u0441\u043B\u0435\u0434\u043E\u0432\u0430\u043D\u0438\u0439, \u043E\u0446\u0435\u043D\u043A\u0438 \u043B\u043E\u043A\u0430\u0446\u0438\u0438 \u0434\u043B\u044F \u0431\u0438\u0437\u043D\u0435\u0441\u0430.</li>\n        <li>\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u0435 \u0432\u044B\u0433\u0440\u0443\u0437\u043E\u043A \u0438 \u043E\u0442\u0447\u0451\u0442\u043E\u0432 \u0441\u043E \u0441\u0441\u044B\u043B\u043A\u043E\u0439 \u043D\u0430 \u0441\u0435\u0440\u0432\u0438\u0441.</li>\n    </ul>\n    <p>\u0417\u0430\u043F\u0440\u0435\u0449\u0435\u043D\u043E: \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0437\u0438\u0440\u043E\u0432\u0430\u043D\u043D\u043E \u0432\u044B\u0433\u0440\u0443\u0436\u0430\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0435 \u0432 \u043E\u0431\u0445\u043E\u0434 \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0430,\n    \u0441\u043E\u0437\u0434\u0430\u0432\u0430\u0442\u044C \u043D\u0435\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0445 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u043E\u0432 \u0434\u043B\u044F \u043E\u0431\u0445\u043E\u0434\u0430 \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u0439, \u043F\u0435\u0440\u0435\u043F\u0440\u043E\u0434\u0430\u0432\u0430\u0442\u044C\n    \u0434\u043E\u0441\u0442\u0443\u043F, \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u0441\u0435\u0440\u0432\u0438\u0441 \u0434\u043B\u044F \u043C\u0430\u0441\u0441\u043E\u0432\u043E\u0433\u043E \u0441\u0431\u043E\u0440\u0430 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u044C\u043D\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445,\n    \u043F\u044B\u0442\u0430\u0442\u044C\u0441\u044F \u043D\u0430\u0440\u0443\u0448\u0438\u0442\u044C \u0440\u0430\u0431\u043E\u0442\u0443 \u0441\u0435\u0440\u0432\u0438\u0441\u0430 \u0438\u043B\u0438 \u043E\u0431\u043E\u0439\u0442\u0438 \u043B\u0438\u043C\u0438\u0442\u044B.</p>\n\n    <h2>4. \u041B\u0438\u043C\u0438\u0442\u044B \u0438 \u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u0444\u0443\u043D\u043A\u0446\u0438\u0438</h2>\n    <p>\u0411\u0435\u0437 \u0440\u0435\u0433\u0438\u0441\u0442\u0440\u0430\u0446\u0438\u0438 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u043D\u043E\u0435 \u0447\u0438\u0441\u043B\u043E \u0430\u043D\u0430\u043B\u0438\u0437\u043E\u0432. \u041F\u0440\u0435\u043C\u0438\u0443\u043C-\u0430\u043D\u0430\u043B\u0438\u0437\n    \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u0435\u0442 \u043F\u043E\u043B\u043D\u043E\u0446\u0435\u043D\u043D\u044B\u0439 \u0441\u0431\u043E\u0440 \u0434\u0430\u043D\u043D\u044B\u0445 \u0438 \u043C\u043E\u0436\u0435\u0442 \u0442\u0430\u0440\u0438\u0444\u0438\u0446\u0438\u0440\u043E\u0432\u0430\u0442\u044C\u0441\u044F \u043D\u0430 \u044D\u0442\u0430\u043F\u0435\n    \u043A\u043E\u043C\u043C\u0435\u0440\u0447\u0435\u0441\u043A\u043E\u0433\u043E \u0437\u0430\u043F\u0443\u0441\u043A\u0430; \u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u044B\u0435 \u0443\u0441\u043B\u043E\u0432\u0438\u044F \u043F\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u044E\u0442\u0441\u044F \u0432 \u0438\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441\u0435 \u0434\u043E\n    \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F \u0437\u0430\u043F\u0443\u0441\u043A\u0430. \u041B\u0438\u043C\u0438\u0442\u044B \u043C\u043E\u0433\u0443\u0442 \u043C\u0435\u043D\u044F\u0442\u044C\u0441\u044F, \u0447\u0442\u043E\u0431\u044B \u0441\u0435\u0440\u0432\u0438\u0441 \u043E\u0441\u0442\u0430\u0432\u0430\u043B\u0441\u044F\n    \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u044B\u043C.</p>\n\n    <h2>5. \u0422\u043E\u0447\u043D\u043E\u0441\u0442\u044C \u0434\u0430\u043D\u043D\u044B\u0445</h2>\n    <p>\u0421\u0432\u0435\u0434\u0435\u043D\u0438\u044F \u043E \u0437\u0430\u0432\u0435\u0434\u0435\u043D\u0438\u044F\u0445 \u043C\u0435\u043D\u044F\u044E\u0442\u0441\u044F \u043F\u043E\u0441\u0442\u043E\u044F\u043D\u043D\u043E: \u043E\u0440\u0433\u0430\u043D\u0438\u0437\u0430\u0446\u0438\u0438 \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u044E\u0442\u0441\u044F,\n    \u0437\u0430\u043A\u0440\u044B\u0432\u0430\u044E\u0442\u0441\u044F, \u043C\u0435\u043D\u044F\u044E\u0442 \u0447\u0430\u0441\u044B \u0440\u0430\u0431\u043E\u0442\u044B. \u0414\u0430\u043D\u043D\u044B\u0435 \u043F\u043E\u043C\u0435\u0447\u0435\u043D\u044B \u0432\u043E\u0437\u0440\u0430\u0441\u0442\u043E\u043C (\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438\n    \u043F\u0440\u043E\u0448\u043B\u043E \u0441 \u043C\u043E\u043C\u0435\u043D\u0442\u0430 \u0441\u0431\u043E\u0440\u0430), \u043D\u043E \u043D\u0435 \u0433\u0430\u0440\u0430\u043D\u0442\u0438\u0440\u0443\u0435\u0442\u0441\u044F \u0438\u0445 \u043F\u043E\u043B\u043D\u043E\u0442\u0430 \u0438 \u0430\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u044C.\n    \u0420\u0435\u0448\u0435\u043D\u0438\u044F, \u0432\u043B\u0438\u044F\u044E\u0449\u0438\u0435 \u043D\u0430 \u0434\u0435\u043D\u044C\u0433\u0438, \u0437\u0434\u043E\u0440\u043E\u0432\u044C\u0435 \u0438\u043B\u0438 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442\u044C, \u043F\u0440\u0438\u043D\u0438\u043C\u0430\u0439\u0442\u0435 \u043D\u0430\n    \u043E\u0441\u043D\u043E\u0432\u0430\u043D\u0438\u0438 \u043F\u0435\u0440\u0432\u0438\u0447\u043D\u044B\u0445 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u043E\u0432.</p>\n\n    <h2>6. \u0418\u043D\u0442\u0435\u043B\u043B\u0435\u043A\u0442\u0443\u0430\u043B\u044C\u043D\u0430\u044F \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u043D\u043E\u0441\u0442\u044C</h2>\n    <p>\u0418\u043D\u0442\u0435\u0440\u0444\u0435\u0439\u0441, \u0442\u0435\u043A\u0441\u0442\u044B \u0438 \u043A\u043E\u0434 \u0441\u0435\u0440\u0432\u0438\u0441\u0430 \u043F\u0440\u0438\u043D\u0430\u0434\u043B\u0435\u0436\u0430\u0442 \u0435\u0433\u043E \u0430\u0432\u0442\u043E\u0440\u0443. \u0414\u0430\u043D\u043D\u044B\u0435 \u043E\u0431\n    \u043E\u0440\u0433\u0430\u043D\u0438\u0437\u0430\u0446\u0438\u044F\u0445 \u043E\u0441\u0442\u0430\u044E\u0442\u0441\u044F \u0443 \u0438\u0445 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u043E\u0432 \u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u044E\u0442\u0441\u044F \u0432 \u0440\u0430\u043C\u043A\u0430\u0445 \u0438\u0445 \u0443\u0441\u043B\u043E\u0432\u0438\u0439.\n    \u041E\u0442\u0447\u0451\u0442\u044B, \u043A\u043E\u0442\u043E\u0440\u044B\u0435 \u0432\u044B \u0441\u0444\u043E\u0440\u043C\u0438\u0440\u043E\u0432\u0430\u043B\u0438, \u0432\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u043E.</p>\n\n    <h2>7. \u041E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u0435 \u043E\u0442\u0432\u0435\u0442\u0441\u0442\u0432\u0435\u043D\u043D\u043E\u0441\u0442\u0438</h2>\n    <p>\u0421\u0435\u0440\u0432\u0438\u0441 \u043F\u0440\u0435\u0434\u043E\u0441\u0442\u0430\u0432\u043B\u044F\u0435\u0442\u0441\u044F \xAB\u043A\u0430\u043A \u0435\u0441\u0442\u044C\xBB. \u0412 \u043F\u0440\u0435\u0434\u0435\u043B\u0430\u0445, \u0434\u043E\u043F\u0443\u0441\u043A\u0430\u0435\u043C\u044B\u0445 \u0437\u0430\u043A\u043E\u043D\u043E\u043C,\n    \u0430\u0432\u0442\u043E\u0440 \u043D\u0435 \u043E\u0442\u0432\u0435\u0447\u0430\u0435\u0442 \u0437\u0430 \u0443\u043F\u0443\u0449\u0435\u043D\u043D\u0443\u044E \u0432\u044B\u0433\u043E\u0434\u0443, \u0443\u0431\u044B\u0442\u043A\u0438 \u0438\u043B\u0438 \u0440\u0435\u0448\u0435\u043D\u0438\u044F, \u043F\u0440\u0438\u043D\u044F\u0442\u044B\u0435 \u043D\u0430\n    \u043E\u0441\u043D\u043E\u0432\u0430\u043D\u0438\u0438 \u043F\u043E\u043A\u0430\u0437\u0430\u043D\u043D\u044B\u0445 \u0434\u0430\u043D\u043D\u044B\u0445, \u0430 \u0442\u0430\u043A\u0436\u0435 \u0437\u0430 \u043F\u0435\u0440\u0435\u0440\u044B\u0432\u044B \u0432 \u0440\u0430\u0431\u043E\u0442\u0435 \u0438\u0437-\u0437\u0430 \u0441\u0431\u043E\u0435\u0432\n    \u0443 \u0438\u0441\u0442\u043E\u0447\u043D\u0438\u043A\u043E\u0432 \u0434\u0430\u043D\u043D\u044B\u0445, \u0445\u043E\u0441\u0442\u0438\u043D\u0433\u0430 \u0438\u043B\u0438 \u0441\u0435\u0442\u0438.</p>\n\n    <h2>8. \u0418\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u044F \u0443\u0441\u043B\u043E\u0432\u0438\u0439</h2>\n    <p>\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u043C\u043E\u0433\u0443\u0442 \u043E\u0431\u043D\u043E\u0432\u043B\u044F\u0442\u044C\u0441\u044F. \u0414\u0430\u0442\u0430 \u0440\u0435\u0434\u0430\u043A\u0446\u0438\u0438 \u0443\u043A\u0430\u0437\u0430\u043D\u0430 \u0432 \u043D\u0430\u0447\u0430\u043B\u0435 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u0430.\n    \u041F\u0440\u043E\u0434\u043E\u043B\u0436\u0430\u044F \u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u0442\u044C\u0441\u044F \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u043C \u043F\u043E\u0441\u043B\u0435 \u0438\u0437\u043C\u0435\u043D\u0435\u043D\u0438\u0439, \u0432\u044B \u043F\u0440\u0438\u043D\u0438\u043C\u0430\u0435\u0442\u0435 \u043D\u043E\u0432\u0443\u044E\n    \u0440\u0435\u0434\u0430\u043A\u0446\u0438\u044E.</p>\n\n    <h2>9. \u041A\u043E\u043D\u0442\u0430\u043A\u0442\u044B</h2>\n    <p>\u0412\u043E\u043F\u0440\u043E\u0441\u044B \u043F\u043E \u0440\u0430\u0431\u043E\u0442\u0435 \u0441\u0435\u0440\u0432\u0438\u0441\u0430 \u0438 \u043F\u043E \u044D\u0442\u0438\u043C \u0443\u0441\u043B\u043E\u0432\u0438\u044F\u043C: <a href="mailto:tech@tim2030.by">tech@tim2030.by</a>.</p>\n\n    <div class="doc-footer">\n        <a href="/terms.html">\u0423\u0441\u043B\u043E\u0432\u0438\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F</a>\n        <a href="/privacy.html">\u041F\u043E\u043B\u0438\u0442\u0438\u043A\u0430 \u043A\u043E\u043D\u0444\u0438\u0434\u0435\u043D\u0446\u0438\u0430\u043B\u044C\u043D\u043E\u0441\u0442\u0438</a>\n        <a href="/">\u041A\u0430\u0440\u0442\u0430</a>\n    </div>\n</div>\n</body>\n</html>\n',
+    "type": "text/html; charset=utf-8",
     "encoding": "utf8"
   }
 };

@@ -35,29 +35,129 @@ let cityInitTimeout = null;
 
 const map = L.map("map").setView([55.7558, 37.6173], 13);
 const initTheme = document.body.getAttribute("data-theme") || "dark";
-const initTileUrl = initTheme === "light"
-    ? "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-    : "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-window.currentTileLayer = L.tileLayer(initTileUrl, { attribution: "OpenStreetMap, CARTO", maxZoom: 19 }).addTo(map);
+window.currentTileLayer = makeTileLayer(initTheme).addTo(map);
 window.map = map;
+
+/**
+ * Подложка карты: обычные тайлы OpenStreetMap, без ключей и без сторонних CDN.
+ * Тёмная тема получается фильтром в CSS (инверсия яркости), а не вторым
+ * провайдером, поэтому карта не зависит от доступности CARTO/Mapbox.
+ */
+/* ==================== ИКОНКИ ====================
+   Раньше иконки подтягивал Lucide с CDN: лишняя зависимость, лишний вес и
+   чужие иконки. Здесь свой небольшой набор контурных SVG. Разметка читает
+   data-icon="имя", поэтому и менять их можно прямо в HTML без библиотеки. */
+
+const ICON_PATHS = {
+    compass: 'M12 3v2M12 19v2M3 12h2M19 12h2M17.7 6.3l-1.4 1.4M7.7 16.3l-1.4 1.4M17.7 17.7l-1.4-1.4M7.7 7.7L6.3 6.3M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z',
+    grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+    chart: 'M4 20V9M10 20V4M16 20v-7M22 20H2',
+    layers: 'M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5',
+    activity: 'M2 12h4l3-8 4 16 3-8h6',
+    clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+    bell: 'M6 9a6 6 0 1 1 12 0v5l2 3H4l2-3V9zM10 20a2 2 0 0 0 4 0',
+    gear: 'M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1',
+    help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9a2.5 2.5 0 1 1 3.6 2.3c-.7.4-1.1 1-1.1 1.7M12 16.5h.01',
+    user: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0',
+    close: 'M6 6l12 12M18 6L6 18',
+    menu: 'M4 7h16M4 12h16M4 17h16',
+    chevron: 'M8 10l4 4 4-4',
+    back: 'M14 6l-6 6 6 6',
+    pdf: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h5M10 17h5',
+    lock: 'M6 11h12v10H6zM9 11V8a3 3 0 0 1 6 0v3',
+    key: 'M14 7a4 4 0 1 0-3.5 4L4 17.5V21h3.5L14 14.5',
+    eye: 'M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    'eye-off': 'M2 12s3.5-6 10-6c2 0 3.6.6 5 1.4M22 12s-3.5 6-10 6c-2 0-3.6-.6-5-1.4M4 4l16 16',
+    refresh: 'M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5',
+    download: 'M12 4v10M8 11l4 4 4-4M4 20h16',
+    send: 'M4 12l16-8-6 16-3-6-7-2z',
+    search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16.5 16.5L21 21',
+    sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+    moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+    check: 'M4 12l5 5L20 6',
+    alert: 'M12 4l9 16H3l9-16zM12 10v4M12 17h.01',
+    plus: 'M12 5v14M5 12h14',
+    minus: 'M5 12h14',
+    dot: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+    square: 'M4 4h16v16H4z',
+    polygon: 'M12 3l8 6-3 10H7L4 9l8-6z'
+};
+
+function iconSvg(name, size) {
+    const d = ICON_PATHS[name] || ICON_PATHS.dot;
+    const s = size || 16;
+    return '<svg class="ic" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" fill="none" ' +
+        'stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" ' +
+        'aria-hidden="true"><path d="' + d + '"/></svg>';
+}
+
+/* Ставит SVG в каждый [data-icon]: и в статической разметке, и в динамической. */
+function paintSvgIcons(root) {
+    const scope = root || document;
+    scope.querySelectorAll('[data-icon]').forEach(function(el) {
+        const name = el.getAttribute('data-icon');
+        if (!name) return;
+        if (el.getAttribute('data-icon-done') === name) return;
+        const label = el.getAttribute('title') || el.getAttribute('aria-label') || '';
+        el.innerHTML = iconSvg(name, Number(el.getAttribute('data-icon-size') || 16));
+        el.setAttribute('data-icon-done', name);
+        if (!el.getAttribute('role')) el.setAttribute('role', 'img');
+        if (label) el.setAttribute('aria-label', label);
+    });
+}
+
+/* Иконки в HTML рисуются сразу после вставки новых узлов. */
+window.paintIconsSoon = function() { paintSvgIcons(document); };
+
+function tileUrlFor(theme) {
+    return "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+}
+
+function makeTileLayer(theme) {
+    const layer = L.tileLayer(tileUrlFor(theme), {
+        attribution: "OpenStreetMap",
+        maxZoom: 19,
+        crossOrigin: true
+    });
+    let errors = 0, shown = false;
+    layer.on("tileerror", function() {
+        errors += 1;
+        if (errors === 4 && !shown) { shown = true; showMapProblem("тайлы OpenStreetMap не загрузились"); }
+    });
+    return layer;
+}
+
+function showMapProblem(text) {
+    let box = document.getElementById("map-problem");
+    if (!box) {
+        box = document.createElement("div");
+        box.id = "map-problem";
+        const host = document.getElementById("map-section") || document.body;
+        host.appendChild(box);
+    }
+    box.textContent = "Карта не загрузилась: " + text + ". Проверьте блокировщик рекламы или сеть; анализ области работает и без подложки.";
+    box.style.display = "block";
+}
 
 
 window.confirmCity = function() {
     clearTimeout(cityInitTimeout);
+    markCityChosen();
     localStorage.setItem("qp_city", JSON.stringify({ name: detectedCity, lat: detectedLat, lon: detectedLon }));
     map.setView([detectedLat, detectedLon], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: " + detectedCity + "\n\nВыберите интересующую вас область с помощью:\n⬡ многоугольника или ▢ прямоугольника с левой стороны карты\n→ далее нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
+    addBotMessage("Привет! Я AI-урбанист\n\nГород: " + detectedCity + "\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
 };
 
 window.skipCity = function() {
     clearTimeout(cityInitTimeout);
+    markCityChosen();
     localStorage.setItem("qp_city", JSON.stringify({ name: "Москва", lat: 55.7558, lon: 37.6173 }));
     map.setView([55.7558, 37.6173], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: Москва\n\nВыберите интересующую вас область с помощью:\n⬡ многоугольника или ▢ прямоугольника с левой стороны карты\n→ далее нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
+    addBotMessage("Привет! Я AI-урбанист\n\nГород: Москва\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
 };
 
 window.searchAndGoCity = async function() {
@@ -90,13 +190,8 @@ function toggleTheme() {
     document.body.setAttribute("data-theme", newTheme);
     localStorage.setItem("qp_theme", newTheme);
     if (window.currentTileLayer) map.removeLayer(window.currentTileLayer);
-    const tileUrl = newTheme === "light"
-        ? "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-        : "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-    window.currentTileLayer = L.tileLayer(tileUrl, {
-        attribution: "OpenStreetMap, CARTO", maxZoom: 19
-    }).addTo(map);
-    setTimeout(() => lucide.createIcons(), 50);
+    window.currentTileLayer = makeTileLayer(newTheme).addTo(map);
+    paintSvgIcons();
 }
 const savedTheme = localStorage.getItem("qp_theme") || "dark";
 document.body.setAttribute("data-theme", savedTheme);
@@ -118,7 +213,7 @@ async function initAuth() {
         console.warn("Supabase недоступен:", e);
         updateAuthUILoggedOut();
         if (!localStorage.getItem("qp_supabase_warned")) {
-            setTimeout(() => addBotMessage("⚠ Сервис авторизации временно недоступен. Анализ работает без входа."), 1500);
+            setTimeout(() => addBotMessage("Сервис авторизации временно недоступен. Анализ работает без входа."), 1500);
             localStorage.setItem("qp_supabase_warned", "1");
         }
     }
@@ -161,7 +256,7 @@ function updateChatInputState() {
     } else {
         // Для всех остальных (неавторизованных и Free) поле заблокировано
         chatInput.disabled = true;
-        chatInput.placeholder = "🔒 Ввод текста доступен в PRO. Жмите кнопки!";
+        chatInput.placeholder = "Ввод текста доступен в PRO. Используйте быстрые кнопки";
         if (sendBtn) sendBtn.disabled = true;
     }
 }
@@ -210,7 +305,7 @@ function processOAuthCallback() {
             var modal = document.getElementById("reset-password-modal");
             if (modal) {
                 modal.style.display = "flex";
-                if (typeof lucide !== "undefined") lucide.createIcons();
+                paintSvgIcons();
                 window.history.replaceState({}, document.title, window.location.pathname);
             }
         }, 200);
@@ -331,7 +426,7 @@ async function emailSignUp() {
 
     const { error } = await supabaseClient.auth.signUp({ email: e, password: p });
     if (error) showAuthError(translateError(error.message));
-    else showAuthError("✓ Проверьте почту");
+    else showAuthError("Проверьте почту");
 }
 function translateError(m) {
     if (m.includes("rate limit")) return "Подождите час";
@@ -400,12 +495,12 @@ function openProfile() {
     const info = document.createElement("div");
     const plan = localStorage.getItem("plan_" + currentUser.id) || "free";
     let planBadge = '<span style="color:var(--muted-fg)">Free</span>';
-    if (plan === "vip") planBadge = '<span style="background:linear-gradient(135deg,#feca57,#ff6b6b);color:#000;padding:2px 8px;border-radius:5px;font-weight:700;font-size:11px">👑 VIP LIFETIME</span>';
-    else if (plan === "pro") planBadge = '<span style="background:var(--primary);color:#fff;padding:2px 8px;border-radius:5px;font-weight:700;font-size:11px">PRO</span>';
+    if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
+    else if (plan === "pro") planBadge = '<span class="plan-badge plan-pro">PRO</span>';
 
     info.innerHTML =
         '<div class="profile-row"><span class="profile-label">Тариф</span><span>' + planBadge + '</span></div>' +
-        '<div class="profile-row"><span class="profile-label">Email</span><span>' + (currentUser.email || "—") + '</span></div>' +
+        '<div class="profile-row"><span class="profile-label">Email</span><span>' + (currentUser.email || "не указан") + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Способ входа</span><span style="text-transform:capitalize">' + p + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Регистрация</span><span>' + d + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Запросов</span><span>' + userStats.requests + '</span></div>';
@@ -434,15 +529,15 @@ function openProfile() {
         history.forEach((item, idx) => {
             const dt = new Date(item.date);
             const dtStr = dt.toLocaleDateString("ru-RU") + " " + dt.toLocaleTimeString("ru-RU", {hour:'2-digit', minute:'2-digit'});
-            const modeIcon = item.mode === "free" ? "⚡" : item.mode === "pro+ai" ? "🤖" : "💎";
-            const shapeIcon = (item.shape && item.shape.type === "polygon") ? "⬡" : "▢";
+            const modeLabel = item.mode === "free" ? "быстрый" : item.mode === "pro+ai" ? "премиум и AI" : "премиум";
+            const shapeLabel = (item.shape && item.shape.type === "polygon") ? "полигон" : "прямоугольник";
             const histItem = document.createElement("div");
             histItem.className = "history-item";
             const itemContent = document.createElement("div");
             itemContent.className = "history-item-content";
             itemContent.style.cssText = "flex:1;cursor:pointer;min-width:0";
             itemContent.innerHTML =
-                '<div class="history-item-title">' + modeIcon + ' ' + shapeIcon + ' Индекс: ' + (item.score || "?") + '/100, мест: ' + (item.places || 0) + '</div>' +
+                '<div class="history-item-title">' + modeLabel + ', ' + shapeLabel + ', индекс: ' + (item.score || "?") + '/100, мест: ' + (item.places || 0) + '</div>' +
                 '<div class="history-item-meta"><span>' + dtStr + '</span><span>' + (item.mode || "free") + '</span></div>';
             itemContent.onclick = function() { loadFromHistory(idx); };
             const delBtn = document.createElement("button");
@@ -463,6 +558,15 @@ function closeProfile() { document.getElementById("profile-modal").style.display
 // ========== ИСТОРИЯ ЗАПРОСОВ ==========
 function getHistoryKey() {
     return currentUser ? "qp_history_" + currentUser.id : "qp_history_guest";
+}
+
+/* Гео-проверка при входе больше не повторяется: после первого выбора города
+   ставим флаг, чтобы возврат с oauth (?code=...) не блокировал карту. */
+function markCityChosen() {
+    try { localStorage.setItem("qp_city_ready", "1"); } catch (e) {}
+}
+function cityAlreadyChosen() {
+    try { return localStorage.getItem("qp_city_ready") === "1"; } catch (e) { return false; }
 }
 
 function saveToHistory(mode, placesCount, score) {
@@ -521,7 +625,7 @@ function loadFromHistory(idx) {
     let shape = null;
     if (h.shape && h.shape.points && h.shape.points.length >= 2) {
         const latlngs = h.shape.points.map(p => [p.lat, p.lng]);
-        const style = { color: "#7c5cff", fillOpacity: 0.15, weight: 2 };
+        const style = { color: "#b07a5a", fillOpacity: 0.15, weight: 2 };
         if (h.shape.type === "polygon") {
             shape = L.polygon(latlngs, style);
         } else {
@@ -531,7 +635,7 @@ function loadFromHistory(idx) {
     } else if (h.bbox) {
         const parts = h.bbox.split(",").map(parseFloat);
         shape = L.rectangle([[parts[0], parts[1]], [parts[2], parts[3]]], {
-            color: "#7c5cff", fillOpacity: 0.15, weight: 2
+            color: "#b07a5a", fillOpacity: 0.15, weight: 2
         });
     }
     if (shape) {
@@ -545,7 +649,7 @@ function loadFromHistory(idx) {
     if (state.organizations.length > 0) {
         state.heatLayer = L.heatLayer(
             state.organizations.filter(o => o.lat && o.lon).map(o => [o.lat, o.lon, 1]),
-            { radius: 22, blur: 18, gradient: { 0.2: "#7c5cff", 0.5: "#a472ff", 0.7: "#d68aff", 1: "#ff8eb8" } }
+            { radius: 22, blur: 20, gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" } }
         ).addTo(map);
     }
     if (h.mode && h.mode.startsWith("pro")) renderApifyMarkers();
@@ -555,7 +659,7 @@ function loadFromHistory(idx) {
     document.getElementById("report-btn").style.display = "inline-flex";
     document.getElementById("quick-questions").style.display = "flex";
     closeProfile();
-    addBotMessage("📂 Загружено из истории: " + new Date(h.date).toLocaleString("ru-RU"));
+    addBotMessage("Загружено из истории: " + new Date(h.date).toLocaleString("ru-RU"));
 }
 
 function clearHistory() {
@@ -651,7 +755,7 @@ const drawControl = new L.Control.Draw({
     draw: {
         polyline: false, circle: false, circlemarker: false, marker: false,
         polygon: {
-            shapeOptions: { color: "#7c5cff", fillOpacity: 0.15, weight: 2 },
+            shapeOptions: { color: "#b07a5a", fillOpacity: 0.15, weight: 2 },
             allowIntersection: true,
             showArea: false,
             drawError: {
@@ -660,7 +764,7 @@ const drawControl = new L.Control.Draw({
                 message: ''
             }
         },
-        rectangle: { shapeOptions: { color: "#7c5cff", fillOpacity: 0.15, weight: 2 } }
+        rectangle: { shapeOptions: { color: "#b07a5a", fillOpacity: 0.15, weight: 2 } }
     },
     edit: { featureGroup: drawnItems }
 });
@@ -779,7 +883,7 @@ function createToolbar() {
     btnCancel.className = "btn-finish";
     btnCancel.style.background = "#333";
     btnCancel.style.color = "#fff";
-    btnCancel.innerHTML = "✕ Отмена";
+    btnCancel.innerHTML = "Отмена";
     btnCancel.onclick = function(e) {
         e.stopPropagation();
         if (currentMode === "edit") {
@@ -793,14 +897,14 @@ function createToolbar() {
     };
     drawToolbar.appendChild(btnCancel);
 
-    // === КНОПКА "УДАЛИТЬ ТОЧКУ" — только для рисования полигона ===
+    // === КНОПКА "УДАЛИТЬ ТОЧКУ". только для рисования полигона ===
     if (currentMode === "polygon") {
         const btnUndo = document.createElement("button");
         btnUndo.id = "btn-undo";
         btnUndo.className = "btn-finish";
         btnUndo.style.background = "#333";
         btnUndo.style.color = "#fff";
-        btnUndo.innerHTML = "↶ Удалить";
+        btnUndo.innerHTML = "Удалить";
         btnUndo.onclick = function(e) {
             e.stopPropagation();
             if (currentHandler && typeof currentHandler.deleteLastVertex === "function") {
@@ -820,10 +924,10 @@ function createToolbar() {
     btnFinish.style.color = "#fff";
 
     if (currentMode === "edit") {
-        btnFinish.innerHTML = "✓ Применить";
+        btnFinish.innerHTML = "Применить";
     } else {
         const maxPts = (currentMode === "rectangle") ? 2 : MAX_POINTS;
-        btnFinish.innerHTML = "✓ Готово <span id='point-counter'>0/" + maxPts + "</span>";
+        btnFinish.innerHTML = "Готово <span id='point-counter'>0/" + maxPts + "</span>";
     }
 
     btnFinish.onclick = function(e) {
@@ -885,18 +989,18 @@ function showAnalyzeToolbar() {
 
     analyzeToolbar.innerHTML = `
         <button class="btn-primary" onclick="openAnalyzeModal('free')">
-            <i data-lucide="activity"></i>
+            <span data-icon="activity"></span>
             Анализ
             <span class="btn-tag tag-free">FREE</span>
         </button>
 
         <button class="btn-outline" onclick="openAnalyzeModal('pro')">
-            <i data-lucide="sparkles"></i>
+            <span data-icon="chart"></span>
             Премиум
             <span class="btn-tag tag-pro">PRO</span>
         </button>
 
-        <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()">✕</button>
+        <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()" aria-label="Закрыть"><span data-icon="close"></span></button>
     `;
 
     analyzeToolbar.addEventListener("click", function(e) { e.stopPropagation(); });
@@ -904,9 +1008,7 @@ function showAnalyzeToolbar() {
 
     mapSection.appendChild(analyzeToolbar);
 
-    if (typeof lucide !== "undefined") {
-        lucide.createIcons();
-    }
+    paintSvgIcons();
 }
 
 function hideAnalyzeToolbar() {
@@ -1119,8 +1221,8 @@ function acceptEdit() {
     const layer = drawnItems.getLayers()[0];
     if (layer) {
         layer.setStyle({
-            color: "#7c5cff",
-            fillColor: "#7c5cff",
+            color: "#b07a5a",
+            fillColor: "#b07a5a",
             fillOpacity: 0.15,
             weight: 2,
             dashArray: null
@@ -1137,7 +1239,7 @@ function acceptEdit() {
     killDrawing();
     editMode = false;
     editBackupLatLngs = null;
-    addBotMessage("✅ Область обновлена");
+    addBotMessage("Область обновлена");
 }
 
 function cancelEdit() {
@@ -1161,8 +1263,8 @@ function cancelEdit() {
     }
     if (layer) {
         layer.setStyle({
-            color: "#7c5cff",
-            fillColor: "#7c5cff",
+            color: "#b07a5a",
+            fillColor: "#b07a5a",
             fillOpacity: 0.15,
             weight: 2,
             dashArray: null
@@ -1173,7 +1275,7 @@ function cancelEdit() {
     killDrawing();
     editMode = false;
     editBackupLatLngs = null;
-    addBotMessage("↩ Изменения отменены");
+    addBotMessage("Изменения отменены");
 }
 
 function cleanupEditMarkers() {
@@ -1263,9 +1365,17 @@ function initCity() {
     if (saved) {
         const d = JSON.parse(saved);
         map.setView([d.lat, d.lon], 13);
+        markCityChosen();
         document.getElementById("city-modal").style.display = "none";
-        const msg = "Привет! Я AI-урбанист\n\nГород: " + d.name + "\n\nВыберите интересующую вас область с помощью:\n⬡ многоугольника или ▢ прямоугольника с левой стороны карты\n→ далее нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.";
+        const msg = "Привет! Я AI-урбанист\n\nГород: " + d.name + "\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.";
         addBotMessage(msg);
+        return;
+    }
+
+    if (cityAlreadyChosen()) {
+        map.setView([detectedLat, detectedLon], 13);
+        document.getElementById("city-modal").style.display = "none";
+        addBotMessage("С возвращением. Город: " + detectedCity + ". Выделите область на карте и нажмите Анализ.");
         return;
     }
 
@@ -1302,9 +1412,10 @@ function skipToMoscow() {
     document.getElementById("city-detecting").style.display = "none";
     document.getElementById("city-confirm").style.display = "none";
     document.getElementById("city-input-block").style.display = "none";
+    markCityChosen();
     map.setView([55.7558, 37.6173], 13);
     document.getElementById("city-modal").style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: Москва\n\nВыберите интересующую вас область с помощью:\n⬡ многоугольника или ▢ прямоугольника с левой стороны карты\n→ далее нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
+    addBotMessage("Привет! Я AI-урбанист\n\nГород: Москва\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
 }
 
 function showCityConfirm(c, lat, lon) {
@@ -1386,7 +1497,7 @@ document.getElementById("search-input").addEventListener("input", e => {
 function processApifyResults(items, fromCache, freshness, changes, alerts) {
     const filtered = items.filter(o => o.lat && o.lon && isInsideDrawn(o.lat, o.lon));
     if (filtered.length === 0) {
-        addBotMessage("⚠ В выделенной области ничего не найдено");
+        addBotMessage("В выделенной области ничего не найдено");
         return;
     }
     state.organizations = filtered.map(x => ({
@@ -1402,14 +1513,14 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
     state.scores = calculateApifyScores(filtered);
     state.categories = countApifyCategories(filtered);
     state.orgText = filtered.slice(0, 30).map(x =>
-        "- " + x.name + " [" + (x.category || "?") + "] ★" + (x.rating || "?")
+        "- " + x.name + " [" + (x.category || "?") + "] " + (x.rating || "?")
     ).join("\n");
     state.activeFilter = null;
     applyFreshness({ freshness: freshness || null, changes: changes || null, alerts: alerts || [], source: (freshness && freshness.source) || "apify" });
     if (state.heatLayer) map.removeLayer(state.heatLayer);
     state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
         radius: 22, blur: 18,
-        gradient: { 0.2: "#7c5cff", 0.5: "#a472ff", 0.7: "#d68aff", 1: "#ff8eb8" }
+        gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
     }).addTo(map);
     renderApifyMarkers();
     showScores(state.scores);
@@ -1417,11 +1528,11 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
         .filter(x => x.rating >= 4.5 && x.reviews_count >= 10 && x.status !== "CLOSED_PERMANENTLY")
         .sort((a, b) => (b.reviews_count || 0) - (a.reviews_count || 0))
         .slice(0, 3);
-    let msg = (fromCache ? "⚡ " : "✓ ") + "Готово · " + (SOURCE_LABELS[state.dataSource] || "карты") + "\nИндекс: " + state.scores.overall + "/100\nЗаведений: " + filtered.length;
-    if (state.scores.avg_rating) msg += "\nСредний рейтинг: ★" + state.scores.avg_rating;
+    let msg = (fromCache ? "Из кеша. " : "") + "Готово. " + (SOURCE_LABELS[state.dataSource] || "карты") + "\nИндекс: " + state.scores.overall + "/100\nЗаведений: " + filtered.length;
+    if (state.scores.avg_rating) msg += "\nСредний рейтинг: " + state.scores.avg_rating;
     if (topPlaces.length > 0) {
-        msg += "\n\n⭐ Топ:";
-        topPlaces.forEach(p => { msg += "\n• " + p.name + " (★" + p.rating + ")"; });
+        msg += "\n\nТоп мест:";
+        topPlaces.forEach(p => { msg += "\n- " + p.name + " (" + p.rating + ")"; });
     }
     addBotMessage(msg);
     document.getElementById("report-btn").style.display = "inline-flex";
@@ -1438,21 +1549,19 @@ function renderApifyMarkers() {
         if (state.activeFilter && state.activeFilter !== "Разнообразие") {
             if (!(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
         }
-        let color = "#888";
-        if (o.rating >= 4.5) color = "#1dd1a1";
-        else if (o.rating >= 4.0) color = "#7bd389";
-        else if (o.rating >= 3.5) color = "#feca57";
-        else if (o.rating > 0) color = "#ff6b6b";
+        /* Один тон на все точки: смысл несёт заливка, а не «радуга рейтингов».
+           Закрытые заведения и текущая точка области отличаются рамкой. */
+        let color = "#b07a5a";
         const isClosed = o.status === "CLOSED_PERMANENTLY" || o.status === "CLOSED_TEMPORARILY";
-        if (isClosed) color = "#8891a8";
+        if (isClosed) color = "#6f6a63";
         const radius = Math.min(11, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
         let tt = "<b>" + o.name + "</b>";
-        if (o.rating) tt += "<br>★ " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
+        if (o.rating) tt += "<br>рейтинг " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
         if (o.category_raw || o.category) tt += "<br><i>" + (o.category_raw || o.category) + "</i>";
-        if (o.status === "CLOSED_PERMANENTLY") tt += "<br>✕ закрыто навсегда";
-        else if (o.status === "CLOSED_TEMPORARILY") tt += "<br>⏸ временно закрыто";
-        else if (o.open_now === true) tt += "<br>● сейчас открыто";
-        else if (o.open_now === false) tt += "<br>○ сейчас закрыто";
+        if (o.status === "CLOSED_PERMANENTLY") tt += "<br>закрыто навсегда";
+        else if (o.status === "CLOSED_TEMPORARILY") tt += "<br>временно закрыто";
+        else if (o.open_now === true) tt += "<br>сейчас открыто";
+        else if (o.open_now === false) tt += "<br>сейчас закрыто";
         L.circleMarker([o.lat, o.lon], {
             radius: radius, color: "#fff", weight: 1.5,
             fillColor: color, fillOpacity: 0.85
@@ -1538,12 +1647,19 @@ const CAT_MAP = {
     "Финансы": ["bank", "atm"],
     "Услуги": ["laundry", "dry_cleaning", "tailor", "post_office"]
 };
-const CAT_COLORS = {
-    "Еда": "#feca57", "Здоровье": "#ff6b6b", "Шопинг": "#48dbfb",
-    "Красота": "#f093fb", "Спорт": "#1dd1a1", "Образование": "#54a0ff",
-    "Досуг": "#a29bfe", "Авто": "#fd9644", "Финансы": "#20bf6b",
-    "Услуги": "#778ca3", "Разнообразие": "#7c5cff"
+/* Категории различаются светлотой одного тёплого тона, а не цветами радуги.
+   Это читается на карте и не спорит с интерфейсом. */
+const CAT_TONES = {
+    "Еда": "#c08a63", "Здоровье": "#a9795a", "Шопинг": "#d3a17a",
+    "Красота": "#b98a6e", "Спорт": "#9d7156", "Образование": "#c9a184",
+    "Досуг": "#a67c5c", "Авто": "#8f6a52", "Финансы": "#d0b39a",
+    "Услуги": "#a89484", "Разнообразие": "#b07a5a"
 };
+const CAT_COLORS = CAT_TONES;
+
+/* Графики: та же шкала, чтобы отчёт не пестрел */
+const CHART_TONES = ["#c08a63", "#a9795a", "#d3a17a", "#b98a6e", "#9d7156",
+    "#c9a184", "#a67c5c", "#8f6a52", "#d0b39a", "#a89484"];
 
 function toggleFilter(c) {
     state.activeFilter = state.activeFilter === c ? null : c;
@@ -1576,15 +1692,15 @@ function renderFilteredMarkers() {
         }
 
         // Каждая категория окрашивается в свой цвет из CAT_COLORS
-        const color = CAT_COLORS[poiCategory] || "#7c5cff";
+        const color = CAT_COLORS[poiCategory] || "#b07a5a";
 
         L.circleMarker([o.lat, o.lon], {
             radius: 5,
-            color: "#ffffff",
+            color: "#3a332e",
             fillColor: color,
             fillOpacity: 0.9,
             weight: 1
-        }).bindTooltip("<b>" + (o.name || "Точка интереса") + "</b><br><span style='color:" + color + "'>●</span> " + (poiCategory || "Другое"), { direction: "top" }).addTo(state.markersLayer);
+        }).bindTooltip("<b>" + (o.name || "Точка интереса") + "</b><br><span style='color:" + color + "'>точка</span> " + (poiCategory || "Другое"), { direction: "top" }).addTo(state.markersLayer);
     });
     state.markersLayer.addTo(map);
 }
@@ -1650,14 +1766,14 @@ function renderFreshnessChip() {
     const srcKey = (f && f.source) || state.dataSource;
     const src = SOURCE_LABELS[srcKey] || "данные";
     const hint = SOURCE_HINTS[srcKey] || "";
-    const age = f ? f.age_label : "—";
+    const age = f ? f.age_label : "нет данных";
     const cls = f ? (f.stale ? "stale" : (f.cached ? "cached" : "live")) : "live";
     const ch = state.changes;
     let html = '<div class="freshness-top"><span class="freshness-dot ' + cls + '"></span>';
     html += '<span class="freshness-age">' + (f ? (f.cached ? "Слепок: " : "Данные: ") + age : "Данные получены") + '</span>';
     html += '<span class="freshness-src" title="' + hint + '">' + src + '</span></div>';
     if (state.apify) {
-        html += '<div class="freshness-scraper">🕷 ' + Math.round((state.apify.duration_ms || 0) / 1000) + ' с · ' +
+        html += '<div class="freshness-scraper">' + Math.round((state.apify.duration_ms || 0) / 1000) + ' с · ' +
             state.apify.items_raw + ' строк → ' + state.apify.items_used + ' мест' +
             (state.apify.cached ? " · кеш" : "") + '</div>';
     }
@@ -1665,44 +1781,44 @@ function renderFreshnessChip() {
         html += '<div class="freshness-changes">' + ch.headline + '</div>';
     }
     const closed = state.scores && state.scores.closed_permanently;
-    if (closed) html += '<div class="freshness-warn">✕ Закрыто навсегда: ' + closed + '</div>';
-    html += '<button class="freshness-refresh" onclick="refreshAnalysis()" title="Запросить свежие данные">↻ Обновить</button>';
+    if (closed) html += '<div class="freshness-warn">Закрыто навсегда: ' + closed + '</div>';
+    html += '<button class="freshness-refresh" onclick="refreshAnalysis()" title="Запросить свежие данные">Обновить</button>';
     el.innerHTML = html;
     el.style.display = "block";
 }
 
 function refreshAnalysis() {
-    if (!state.bbox) { addBotMessage("⚠ Сначала выделите область на карте"); return; }
+    if (!state.bbox) { addBotMessage("Сначала выделите область на карте"); return; }
     runFreeAnalysis(state.lastCategories || [], { refresh: true });
 }
 
 function changesTypeLabel(t) {
-    if (t === "closed") return { icon: "✕", cls: "closed", text: "закрылось" };
-    if (t === "new") return { icon: "＋", cls: "new", text: "новое место" };
-    if (t === "reopened") return { icon: "↻", cls: "new", text: "снова открылось" };
-    if (t === "vanished") return { icon: "—", cls: "vanished", text: "пропало из карт" };
+    if (t === "closed") return { icon: "minus", cls: "closed", text: "закрылось" };
+    if (t === "new") return { icon: "plus", cls: "new", text: "новое место" };
+    if (t === "reopened") return { icon: "refresh", cls: "new", text: "снова открылось" };
+    if (t === "vanished") return { icon: "minus", cls: "vanished", text: "пропало из карт" };
     return { icon: "•", cls: "new", text: "" };
 }
 
 function changesHtml(changes) {
     if (!changes) return "";
     if (!changes.available) {
-        return '<div class="changes-empty">' + (changes.headline || "Первый слепок зоны — сравнить пока не с чем.") +
+        return '<div class="changes-empty">' + (changes.headline || "Первый слепок зоны, сравнивать пока не с чем.") +
             '<div class="changes-hint">Следующий анализ этой же зоны покажет, что открылось и закрылось.</div></div>';
     }
     let html = '<div class="changes-head">';
-    html += '<span class="changes-stat new">+' + (changes.opened || 0) + ' открылось</span>';
+    html += '<span class="changes-stat new">' + (changes.opened || 0) + ' открылось</span>';
     html += '<span class="changes-stat closed">−' + (changes.closed || 0) + ' закрылось</span>';
     if (changes.vanished) html += '<span class="changes-stat vanished">' + changes.vanished + ' пропало</span>';
     html += '</div>';
-    html += '<div class="changes-sub">Слепок от ' + (changes.baseline_age_days != null ? changes.baseline_age_days + " дн назад" : "—") +
+    html += '<div class="changes-sub">Слепок от ' + (changes.baseline_age_days != null ? changes.baseline_age_days + " дн назад" : "нет данных") +
         ' · было ' + (changes.total_before || 0) + ' мест, стало ' + (changes.total_after || 0) + '</div>';
     const items = (changes.items || []).slice(0, 8);
     if (items.length) {
         html += '<ul class="changes-list">';
         items.forEach(it => {
             const l = changesTypeLabel(it.type);
-            html += '<li><span class="changes-icon ' + l.cls + '">' + l.icon + '</span>' +
+            html += '<li><span class="changes-icon ' + l.cls + '">' + (ICON_PATHS[l.icon] ? iconSvg(l.icon, 12) : l.icon) + '</span>' +
                 '<span class="changes-name">' + (it.name || "без названия") + '</span>' +
                 '<span class="changes-tag">' + l.text + '</span></li>';
         });
@@ -1718,7 +1834,7 @@ function renderChangesBlock() {
         block.innerHTML = html ? '<div class="changes-card">' + html + '</div>' : "";
     }
     const panel = document.getElementById("changes-modal-body");
-    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">Пока нет данных — сделайте анализ области.</div>';
+    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">Пока нет данных. сделайте анализ области.</div>';
     if (Array.isArray(state.alerts) && state.alerts.length) {
         const alertsEl = document.getElementById("changes-modal-alerts");
         if (alertsEl) alertsEl.innerHTML = alertsHtml(state.alerts);
@@ -1741,7 +1857,7 @@ function alertsHtml(alerts) {
     return html;
 }
 
-// Плашка алертов внутри панели метрик (дизайн тот же — score-card)
+// Плашка алертов внутри панели метрик (дизайн тот же. score-card)
 function renderAlertsInScores() {
     const panel = document.getElementById("scores-panel");
     if (!panel || !state.alerts || !state.alerts.length) return;
@@ -1760,7 +1876,7 @@ function openChanges() {
         '<div id="changes-modal-body"></div>' +
         '<div class="drawer-section-title">На что обратить внимание</div>' +
         '<div id="changes-modal-alerts"></div>' +
-        '<div class="drawer-hint">Сравнение идёт с прошлым слепком этой же зоны. Дешевле всего — открыть дайджест по своим зонам раз в неделю.</div>');
+        '<div class="drawer-hint">Сравнение идёт с прошлым слепком этой же зоны. Дешевле всего. открыть дайджест по своим зонам раз в неделю.</div>');
     renderChangesBlock();
 }
 
@@ -1775,13 +1891,13 @@ async function openWatchlist() {
         if (!body) return;
         const zones = d.zones || [];
         if (!zones.length) {
-            body.innerHTML = '<div class="changes-empty">Пока пусто. Сделайте анализ квартала — зона попадёт в наблюдение автоматически.' +
+            body.innerHTML = '<div class="changes-empty">Пока пусто. Сделайте анализ квартала. зона попадёт в наблюдение автоматически.' +
                 '<div class="changes-hint">Раз в неделю сервер сам обновляет слепок и считает, что открылось/закрылось.</div></div>';
             return;
         }
         let html = '<div class="watch-list">';
         zones.forEach(z => {
-            const when = z.snapshot_as_of ? new Date(z.snapshot_as_of).toLocaleString("ru-RU") : "—";
+            const when = z.snapshot_as_of ? new Date(z.snapshot_as_of).toLocaleString("ru-RU") : "нет данных";
             html += '<div class="watch-item"><div class="watch-city">' + (z.city || z.key) + '</div>' +
                 '<div class="watch-meta">' + (z.places || 0) + ' мест · слепок ' + when + '</div></div>';
         });
@@ -1837,7 +1953,7 @@ function openDrawer(id, title, bodyHtml) {
     }
     el.querySelector(".drawer-body").innerHTML = bodyHtml;
     el.style.display = "flex";
-    if (window.lucide) lucide.createIcons();
+    paintSvgIcons();
 }
 
 function closeDrawer(id) {
@@ -1880,7 +1996,7 @@ function showScores(s) {
     if (s.avg_rating) {
         html += '<div class="score-card">';
         html += '<div class="score-label">Средний рейтинг</div>';
-        html += '<div class="score-big" style="font-size:24px">★' + s.avg_rating + '</div>';
+        html += '<div class="score-big" style="font-size:24px">' + s.avg_rating + '</div>';
         html += '<div class="score-sub">' + (SOURCE_LABELS[state.dataSource] || "по данным карт") + '</div>';
         html += '</div>';
     }
@@ -1888,9 +2004,9 @@ function showScores(s) {
         html += '<div class="score-card score-status-card">';
         html += '<div class="score-label">Статус заведений</div>';
         html += '<div class="status-row">' +
-            '<span class="status-chip open">● Открыто: ' + (s.open_now || 0) + '</span>' +
+            '<span class="status-chip open">Открыто: ' + (s.open_now || 0) + '</span>' +
             '<span class="status-chip temp">⏸ Временно: ' + (s.closed_temporarily || 0) + '</span>' +
-            '<span class="status-chip closed">✕ Навсегда: ' + (s.closed_permanently || 0) + '</span></div>';
+            '<span class="status-chip closed">Закрыто навсегда: ' + (s.closed_permanently || 0) + '</span></div>';
         html += '<div class="score-sub">' + (state.freshness ? "Проверено: " + state.freshness.age_label : "") + '</div>';
         html += '</div>';
     }
@@ -1906,7 +2022,7 @@ function showScores(s) {
         const color = m.value >= 60 ? "var(--success)" : m.value >= 30 ? "var(--warning)" : "var(--destructive)";
         const active = state.activeFilter === m.label ? "active" : "";
         html += '<div class="metric-row ' + active + '" onclick="toggleFilter(\'' + m.label + '\')">';
-        html += '<span class="metric-dot" style="background:' + (CAT_COLORS[m.label] || "#7c5cff") + '"></span>';
+        html += '<span class="metric-dot" style="background:' + (CAT_COLORS[m.label] || "#b07a5a") + '"></span>';
         html += '<span class="metric-label">' + m.label + '</span>';
         html += '<div class="metric-bar-bg"><div class="metric-bar-fill" style="width:' + m.value + '%;background:' + color + '"></div></div>';
         html += '<span class="metric-value">' + m.value + '</span></div>';
@@ -1962,8 +2078,8 @@ async function generateReport() {
         return;
     }
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> Генерация...';
-    lucide.createIcons();
+    btn.innerHTML = '<span data-icon="refresh" class="spinning"></span> Генерация...';
+    paintSvgIcons();
     trackRequest();
     try {
         const controller = new AbortController();
@@ -1984,34 +2100,34 @@ async function generateReport() {
         clearTimeout(timeoutId);
         if (!r.ok) {
             const txt = await r.text();
-            addBotMessage("✗ Ошибка " + r.status + ": " + txt.substring(0, 200));
+            addBotMessage("Ошибка " + r.status + ": " + txt.substring(0, 200));
             return;
         }
         let data;
         try { data = await safeJson(r); }
-        catch (jsonErr) { addBotMessage("✗ " + jsonErr.message); return; }
-        if (!data.report) { addBotMessage("✗ Пустой ответ"); return; }
+        catch (jsonErr) { addBotMessage("Ошибка: " + jsonErr.message); return; }
+        if (!data.report) { addBotMessage("Пустой ответ"); return; }
         state.reportCache = data.report;
         document.getElementById("report-text").innerHTML = markdownToHtml(data.report);
         renderCharts();
         document.getElementById("report-modal").style.display = "flex";
     } catch (e) {
         if (e.name === 'AbortError') {
-            addBotMessage("✗ Превышено время ожидания (>90 сек). AI перегружен, попробуйте ещё раз.");
+            addBotMessage("Превышено время ожидания (>90 сек). AI перегружен, попробуйте ещё раз.");
         } else {
-            addBotMessage("✗ " + e.message);
+            addBotMessage("Ошибка: " + e.message);
         }
     }
     finally {
         btn.disabled = false;
-        btn.innerHTML = '<i data-lucide="file-text"></i> Полный отчёт';
-        lucide.createIcons();
+        btn.innerHTML = '<span data-icon="pdf"></span> Полный отчёт';
+        paintSvgIcons();
     }
 }
 
 function renderCharts() {
     const cats = state.categories, s = state.scores;
-    const colors = ["#7c5cff", "#a472ff", "#d68aff", "#ff8eb8", "#feca57", "#48dbfb", "#1dd1a1", "#54a0ff", "#fd9644", "#20bf6b"];
+    const colors = CHART_TONES;
     if (state.pieChart) state.pieChart.destroy();
     state.pieChart = new Chart(document.getElementById("pieChart"), {
         type: "doughnut",
@@ -2029,7 +2145,7 @@ function renderCharts() {
     if (state.radarChart) state.radarChart.destroy();
     state.radarChart = new Chart(document.getElementById("radarChart"), {
         type: "radar",
-        data: { labels: bl, datasets: [{ label: "Район", data: bv, backgroundColor: "rgba(124,92,255,0.2)", borderColor: "#7c5cff", borderWidth: 2, pointBackgroundColor: "#7c5cff", pointRadius: 3 }] },
+        data: { labels: bl, datasets: [{ label: "Район", data: bv, backgroundColor: "rgba(176,122,90,0.18)", borderColor: "#b07a5a", borderWidth: 2, pointBackgroundColor: "#b07a5a", pointRadius: 3 }] },
         options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100, ticks: { color: "#666", backdropColor: "transparent" } } }, plugins: { legend: { display: false } } }
     });
 }
@@ -2044,7 +2160,7 @@ async function exportPDF() {
         const el = document.getElementById("report-export-area");
         el.style.maxHeight = "none"; el.style.overflow = "visible";
         await new Promise(r => setTimeout(r, 200));
-        const canvas = await html2canvas(el, { scale: 1.5, backgroundColor: "#1a1a2e", useCORS: true });
+        const canvas = await html2canvas(el, { scale: 1.5, backgroundColor: "#2b2724", useCORS: true });
         el.style.maxHeight = "88vh"; el.style.overflow = "auto";
         const pdf = new jspdf.jsPDF("p", "mm", "a4");
         const w = 210, m = 8, cw = w - m * 2;
@@ -2059,14 +2175,14 @@ async function exportPDF() {
             pdf.addImage(pc.toDataURL("image/jpeg", 0.92), "JPEG", m, m, cw, pc.height / px);
         }
         pdf.save("quarter-report.pdf");
-    } catch (e) { addBotMessage("✗ PDF: " + e.message); }
-    finally { btn.disabled = false; btn.innerHTML = '<i data-lucide="download"></i> PDF'; lucide.createIcons(); }
+    } catch (e) { addBotMessage("PDF: " + e.message); }
+    finally { btn.disabled = false; btn.innerHTML = '<span data-icon="download"></span> PDF'; paintSvgIcons(); }
 }
 
 // ========== ЕДИНОЕ ОКНО НАСТРОЕК АНАЛИЗА ==========
 function openAnalyzeModal(mode) {
     if (!state.bbox) {
-        addBotMessage("⚠ Сначала выделите область на карте");
+        addBotMessage("Сначала выделите область на карте");
         return;
     }
     const isPro = mode === 'pro';
@@ -2079,7 +2195,7 @@ function openAnalyzeModal(mode) {
     closeBtn.onclick = closeAnalyzeModal;
     container.appendChild(closeBtn);
     const h2 = document.createElement("h2");
-    h2.textContent = isPro ? "💎 Премиум-анализ" : "⚡ Быстрый анализ";
+    h2.textContent = isPro ? "Премиум-анализ" : "Быстрый анализ";
     container.appendChild(h2);
     const p = document.createElement("p");
     p.textContent = isPro ? "Свежие данные с Яндекс.Карт" : "Данные из OpenStreetMap (бесплатно)";
@@ -2170,11 +2286,11 @@ async function runFreeAnalysis(categories, opts) {
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> Анализ...';
-        lucide.createIcons();
+        btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Анализ...';
+        paintSvgIcons();
     }
     if (runBtn) runBtn.disabled = true;
-    addBotMessage(forceRefresh ? "🔄 Запрашиваю свежие данные..." : "🔄 Загружаю данные о заведениях...");
+    addBotMessage(forceRefresh ? "Запрашиваю свежие данные..." : "Загружаю данные о заведениях...");
     addLoading();
     try {
         const r = await fetch("/api/analyze" + (forceRefresh ? "?refresh=1" : ""), {
@@ -2184,10 +2300,10 @@ async function runFreeAnalysis(categories, opts) {
         });
         let data;
         try { data = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("✗ " + jsonErr.message); return; }
+        catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
         removeLoading();
-        if (!r.ok) { addBotMessage("⚠ " + (data.error || data.detail || ("Ошибка " + r.status))); return; }
-        if (data.error) { addBotMessage("⚠ " + data.error); return; }
+        if (!r.ok) { addBotMessage((data.error || data.detail || ("Ошибка " + r.status))); return; }
+        if (data.error) { addBotMessage(data.error); return; }
         state.organizations = data.organizations;
         state.scores = data.scores;
         state.categories = data.categories;
@@ -2199,18 +2315,18 @@ async function runFreeAnalysis(categories, opts) {
         if (filtered.length > 0) {
             state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
                 radius: 22, blur: 18,
-                gradient: { 0.2: "#7c5cff", 0.5: "#a472ff", 0.7: "#d68aff", 1: "#ff8eb8" }
+                gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
             }).addTo(map);
         }
         renderFilteredMarkers();
         showScores(data.scores);
         const namedCount = data.organizations.length;
         const hiddenCount = data.scores.total_places - namedCount;
-        let msg = "✓ " + (state.areaName ? state.areaName + " · " : "") + "Индекс: " + data.scores.overall + "/100\nМест: " + namedCount;
+        let msg = (state.areaName ? state.areaName + " · " : "") + "Индекс: " + data.scores.overall + "/100\nМест: " + namedCount;
         if (hiddenCount > 0) msg += " (скрыто " + hiddenCount + " безымянных)";
         if (state.scores.closed_permanently) msg += "\nЗакрыто навсегда: " + state.scores.closed_permanently;
         if (state.freshness) msg += "\n⏱ Данные: " + state.freshness.age_label;
-        if (data.apify) msg += "\n🕷 Скрапер: " + Math.round((data.apify.duration_ms || 0) / 1000) + " с, " +
+        if (data.apify) msg += "\nСкрапер: " + Math.round((data.apify.duration_ms || 0) / 1000) + " с, " +
             data.apify.items_raw + " строк → " + data.apify.items_used + " мест" + (data.apify.cached ? " (кеш)" : "");
         if (state.changes && state.changes.available) msg += "\n" + state.changes.headline;
     if (state.brief && state.brief.recommendation) msg += "\n" + state.brief.recommendation;
@@ -2220,35 +2336,35 @@ async function runFreeAnalysis(categories, opts) {
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
         document.getElementById("quick-questions").style.display = "flex";
-    } catch (e) { removeLoading(); addBotMessage("✗ " + e.message); }
+    } catch (e) { removeLoading(); addBotMessage("Ошибка: " + e.message); }
     finally {
         removeLoading();
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="activity"></i> Анализ <span class="btn-tag tag-free">FREE</span>';
+            btn.innerHTML = '<span data-icon="activity"></span> Анализ <span class="btn-tag tag-free">FREE</span>';
         }
         if (runBtn) runBtn.disabled = false;
-        lucide.createIcons();
+        paintSvgIcons();
     }
 }
 
 async function runProAnalysis(categories, enrichData) {
     const isPro = currentUser && (localStorage.getItem("is_pro_" + currentUser.id) === "1");
     if (!isPro && !currentUser) {
-        addBotMessage("💎 Премиум-анализ доступен после входа.");
+        addBotMessage("Премиум-анализ доступен после входа.");
         toggleAuth();
         return;
     }
     if (!isPro) {
-        const ok = confirm("💎 Премиум-анализ (~$0.4-1 за запрос).\nНа этапе тестирования бесплатно.\nЗапустить?");
+        const ok = confirm("Премиум-анализ (около $0.4-1 за запрос).\nНа этапе тестирования бесплатно.\nЗапустить?");
         if (!ok) return;
     }
     const btn = document.getElementById("analyze-pro-btn");
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
     btn.disabled = true;
-    btn.innerHTML = '<i data-lucide="loader" class="spinning"></i> Собираю...';
-    lucide.createIcons();
-    const msg = enrichData ? "🤖 Глубокий разбор рейтингов и отзывов..." : "🔄 Собираю живые данные заведений...";
+    btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
+    paintSvgIcons();
+    const msg = enrichData ? "Глубокий разбор рейтингов и отзывов..." : "Собираю живые данные заведений...";
     addBotMessage(msg);
     try {
         const r = await fetch("/api/scrape/start", {
@@ -2263,20 +2379,20 @@ async function runProAnalysis(categories, enrichData) {
         });
         let d;
         try { d = await safeJson(r); }
-        catch (jsonErr) { addBotMessage("✗ " + jsonErr.message); return; }
-        if (!d.run_id) { addBotMessage("✗ Ошибка: " + (d.detail || "unknown")); return; }
-        if (d.from_cache) addBotMessage("⚡ Из кеша (" + (d.cache_age_min || 0) + " мин)");
+        catch (jsonErr) { addBotMessage("Ошибка: " + jsonErr.message); return; }
+        if (!d.run_id) { addBotMessage("Ошибка: " + (d.detail || "unknown")); return; }
+        if (d.from_cache) addBotMessage("Из кеша (" + (d.cache_age_min || 0) + " мин)");
         applyFreshness(d);
         if (d.status === "SUCCEEDED" && d.freshness && d.freshness.age_label) addBotMessage("⏱ Данные: " + d.freshness.age_label);
         state.scrapeRunId = d.run_id;
         state.scrapeEnriched = enrichData;
         pollProAnalyze(d.run_id);
-    } catch (e) { addBotMessage("✗ " + e.message); }
+    } catch (e) { addBotMessage("Ошибка: " + e.message); }
     finally {
         setTimeout(() => {
             btn.disabled = false;
-            btn.innerHTML = '<i data-lucide="sparkles"></i> Премиум-анализ <span class="btn-tag tag-pro">PRO</span>';
-            lucide.createIcons();
+            btn.innerHTML = '<span data-icon="chart"></span> Премиум-анализ <span class="btn-tag tag-pro">PRO</span>';
+            paintSvgIcons();
         }, 2000);
     }
 }
@@ -2290,19 +2406,19 @@ function pollProAnalyze(runId) {
     // статуса делаем немедленно, а не через 10 секунд.
     const pollOnce = async () => {
         attempts++;
-        if (attempts > max) { clearInterval(scrapingPollInterval); addBotMessage("⏱ Таймаут"); return; }
+        if (attempts > max) { clearInterval(scrapingPollInterval); addBotMessage("Таймаут"); return; }
         try {
             const r = await fetch("/api/scrape/status/" + runId);
             let d;
             try { d = await safeJson(r); }
-            catch (jsonErr) { clearInterval(scrapingPollInterval); addBotMessage("✗ " + jsonErr.message); return; }
+            catch (jsonErr) { clearInterval(scrapingPollInterval); addBotMessage("Ошибка: " + jsonErr.message); return; }
             if (d.status === "SUCCEEDED") {
                 clearInterval(scrapingPollInterval);
                 processApifyResults(d.data || [], d.from_cache, d.freshness, d.changes, d.alerts);
                 saveToHistory(state.scrapeEnriched ? "pro+ai" : "pro", (d.data || []).length, state.scores.overall);
             } else if (["FAILED", "ABORTED", "TIMED-OUT"].includes(d.status)) {
                 clearInterval(scrapingPollInterval);
-                addBotMessage("✗ Парсинг не удался");
+                addBotMessage("Парсинг не удался");
             } else {
                 if (attempts === 3) addBotMessage("⏳ Парсим...");
                 if (attempts === 12) addBotMessage("⏳ Ещё парсим...");
@@ -2321,13 +2437,14 @@ function renderScrapedMarkers() {
         if (!o.lat || !o.lon) return;
         if (!isInsideDrawn(o.lat, o.lon)) return;
         let color = "#888";
-        if (o.rating >= 4.5) color = "#1dd1a1";
-        else if (o.rating >= 4.0) color = "#7bd389";
-        else if (o.rating >= 3.5) color = "#feca57";
-        else if (o.rating > 0) color = "#ff6b6b";
+        /* Тон один: высокий рейтинг чуть темнее, низкий светлее. */
+        if (o.rating >= 4.5) color = "#c08a63";
+        else if (o.rating >= 4.0) color = "#b07a5a";
+        else if (o.rating >= 3.5) color = "#9d7050";
+        else if (o.rating > 0) color = "#86604a";
         const radius = Math.min(12, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
         let tt = "<b>" + o.name + "</b>";
-        if (o.rating) tt += "<br>★ " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
+        if (o.rating) tt += "<br>рейтинг " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
         L.circleMarker([o.lat, o.lon], { radius, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.85 })
             .bindTooltip(tt, { direction: "top" }).addTo(state.scrapedMarkersLayer);
     });
@@ -2335,11 +2452,26 @@ function renderScrapedMarkers() {
 }
 
 // ========== CHAT ==========
+/* Приветственный блок в чате: сразу видно, что это за сервис и откуда данные. */
+function ensureChatIntro() {
+    const box = document.getElementById("chat-messages");
+    if (!box || box.querySelector(".chat-intro")) return;
+    const intro = document.createElement("div");
+    intro.className = "chat-intro";
+    intro.innerHTML =
+        '<div class="chat-intro-mark">Atlas</div>' +
+        '<p>Анализ городской инфраструктуры по выбранной области карты. ' +
+        'Данные о заведениях собираются скраперами карт и OpenStreetMap, ' +
+        'у каждой сводки указан возраст.</p>';
+    box.insertBefore(intro, box.firstChild || null);
+}
+
 function addBotMessage(t) {
     state.chatHistory.push({ role: "assistant", content: t });
     const c = document.getElementById("chat-messages");
+    ensureChatIntro();
     const d = document.createElement("div");
-    const isError = t.trim().startsWith("✗") || t.trim().startsWith("⚠") || t.trim().startsWith("🔒") || t.trim().startsWith("⏱");
+    const isError = /^(Ошибка|Не удалось|Таймаут|Превышено)/.test(t.trim());
     d.className = "message msg-assistant" + (isError ? " msg-error" : "");
     d.innerHTML = markdownToHtml(t);
     c.appendChild(d);
@@ -2361,7 +2493,7 @@ function addLoading() {
     const c = document.getElementById("chat-messages");
     const d = document.createElement("div");
     d.className = "message msg-loading"; d.id = "loading-msg";
-    d.innerHTML = '<div class="dot"></div><div class="dot"></div><div class="dot"></div>';
+    d.textContent = "Собираю данные";
     c.appendChild(d); c.scrollTop = c.scrollHeight;
 }
 
@@ -2380,7 +2512,7 @@ function checkGuestActionAllowed() {
 
     let guestRequests = parseInt(localStorage.getItem("qp_guest_requests") || "0");
     if (guestRequests >= 3) {
-        addBotMessage("🔒 Вы исчерпали 3 бесплатные попытки без регистрации. Войдите или зарегистрируйтесь, чтобы продолжить!");
+        addBotMessage("Бесплатные попытки закончились. Войдите или зарегистрируйтесь, чтобы продолжить.");
         toggleAuth();
         return false;
     }
@@ -2413,7 +2545,7 @@ async function submitNewPassword() {
     } else {
         errorEl.textContent = "";
         document.getElementById("reset-password-modal").style.display = "none";
-        addBotMessage("✅ Пароль успешно изменён! Теперь войдите с новым паролем.");
+        addBotMessage("Пароль изменён. Войдите с новым паролем.");
         toggleAuth(); // Открываем окно входа
     }
 }
@@ -2427,7 +2559,7 @@ async function sendMessage() {
     if (!currentUser && !checkGuestActionAllowed()) return;
 
     if (currentUser && !isUserPro()) {
-        addBotMessage("🔒 Произвольный ввод вопросов AI доступен только в PRO-версии. Вы можете нажимать быстрые кнопки выше!");
+        addBotMessage("Свободный ввод вопросов доступен в PRO. Можно нажимать быстрые кнопки выше!");
         return;
     }
 
@@ -2451,13 +2583,13 @@ async function sendMessage() {
         clearTimeout(timeoutId);
         let d;
         try { d = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("✗ " + jsonErr.message); return; }
+        catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
         removeLoading();
         addBotMessage(d.answer || "Пустой ответ");
     } catch (e) {
         removeLoading();
         if (e.name === 'AbortError') addBotMessage("⏱ Таймаут AI");
-        else addBotMessage("✗ " + e.message);
+        else addBotMessage("Ошибка: " + e.message);
     }
     finally { setChatBusy(false); }
 }
@@ -2482,13 +2614,13 @@ async function askQuick(q) {
         clearTimeout(timeoutId);
         let d;
         try { d = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("✗ " + jsonErr.message); return; }
+        catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
         removeLoading();
         addBotMessage(d.answer || "Пустой ответ");
     } catch (e) {
         removeLoading();
         if (e.name === 'AbortError') addBotMessage("⏱ Таймаут AI");
-        else addBotMessage("✗ " + e.message);
+        else addBotMessage("Ошибка: " + e.message);
     }
     finally { setChatBusy(false); }
 }
@@ -2562,7 +2694,7 @@ function openMobileChat() {
         const chatMessages = document.getElementById("chat-messages");
         if (chatMessages) chatMessages.scrollTop = chatMessages.scrollHeight;
     }, 100);
-    lucide.createIcons();
+    paintSvgIcons();
 }
 
 function closeMobileChat() {
@@ -2615,10 +2747,17 @@ window.addEventListener("resize", () => {
 });
 
 
+// Иконки в статической разметке (первая отрисовка)
+if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", paintSvgIcons);
+} else {
+    paintSvgIcons();
+}
+
 // Запуск инициализации города
 setTimeout(() => {
     initCity();
-    lucide.createIcons();
+    paintSvgIcons();
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана
     try { processOAuthCallback(); } catch(e) { console.warn(e); }
 }, 100);
@@ -2630,10 +2769,10 @@ function togglePasswordVisibility() {
     if (!pw) return;
     if (pw.type === "password") {
         pw.type = "text";
-        if (btn) btn.innerHTML = "👁";
+        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
     } else {
         pw.type = "password";
-        if (btn) btn.innerHTML = "👁";
+        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
     }
 }
 
@@ -2643,10 +2782,10 @@ function toggleNewPasswordVisibility() {
     if (!pw) return;
     if (pw.type === "password") {
         pw.type = "text";
-        if (btn) btn.innerHTML = "🙈";
+        if (btn) btn.innerHTML = '<span data-icon="eye-off"></span>';
     } else {
         pw.type = "password";
-        if (btn) btn.innerHTML = "👁";
+        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
     }
 }
 
@@ -2680,12 +2819,12 @@ async function forgotPassword() {
 
         if (error) {
             if (error.message.includes("rate limit") || error.status === 429) {
-                showAuthError("⏳ Слишком много запросов. Попробуйте через 15 минут.");
+                showAuthError("Слишком много запросов. Попробуйте через 15 минут.");
             } else {
                 showAuthError("Ошибка: " + translateError(error.message));
             }
         } else {
-            showAuthError("✓ Ссылка отправлена на почту. Проверьте папку «Спам».");
+            showAuthError("Ссылка отправлена на почту, проверьте папку «Спам».");
             localStorage.setItem("qp_recovery_pending", "1");
         }
     } catch (e) {
