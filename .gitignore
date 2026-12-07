@@ -6,8 +6,9 @@ __pycache__/
 node_modules/
 .next/
 
-# Сборные артефакты воркера (генерируются npm run cf:bundle)
-worker/standalone.js
+# Сборные артефакты воркера.
+# worker/standalone.js КОММИТИТСЯ специально: это файл для вставки в дашборд
+# Cloudflare (у части пользователей нет терминала). Пересборка: npm run cf:bundle
 worker/inline-assets.ts
 
 # Cloudflare local secrets
