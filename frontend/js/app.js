@@ -175,6 +175,12 @@ window.searchAndGoCity = async function() {
     window.confirmCity();
 };
 
+window.closeCityModal = function() {
+    clearTimeout(cityInitTimeout);
+    const modal = document.getElementById("city-modal");
+    if (modal) modal.style.display = "none";
+};
+
 window.showCityInput = function() {
     clearTimeout(cityInitTimeout);
     document.getElementById("city-detecting").style.display = "none";
@@ -1372,13 +1378,9 @@ function initCity() {
         return;
     }
 
-    if (cityAlreadyChosen()) {
-        map.setView([detectedLat, detectedLon], 13);
-        document.getElementById("city-modal").style.display = "none";
-        addBotMessage("С возвращением. Город: " + detectedCity + ". Выделите область на карте и нажмите Анализ.");
-        return;
-    }
-
+    /* Окно города нужно всем: иначе человек не понимает, на каком городе
+       стоит карта. Но это подсказка, а не блокировка: клик по фону и Escape
+       закрывают её, карта остаётся рабочей. */
     document.getElementById("city-modal").style.display = "flex";
 
     if (navigator.geolocation) {
@@ -2074,6 +2076,7 @@ async function generateReport() {
     if (state.reportCache) {
         document.getElementById("report-text").innerHTML = markdownToHtml(state.reportCache);
         renderCharts();
+        renderChartLegend();
         document.getElementById("report-modal").style.display = "flex";
         return;
     }
@@ -2110,6 +2113,7 @@ async function generateReport() {
         state.reportCache = data.report;
         document.getElementById("report-text").innerHTML = markdownToHtml(data.report);
         renderCharts();
+        renderChartLegend();
         document.getElementById("report-modal").style.display = "flex";
     } catch (e) {
         if (e.name === 'AbortError') {
@@ -2125,58 +2129,494 @@ async function generateReport() {
     }
 }
 
+/* Одна палитра на все графики отчёта: категория красится одинаково в круге,
+   в полосах и в подписях. Раньше цвет брался из общей очереди CHART_TONES,
+   поэтому в круге «Еда» была одного цвета, а в полосах та же «Еда» — другого. */
+const REPORT_CATS = [
+    { key: "food", label: "Еда", color: "#c08a63" },
+    { key: "health", label: "Здоровье", color: "#a9795a" },
+    { key: "shopping", label: "Шопинг", color: "#d3a17a" },
+    { key: "beauty", label: "Красота", color: "#b98a6e" },
+    { key: "sport", label: "Спорт", color: "#9d7156" },
+    { key: "education", label: "Образование", color: "#c9a184" },
+    { key: "entertainment", label: "Досуг", color: "#a67c5c" },
+    { key: "diversity", label: "Разнообразие", color: "#8f6a52" }
+];
+
+function reportShares() {
+    /* Доли категорий считаем из того же источника, что и полосы: state.categories
+       содержит число мест по категориям, пришедшее с сервера. */
+    const cats = state.categories || {};
+    const names = Object.keys(cats);
+    const total = names.reduce((acc, n) => acc + (Number(cats[n]) || 0), 0);
+    return names.map((name) => {
+        const meta = REPORT_CATS.find((c) => c.label === name);
+        return {
+            name: name,
+            value: Number(cats[name]) || 0,
+            share: total ? Math.round((Number(cats[name]) || 0) / total * 100) : 0,
+            color: meta ? meta.color : "#a89484"
+        };
+    });
+}
+
 function renderCharts() {
-    const cats = state.categories, s = state.scores;
-    const colors = CHART_TONES;
-    if (state.pieChart) state.pieChart.destroy();
-    state.pieChart = new Chart(document.getElementById("pieChart"), {
-        type: "doughnut",
-        data: { labels: Object.keys(cats), datasets: [{ data: Object.values(cats), backgroundColor: colors, borderWidth: 0 }] },
-        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "right", labels: { color: "#ccc", font: { size: 10 } } } } }
-    });
-    const bl = ["Еда", "Здоровье", "Шопинг", "Спорт", "Образование", "Досуг", "Разнообразие"];
-    const bv = [s.food, s.health, s.shopping, s.sport, s.education, s.entertainment, s.diversity];
-    if (state.barChart) state.barChart.destroy();
-    state.barChart = new Chart(document.getElementById("barChart"), {
-        type: "bar",
-        data: { labels: bl, datasets: [{ data: bv, backgroundColor: colors, borderRadius: 4 }] },
-        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, scales: { x: { max: 100, ticks: { color: "#888" } }, y: { ticks: { color: "#ccc" } } }, plugins: { legend: { display: false } } }
-    });
-    if (state.radarChart) state.radarChart.destroy();
-    state.radarChart = new Chart(document.getElementById("radarChart"), {
-        type: "radar",
-        data: { labels: bl, datasets: [{ label: "Район", data: bv, backgroundColor: "rgba(176,122,90,0.18)", borderColor: "#b07a5a", borderWidth: 2, pointBackgroundColor: "#b07a5a", pointRadius: 3 }] },
-        options: { responsive: true, maintainAspectRatio: false, scales: { r: { min: 0, max: 100, ticks: { color: "#666", backdropColor: "transparent" } } }, plugins: { legend: { display: false } } }
-    });
+    if (typeof Chart === "undefined") return;
+    const s = state.scores || {};
+    const rows = reportShares();
+
+    /* Круг: только цвета из палитры категорий, в том же порядке, что и легенда. */
+    if (state.pieChart) { state.pieChart.destroy(); state.pieChart = null; }
+    const pieEl = document.getElementById("pieChart");
+    if (pieEl && rows.length) {
+        state.pieChart = new Chart(pieEl, {
+            type: "doughnut",
+            data: {
+                labels: rows.map((r) => r.name + " · " + r.value),
+                datasets: [{
+                    data: rows.map((r) => r.value),
+                    backgroundColor: rows.map((r) => r.color),
+                    borderColor: "#2b2724",
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false, cutout: "58%",
+                plugins: {
+                    legend: {
+                        position: "right",
+                        labels: { color: "#d8d2ca", font: { size: 10 }, boxWidth: 10, padding: 8 }
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => {
+                                const row = rows[ctx.dataIndex];
+                                return " " + row.name + ": " + row.value + " мест, " + row.share + "%";
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /* Горизонтальные полосы: цвет тот же, что у сектора и подписи. */
+    if (state.barChart) { state.barChart.destroy(); state.barChart = null; }
+    const barEl = document.getElementById("barChart");
+    if (barEl) {
+        const bars = REPORT_CATS.map((c) => ({
+            label: c.label,
+            value: Number(s[c.key] || 0),
+            color: c.color
+        }));
+        state.barChart = new Chart(barEl, {
+            type: "bar",
+            data: {
+                labels: bars.map((b) => b.label),
+                datasets: [{
+                    data: bars.map((b) => b.value),
+                    backgroundColor: bars.map((b) => b.color),
+                    borderWidth: 0,
+                    barThickness: 14
+                }]
+            },
+            options: {
+                indexAxis: "y", responsive: true, maintainAspectRatio: false,
+                scales: {
+                    x: { max: 100, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#a9a29a" } },
+                    y: { grid: { display: false }, ticks: { color: "#d8d2ca", font: { size: 11 } } }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            label: (ctx) => " " + ctx.parsed.x + " / 100"
+                        }
+                    }
+                }
+            }
+        });
+    }
+
+    /* Радар оставляем как второй взгляд на те же метрики, но в тех же цветах. */
+    if (state.radarChart) { state.radarChart.destroy(); state.radarChart = null; }
+    const radarEl = document.getElementById("radarChart");
+    if (radarEl) {
+        state.radarChart = new Chart(radarEl, {
+            type: "radar",
+            data: {
+                labels: REPORT_CATS.map((c) => c.label),
+                datasets: [{
+                    label: "Район",
+                    data: REPORT_CATS.map((c) => Number(s[c.key] || 0)),
+                    backgroundColor: "rgba(176,122,90,0.16)",
+                    borderColor: "#b07a5a",
+                    borderWidth: 2,
+                    pointBackgroundColor: REPORT_CATS.map((c) => c.color),
+                    pointBorderColor: "#2b2724",
+                    pointRadius: 3
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: {
+                    r: {
+                        min: 0, max: 100,
+                        grid: { color: "rgba(255,255,255,0.08)" },
+                        angleLines: { color: "rgba(255,255,255,0.08)" },
+                        pointLabels: { color: "#d8d2ca", font: { size: 10 } },
+                        ticks: { color: "#7d7770", backdropColor: "transparent", stepSize: 25 }
+                    }
+                },
+                plugins: { legend: { display: false } }
+            }
+        });
+    }
+}
+
+/* Подписи под графиками: без цвета значение категории не прочитать */
+function renderChartLegend() {
+    const box = document.getElementById("chart-legend");
+    if (!box) return;
+    const rows = reportShares();
+    if (!rows.length) { box.innerHTML = ""; return; }
+    box.innerHTML = rows.map((r) =>
+        '<span class="legend-item"><span class="legend-swatch" style="background:' + r.color + '"></span>' +
+        r.name + " · " + r.value + " (" + r.share + "%)</span>"
+    ).join("");
 }
 
 function closeReport() { document.getElementById("report-modal").style.display = "none"; }
 
 // ========== PDF ==========
+/*
+  Раньше PDF собирался html2canvas + jsPDF: два внешних скрипта с CDN, тяжёлый
+  рендер всей модалки и падение без сети. Теперь PDF собирается вручную:
+  текст верстается по страницам, графики вставляются как картинки из canvas,
+  которые уже нарисовал Chart.js. Внешних зависимостей нет, поэтому кнопка
+  работает и без интернета к CDN.
+*/
+
+const PDF_PAGE = { w: 595, h: 842, margin: 48 };  // A4 в точках, 72 dpi
+const PDF_FONT = { title: 20, h2: 12, body: 10, small: 8.5 };
+
+function pdfEscape(text) {
+    return String(text)
+        .replace(/\\/g, "\\\\")
+        .replace(/\(/g, "\\(")
+        .replace(/\)/g, "\\)");
+}
+
+/* Кириллица в PDF: базовые 14 шрифтов её не содержат, поэтому рисуем текст
+   как кривые нецелесообразно, но и без шрифта нельзя. Решение: встраиваем
+   единственный текстовый блок через WinAnsi не получится, поэтому страницы
+   рисуем в canvas (родной шрифт браузера) и складываем картинками в PDF.
+   Так кириллица и графики выглядят ровно так же, как на экране. */
+function pdfCanvasPage(width, height, draw) {
+    const canvas = document.createElement("canvas");
+    const scale = 2;  // плотность для печати
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+    draw(ctx, width, height);
+    return canvas;
+}
+
+function wrapTextLines(ctx, text, maxWidth) {
+    const lines = [];
+    text.split("\n").forEach((paragraph) => {
+        if (!paragraph.trim()) { lines.push(""); return; }
+        let line = "";
+        paragraph.split(/\s+/).forEach((word) => {
+            const test = line ? line + " " + word : word;
+            if (ctx.measureText(test).width > maxWidth && line) {
+                lines.push(line);
+                line = word;
+            } else {
+                line = test;
+            }
+        });
+        if (line) lines.push(line);
+    });
+    return lines;
+}
+
+function buildReportPages() {
+    const W = PDF_PAGE.w, H = PDF_PAGE.h, M = PDF_PAGE.margin;
+    const pages = [];
+    const reportText = state.reportCache || "";
+    const rows = reportShares();
+
+    let page = null, y = 0;
+
+    const startPage = (withHeader) => {
+        page = pdfCanvasPage(W, H, (ctx) => {
+            ctx.fillStyle = "#f6f2ec";
+            ctx.fillRect(0, 0, W, H);
+            if (withHeader) {
+                ctx.fillStyle = "#2b2724";
+                ctx.fillRect(0, 0, W, 64);
+                ctx.fillStyle = "#f6f2ec";
+                ctx.font = "600 13px Helvetica, Arial, sans-serif";
+                ctx.fillText("Atlas. Портрет квартала", M, 30);
+                ctx.font = "9px Helvetica, Arial, sans-serif";
+                ctx.fillStyle = "#c9bfb4";
+                ctx.fillText(new Date().toLocaleString("ru-RU"), M, 46);
+            }
+            ctx.fillStyle = "#2b2724";
+            ctx.font = `${PDF_FONT.body}px Helvetica, Arial, sans-serif`;
+        });
+        pages.push(page);
+        y = withHeader ? 92 : 60;
+        return page;
+    };
+
+    const ensure = (need) => {
+        if (!page || y + need > H - M) startPage(false);
+    };
+
+    startPage(true);
+
+    /* Заголовок и сводка */
+    const s = state.scores || {};
+    const ctx0 = page.getContext("2d");
+    ctx0.font = `600 ${PDF_FONT.title}px Helvetica, Arial, sans-serif`;
+    ctx0.fillStyle = "#2b2724";
+    const title = state.areaName || "Анализ района";
+    ctx0.fillText(title, M, y + 16);
+    y += 34;
+
+    ctx0.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
+    ctx0.fillStyle = "#6b635b";
+    const meta = [
+        "Индекс района: " + (s.overall != null ? s.overall + " / 100" : "нет данных"),
+        "Мест: " + (s.total_places || 0),
+        "Площадь: " + (s.area_km2 || 0) + " км²",
+        "Средний рейтинг: " + (s.avg_rating || "нет данных")
+    ].join("   ·   ");
+    ctx0.fillText(meta, M, y);
+    y += 26;
+
+    /* Полосы категорий с цветовой легендой */
+    ctx0.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
+    ctx0.fillStyle = "#2b2724";
+    ctx0.fillText("Метрики по категориям", M, y);
+    y += 12;
+    REPORT_CATS.forEach((cat) => {
+        ensure(20);
+        const ctx = page.getContext("2d");
+        const value = Number(s[cat.key] || 0);
+        const barW = W - M * 2 - 150;
+        ctx.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
+        ctx.fillStyle = "#2b2724";
+        ctx.fillText(cat.label, M, y + 9);
+        ctx.fillStyle = "#e2d9ce";
+        ctx.fillRect(M + 78, y + 2, barW, 8);
+        ctx.fillStyle = cat.color;
+        ctx.fillRect(M + 78, y + 2, Math.max(2, barW * Math.min(100, value) / 100), 8);
+        ctx.fillStyle = "#4a443e";
+        ctx.fillText(String(value), M + 78 + barW + 8, y + 9);
+        y += 16;
+    });
+    y += 10;
+
+    /* Как читается круг: доли мест */
+    if (rows.length) {
+        ensure(22);
+        const ctx = page.getContext("2d");
+        ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
+        ctx.fillStyle = "#2b2724";
+        ctx.fillText("Состав района", M, y);
+        y += 14;
+        ctx.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
+        let x = M;
+        rows.forEach((r) => {
+            const label = r.name + " " + r.share + "%";
+            const w = ctx.measureText(label).width + 22;
+            if (x + w > W - M) { x = M; y += 16; ensure(16); }
+            const c = page.getContext("2d");
+            c.fillStyle = r.color;
+            c.fillRect(x, y - 7, 8, 8);
+            c.fillStyle = "#2b2724";
+            c.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
+            c.fillText(label, x + 12, y);
+            x += w;
+        });
+        y += 18;
+    }
+
+    /* Текст отчёта, постранично */
+    ensure(30);
+    let ctx = page.getContext("2d");
+    ctx.fillStyle = "#2b2724";
+    ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
+    ctx.fillText("Разбор", M, y);
+    y += 16;
+
+    const paragraphs = String(reportText).split("\n");
+    paragraphs.forEach((raw) => {
+        const line = raw.trim();
+        const isHeading = /^#{1,3}\s/.test(line);
+        const text = isHeading ? line.replace(/^#{1,3}\s*/, "") : line;
+        const font = isHeading
+            ? `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`
+            : `${PDF_FONT.body}px Helvetica, Arial, sans-serif`;
+        ctx = page.getContext("2d");
+        ctx.font = font;
+        const lineHeight = isHeading ? 18 : 14;
+        const wrapped = text ? wrapTextLines(ctx, text, W - M * 2) : [""];
+        wrapped.forEach((w) => {
+            const need = lineHeight + (isHeading ? 6 : 0);
+            if (y + need > H - M) {
+                startPage(false);
+                ctx = page.getContext("2d");
+                ctx.font = font;
+            }
+            if (isHeading && y > M + 40) y += 6;
+            ctx.fillStyle = isHeading ? "#2b2724" : "#3a342f";
+            ctx.font = font;
+            ctx.fillText(w, M, y);
+            y += lineHeight;
+        });
+    });
+
+    /* Графики, если они нарисованы на экране */
+    const chartIds = ["pieChart", "barChart", "radarChart"];
+    const charts = chartIds
+        .map((id) => document.getElementById(id))
+        .filter((el) => el && el.width > 0);
+
+    if (charts.length) {
+        startPage(true);
+        const ctx2 = page.getContext("2d");
+        ctx2.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
+        ctx2.fillStyle = "#2b2724";
+        ctx2.fillText("Графики", M, y + 6);
+        y += 24;
+        charts.forEach((el) => {
+            const imgW = W - M * 2;
+            const imgH = Math.min(240, imgW * (el.height / el.width));
+            if (y + imgH > H - M) { startPage(false); y += 10; }
+            const c = page.getContext("2d");
+            c.drawImage(el, M, y, imgW, imgH);
+            c.strokeStyle = "#d8cfc4";
+            c.strokeRect(M, y, imgW, imgH);
+            y += imgH + 18;
+        });
+    }
+
+    /* Подвал на каждой странице: номер и оговорка о данных */
+    pages.forEach((p, i) => {
+        const c = p.getContext("2d");
+        c.fillStyle = "#8b837a";
+        c.font = `8px Helvetica, Arial, sans-serif`;
+        c.fillText("Данные собраны скраперами карт и OpenStreetMap, могут устаревать. Проверяйте статус заведений.", M, H - 24);
+        c.textAlign = "right";
+        c.fillText("стр. " + (i + 1) + " из " + pages.length, W - M, H - 24);
+        c.textAlign = "left";
+    });
+
+    return pages;
+}
+
+/* Минимальный JPEG/PNG внутри PDF: используем JPEG из canvas */
+function pagesToPdf(pages /*, title */) {
+    const encoder = new TextEncoder();
+    const chunks = [];
+    let offset = 0;
+    const offsets = [];
+    const push = (str) => {
+        const bytes = typeof str === "string" ? encoder.encode(str) : str;
+        chunks.push(bytes);
+        offset += bytes.length;
+    };
+
+    push("%PDF-1.4\n");
+
+    const objects = [];   // содержимое объектов, индекс = номер объекта
+    const pageObjIds = [];
+
+    pages.forEach((canvas, i) => {
+        const imgData = canvas.toDataURL("image/jpeg", 0.92).split(",")[1];
+        const imgBytes = Uint8Array.from(atob(imgData), (ch) => ch.charCodeAt(0));
+        const imgId = objects.length + 1;
+        objects.push({ type: "image", bytes: imgBytes, width: canvas.width, height: canvas.height });
+        const contentId = objects.length + 2;
+        const pageId = objects.length + 3;
+
+        const W = PDF_PAGE.w, H = PDF_PAGE.h;
+        const content = `q\n${W} 0 0 ${H} 0 0 cm\n/Im0 Do\nQ\n`;
+        objects.push({ type: "content", text: content });
+        objects.push({ type: "page", imageId: imgId, contentId: contentId, W, H });
+        pageObjIds.push(pageId);
+        void i;
+    });
+
+    const pagesId = objects.length + 1;
+    const catalogId = objects.length + 2;
+
+    /* сериализация */
+    objects.forEach((obj, idx) => {
+        const id = idx + 1;
+        offsets[id] = offset;
+        if (obj.type === "image") {
+            push(`${id} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${obj.width} /Height ${obj.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${obj.bytes.length} >>\nstream\n`);
+            push(obj.bytes);
+            push("\nendstream\nendobj\n");
+        } else if (obj.type === "content") {
+            push(`${id} 0 obj\n<< /Length ${encoder.encode(obj.text).length} >>\nstream\n${obj.text}endstream\nendobj\n`);
+        } else if (obj.type === "page") {
+            push(`${id} 0 obj\n<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${obj.W} ${obj.H}] /Resources << /XObject << /Im0 ${obj.imageId} 0 R >> >> /Contents ${obj.contentId} 0 R >>\nendobj\n`);
+        }
+    });
+
+    offsets[pagesId] = offset;
+    push(`${pagesId} 0 obj\n<< /Type /Pages /Count ${pageObjIds.length} /Kids [${pageObjIds.map((p) => p + " 0 R").join(" ")}] >>\nendobj\n`);
+    offsets[catalogId] = offset;
+    push(`${catalogId} 0 obj\n<< /Type /Catalog /Pages ${pagesId} 0 R >>\nendobj\n`);
+
+    const xrefPos = offset;
+    let xref = `xref\n0 ${objects.length + 3}\n0000000000 65535 f \n`;
+    for (let i = 1; i < objects.length + 3; i++) {
+        xref += String(offsets[i] || 0).padStart(10, "0") + " 00000 n \n";
+    }
+    push(xref);
+    push(`trailer\n<< /Size ${objects.length + 3} /Root ${catalogId} 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+
+    const total = chunks.reduce((a, c) => a + c.length, 0);
+    const out = new Uint8Array(total);
+    let pos = 0;
+    chunks.forEach((c) => { out.set(c, pos); pos += c.length; });
+    return out;
+}
+
 async function exportPDF() {
     const btn = document.getElementById("pdf-btn");
-    btn.disabled = true; btn.innerHTML = "PDF...";
+    if (btn) { btn.disabled = true; btn.innerHTML = "Готовлю файл"; }
     try {
-        const el = document.getElementById("report-export-area");
-        el.style.maxHeight = "none"; el.style.overflow = "visible";
-        await new Promise(r => setTimeout(r, 200));
-        const canvas = await html2canvas(el, { scale: 1.5, backgroundColor: "#2b2724", useCORS: true });
-        el.style.maxHeight = "88vh"; el.style.overflow = "auto";
-        const pdf = new jspdf.jsPDF("p", "mm", "a4");
-        const w = 210, m = 8, cw = w - m * 2;
-        const px = canvas.width / cw, ph = (297 - m * 2) * px;
-        const pages = Math.ceil(canvas.height / ph);
-        for (let i = 0; i < pages; i++) {
-            if (i > 0) pdf.addPage();
-            const pc = document.createElement("canvas");
-            pc.width = canvas.width;
-            pc.height = Math.min(ph, canvas.height - i * ph);
-            pc.getContext("2d").drawImage(canvas, 0, i * ph, canvas.width, pc.height, 0, 0, canvas.width, pc.height);
-            pdf.addImage(pc.toDataURL("image/jpeg", 0.92), "JPEG", m, m, cw, pc.height / px);
+        if (!state.reportCache) {
+            addBotMessage("Сначала сформируйте отчёт: кнопка «Полный отчёт».");
+            return;
         }
-        pdf.save("quarter-report.pdf");
-    } catch (e) { addBotMessage("PDF: " + e.message); }
-    finally { btn.disabled = false; btn.innerHTML = '<span data-icon="download"></span> PDF'; paintSvgIcons(); }
+        const pages = buildReportPages();
+        const bytes = pagesToPdf(pages);
+        const blob = new Blob([bytes], { type: "application/pdf" });
+        const name = "atlas-" + (state.areaName || "район").replace(/[^a-zA-Zа-яА-Я0-9]+/g, "-").toLowerCase() + ".pdf";
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        addBotMessage("PDF готов: " + name);
+    } catch (e) {
+        addBotMessage("PDF не собрался: " + e.message);
+    } finally {
+        if (btn) { btn.disabled = false; btn.innerHTML = '<span data-icon="download"></span> PDF'; paintSvgIcons(); }
+    }
 }
 
 // ========== ЕДИНОЕ ОКНО НАСТРОЕК АНАЛИЗА ==========
@@ -2747,6 +3187,36 @@ window.addEventListener("resize", () => {
 });
 
 
+/**
+ * Страховка от «морозится сайт»: если модальное окно осталось открытым без
+ * содержимого (например, фон оверлея есть, а карточка пустая), оно ловит клики
+ * по всей странице, и кажется, что интерфейс завис. Такие окна закрываем сами,
+ * а пустое окно города не мешает работе: клик по фону просто убирает его.
+ */
+function closeOrphanModals() {
+    ["city-modal", "auth-modal", "profile-modal", "confirm-modal",
+     "reset-password-modal", "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (el.style.display === "none" || el.style.display === "") return;
+        /* Пустое окно — это только угроза: его фон ловит клики. Окна, у которых
+           внутри есть карточка с разметкой (город, вход, профиль), закрывать
+           автоматически нельзя, их показывает сам код. */
+        const box = el.querySelector(".modal-box, .report-content, #analyze-modal-content");
+        const empty = !box;
+        if (empty && id !== "analyze-modal") el.style.display = "none";
+    });
+}
+
+document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    ["city-modal", "auth-modal", "profile-modal", "confirm-modal",
+     "reset-password-modal", "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el && el.style.display === "flex") el.style.display = "none";
+    });
+});
+
 // Иконки в статической разметке (первая отрисовка)
 if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", paintSvgIcons);
@@ -2758,6 +3228,7 @@ if (document.readyState === "loading") {
 setTimeout(() => {
     initCity();
     paintSvgIcons();
+    closeOrphanModals();
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана
     try { processOAuthCallback(); } catch(e) { console.warn(e); }
 }, 100);

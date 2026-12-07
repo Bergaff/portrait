@@ -6,16 +6,17 @@
     <title>Atlas. Портрет квартала</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=22">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css">
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
-    <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="/css/style.css?v=23">
+    <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
+         Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
+         один непрогрузившийся скрипт останавливает весь интерфейс. -->
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.draw.css">
+    <script src="/vendor/leaflet/leaflet.js"></script>
+    <script src="/vendor/leaflet/leaflet.draw.js"></script>
+    <script src="/vendor/leaflet/leaflet-heat.js"></script>
+    <script src="/vendor/chart.umd.js"></script>
+    <script src="/vendor/supabase.js"></script>
 </head>
 <body>
 <div id="app">
@@ -145,8 +146,8 @@
     </div>
 
     <!-- City Modal -->
-    <div id="city-modal">
-        <div class="modal-bg"></div>
+    <div id="city-modal" style="display:none;">
+        <div class="modal-bg" onclick="closeCityModal()"></div>
         <div class="modal-box">
             <div class="modal-icon" data-icon="compass"></div>
             <h2>Atlas Urban Analytics</h2>
@@ -258,6 +259,7 @@
                 <div class="chart-box"><canvas id="radarChart"></canvas></div>
                 <div class="chart-box-full"><canvas id="barChart"></canvas></div>
             </div>
+            <div id="chart-legend" class="chart-legend"></div>
             <div id="report-text"></div>
         </div>
     </div>
@@ -298,7 +300,7 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=22"></script>
+<script src="/js/app.js?v=23"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

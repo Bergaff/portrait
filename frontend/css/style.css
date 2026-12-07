@@ -1437,3 +1437,19 @@ input:focus, textarea:focus, select:focus {
 
 /* Тёмная шапка над картой не должна сливаться с тайлами */
 #map-section { border-top: 0; }
+
+/* Легенда отчёта: цвет = категория и в круге, и в полосах, и здесь */
+.chart-legend {
+    display: flex; flex-wrap: wrap; gap: 6px 14px;
+    margin: -4px 0 16px; font-size: 11px; color: var(--muted-fg);
+}
+.chart-legend .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.chart-legend .legend-swatch {
+    width: 9px; height: 9px; display: inline-block;
+    border: 1px solid rgba(0,0,0,0.25);
+}
+.chart-box, .chart-box-full { background: var(--card); border: 1px solid var(--border); }
+
+/* Окно города: подсказка, а не блокировка. Фон затемняет, но закрывается кликом */
+#city-modal .modal-bg { cursor: pointer; }
+#city-modal .modal-box { max-width: 380px; }
