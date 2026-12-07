@@ -45,6 +45,7 @@ import { buildFreshness, fail, json, type Freshness } from './http'
 import { handleSession, handleStatus, handleTrial, planStatus } from './auth'
 import { demoPlaces } from './demo'
 import { apifyConfigured, fetchApifyPlaces } from './apify'
+import { buildDistrictReport } from './districts'
 
 const LEGACY_SLUG: Record<string, string> = {
   Еда: 'cafe',
@@ -607,6 +608,18 @@ export async function handleApi(
       },
       time: new Date().toISOString(),
     })
+  }
+
+  // --- кварталы внутри области ---
+  if (path === '/api/districts') {
+    const bbox = parseBbox(url.searchParams.get('bbox') || '')
+    if (!bbox) return fail(400, 'bbox не разобран: нужен формат south,west,north,east')
+    try {
+      const report = await buildDistrictReport(env, bbox)
+      return json(report)
+    } catch (e) {
+      return fail(500, `Кварталы не посчитались: ${String((e as Error)?.message || e)}`)
+    }
   }
 
   // --- geocoding ---

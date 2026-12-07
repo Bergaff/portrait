@@ -15,6 +15,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { execSync } from 'node:child_process'
+import zlib from 'node:zlib'
 
 const root = process.cwd()
 const frontend = path.join(root, 'frontend')
@@ -50,7 +51,14 @@ for (const file of files) {
   const ext = path.extname(file).toLowerCase()
   const type = TYPES[ext] || 'application/octet-stream'
   const buf = fs.readFileSync(file)
-  if (TEXT.has(ext)) {
+  /* Большие текстовые файлы (leaflet.js, chart.umd.js, supabase.js, style.css)
+     сжимаем gzip: в git и в коде дашборда это экономит сотни килобайт, а
+     раскрытие одно на запрос. Мелочь оставляем как есть, чтобы diff читался. */
+  const GZIP_MIN = 24 * 1024
+  if (TEXT.has(ext) && buf.length >= GZIP_MIN) {
+    const packed = zlib.gzipSync(buf, { level: 9 })
+    assets[rel] = { body: packed.toString('base64'), type, encoding: 'base64', inflated: true }
+  } else if (TEXT.has(ext)) {
     assets[rel] = { body: buf.toString('utf8'), type, encoding: 'utf8' }
   } else {
     assets[rel] = { body: buf.toString('base64'), type, encoding: 'base64' }
@@ -58,7 +66,7 @@ for (const file of files) {
 }
 
 const ts = `// АВТОГЕНЕРАЦИЯ. Не редактировать: npm run cf:bundle
-export type InlineAsset = { body: string; type: string; encoding: 'utf8' | 'base64' }
+export type InlineAsset = { body: string; type: string; encoding: 'utf8' | 'base64'; inflated?: boolean }
 export const INLINE_ASSETS: Record<string, InlineAsset> = ${JSON.stringify(assets, null, 2)}
 `
 fs.writeFileSync(path.join(root, 'worker', 'inline-assets.ts'), ts)

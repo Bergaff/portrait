@@ -6,7 +6,7 @@
     <title>Atlas. Портрет квартала</title>
     <link rel="icon" type="image/png" href="/static/favicon.png">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=23">
+    <link rel="stylesheet" href="/css/style.css?v=24">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -30,11 +30,12 @@
             </div>
 
             <nav class="header-nav" aria-label="Разделы">
-                <button class="nav-btn active" title="Обзор" data-icon="compass" aria-label="Обзор"></button>
-                <button class="nav-btn" title="Карта" data-icon="grid" aria-label="Карта"></button>
-                <button class="nav-btn" title="Метрики" data-icon="chart" aria-label="Метрики"></button>
-                <button class="nav-btn" title="Районы" data-icon="layers" aria-label="Районы"></button>
-                <button class="nav-btn" id="rail-changes" title="Что изменилось" data-icon="clock" aria-label="Что изменилось" onclick="openChanges()"></button>
+                <!-- Только то, что реально работает. Раньше здесь висели четыре
+                     иконки без обработчиков: они выглядели как разделы, но
+                     ничего не делали. «Районы» вернётся, когда появится разбор
+                     кварталов по границам. -->
+                <button class="nav-btn" id="rail-districts" title="Кварталы в области" data-icon="layers" aria-label="Кварталы в области" onclick="openDistricts()"></button>
+                <button class="nav-btn" id="rail-changes" title="Что изменилось в районе" data-icon="clock" aria-label="Что изменилось" onclick="openChanges()"></button>
                 <button class="nav-btn" id="rail-watch" title="Мои зоны и дайджест" data-icon="bell" aria-label="Мои зоны и дайджест" onclick="openWatchlist()"></button>
             </nav>
 
@@ -300,7 +301,7 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=23"></script>
+<script src="/js/app.js?v=24"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

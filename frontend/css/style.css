@@ -1453,3 +1453,32 @@ input:focus, textarea:focus, select:focus {
 /* Окно города: подсказка, а не блокировка. Фон затемняет, но закрывается кликом */
 #city-modal .modal-bg { cursor: pointer; }
 #city-modal .modal-box { max-width: 380px; }
+
+/* ==================== КВАРТАЛЫ В ОБЛАСТИ ==================== */
+.districts-head { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.districts-freshness { font-size: 11px; color: var(--muted-fg); margin-bottom: 12px; line-height: 1.45; }
+.districts-list { display: flex; flex-direction: column; gap: 1px; border: 1px solid var(--border); }
+.district-row {
+    display: flex; gap: 12px; align-items: flex-start; width: 100%;
+    padding: 10px 12px; background: var(--card); color: var(--foreground);
+    border: none; border-bottom: 1px solid var(--border);
+    text-align: left; cursor: pointer; font: inherit;
+}
+.district-row:last-child { border-bottom: none; }
+.district-index {
+    flex-shrink: 0; width: 34px; text-align: right;
+    font-family: ui-monospace, 'Courier New', monospace;
+    font-size: 18px; line-height: 1.2; color: var(--primary);
+}
+.district-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.district-name { font-size: 13px; font-weight: 600; }
+.district-meta { font-size: 11px; color: var(--muted-fg); line-height: 1.4; }
+.district-verdict { font-size: 12px; line-height: 1.45; }
+.district-tags { font-size: 11px; color: var(--muted-fg); line-height: 1.4; }
+.districts-hint {
+    margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+    font-size: 11px; line-height: 1.5; color: var(--muted-fg);
+}
+/* Кнопка «Кварталы» оживает после анализа: до этого она не нужна */
+#rail-districts { opacity: 0.5; }
+#rail-districts.nav-ready { opacity: 1; }

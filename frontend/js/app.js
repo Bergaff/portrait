@@ -140,6 +140,8 @@ function showMapProblem(text) {
 }
 
 
+let districtsLayer = null;
+
 window.confirmCity = function() {
     clearTimeout(cityInitTimeout);
     markCityChosen();
@@ -1025,6 +1027,7 @@ function hideAnalyzeToolbar() {
 }
 
 function clearDrawnArea() {
+    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
     drawnItems.clearLayers();
     state.bbox = null;
     state.drawnLayer = null;
@@ -1882,6 +1885,123 @@ function openChanges() {
     renderChangesBlock();
 }
 
+/* ==================== КВАРТАЛЫ В ОБЛАСТИ ====================
+   Сервер режет выделенную область на клетки ~250 м и считает по каждой те же
+   метрики, что и для всей области. Здесь показываем список и подсвечиваем
+   клетки на карте: человек видит не средний индекс, а «где именно живее». */
+
+
+async function openDistricts() {
+    if (!state.bbox) {
+        addBotMessage("Сначала выделите область на карте, потом откройте кварталы.");
+        return;
+    }
+    openDrawer("districts-modal", "Кварталы в области",
+        '<div id="districts-body"><div class="changes-empty">Считаю кварталы по уже собранным данным.</div></div>' +
+        '<div class="drawer-hint">Клетка около 250 м, это два-три городских квартала. Новый запуск скрапера не нужен, используется последний слепок области.</div>');
+
+    try {
+        const r = await fetch("/api/districts?bbox=" + encodeURIComponent(state.bbox));
+        const d = await safeJson(r);
+        if (!r.ok) {
+            document.getElementById("districts-body").innerHTML =
+                '<div class="changes-empty">' + (d.detail || d.error || "Не удалось посчитать кварталы") + '</div>';
+            return;
+        }
+        renderDistricts(d);
+    } catch (e) {
+        document.getElementById("districts-body").innerHTML =
+            '<div class="changes-empty">Ошибка: ' + e.message + '</div>';
+    }
+}
+
+function renderDistricts(d) {
+    const body = document.getElementById("districts-body");
+    if (!body) return;
+
+    if (!d.cells || !d.cells.length) {
+        body.innerHTML =
+            '<div class="changes-empty">' + (d.note || "В этой области слишком мало данных для разбивки на кварталы.") + '</div>' +
+            (d.hints || []).map((h) => '<div class="districts-hint">' + h + '</div>').join("");
+        return;
+    }
+
+    const rows = d.cells.slice(0, 12).map((c) => {
+        const gapText = c.gaps && c.gaps.length ? "нет: " + c.gaps.join(", ") : "";
+        const strongText = c.strong && c.strong.length ? "сильнее: " + c.strong.join(", ") : "";
+        return '<button class="district-row" onclick="focusDistrict(\'' + c.bbox + '\')">' +
+            '<span class="district-index">' + c.index + '</span>' +
+            '<span class="district-text">' +
+                '<span class="district-name">' + c.label + '</span>' +
+                '<span class="district-meta">' + c.places + ' мест · ' + c.poi_density + ' на км² · ' +
+                    (c.avg_rating ? 'рейтинг ' + c.avg_rating : 'без рейтинга') +
+                    (c.closed_permanently ? ' · закрыто навсегда: ' + c.closed_permanently : '') + '</span>' +
+                '<span class="district-verdict">' + c.verdict + '</span>' +
+                ((gapText || strongText)
+                    ? '<span class="district-tags">' + gapText + (gapText && strongText ? " · " : "") + strongText + '</span>'
+                    : "") +
+            '</span></button>';
+    }).join("");
+
+    const summary = d.summary || {};
+    body.innerHTML =
+        '<div class="districts-head">' +
+            '<span class="changes-stat">' + summary.count + ' кварталов в области</span>' +
+            (summary.best ? '<span class="changes-stat new">живее всех: ' + summary.best + '</span>' : '') +
+            (summary.quietest ? '<span class="changes-stat vanished">спокойнее всех: ' + summary.quietest + '</span>' : '') +
+        '</div>' +
+        '<div class="districts-freshness">Данные: ' + (d.source || "нет данных") +
+            (d.as_of ? ', собраны ' + ageLabel(d.age_min) : '') +
+            '. Всего мест: ' + d.total_places + '.</div>' +
+        '<div class="districts-list">' + rows + '</div>' +
+        (d.hints || []).map((h) => '<div class="districts-hint">' + h + '</div>').join("");
+
+    paintSvgIcons();
+    paintDistricts(d);
+}
+
+function ageLabel(minutes) {
+    const m = Number(minutes) || 0;
+    if (m < 1) return "только что";
+    if (m < 60) return m + " мин назад";
+    const h = Math.round(m / 60);
+    if (h < 24) return h + " ч назад";
+    return Math.round(h / 24) + " дн назад";
+}
+
+/* Подсветка клеток: чем выше индекс, тем плотнее заливка. Один тон, как в остальном интерфейсе. */
+function paintDistricts(d) {
+    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
+    if (!d.cells || !d.cells.length) return;
+    districtsLayer = L.layerGroup();
+    const max = Math.max.apply(null, d.cells.map((c) => c.index)) || 100;
+    d.cells.forEach((c) => {
+        const intensity = Math.max(0.06, Math.min(0.42, (c.index / max) * 0.42));
+        const rect = L.rectangle([
+            [c.center.lat - 0.00125, c.center.lon - 0.00125],
+            [c.center.lat + 0.00125, c.center.lon + 0.00125]
+        ], {
+            color: "#b07a5a", weight: 1, opacity: 0.55,
+            fillColor: "#b07a5a", fillOpacity: intensity
+        });
+        rect.bindTooltip(
+            "<b>" + c.label + "</b><br>индекс " + c.index + ", мест " + c.places +
+            "<br>" + c.verdict, { direction: "top" }
+        );
+        rect.addTo(districtsLayer);
+    });
+    districtsLayer.addTo(map);
+}
+
+window.focusDistrict = function (bboxStr) {
+    const parts = String(bboxStr).split(",").map(Number);
+    if (parts.length !== 4 || parts.some((n) => !isFinite(n))) return;
+    const [south, west, north, east] = parts;
+    map.fitBounds([[south, west], [north, east]], { maxZoom: 17 });
+};
+
+window.openDistricts = openDistricts;
+
 async function openWatchlist() {
     openDrawer("watch-modal", "Мои зоны",
         '<div id="watch-body"><div class="changes-empty">Загружаю…</div></div>' +
@@ -1964,6 +2084,12 @@ function closeDrawer(id) {
 }
 
 // ========== SCORES ==========
+/* Кнопка «Кварталы» нужна только когда есть что разбирать. */
+function enableDistrictsButton() {
+    const btn = document.getElementById("rail-districts");
+    if (btn) btn.classList.add("nav-ready");
+}
+
 function showScores(s) {
     const panel = document.getElementById("scores-panel");
     panel.style.display = "flex";
@@ -2760,6 +2886,7 @@ async function runFreeAnalysis(categories, opts) {
         }
         renderFilteredMarkers();
         showScores(data.scores);
+    enableDistrictsButton();
         const namedCount = data.organizations.length;
         const hiddenCount = data.scores.total_places - namedCount;
         let msg = (state.areaName ? state.areaName + " · " : "") + "Индекс: " + data.scores.overall + "/100\nМест: " + namedCount;

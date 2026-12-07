@@ -25,7 +25,17 @@ const TYPES: Record<string, string> = {
   txt: 'text/plain; charset=utf-8',
 }
 
-function decode(asset: { body: string; encoding: 'utf8' | 'base64' }): Uint8Array {
+/**
+ * Достаёт байты из вшитого ассета. Большие текстовые файлы (leaflet, chart,
+ * supabase, css) лежат в репозитории сжатыми, чтобы файл для дашборда
+ * оставался компактным; распаковка идёт один раз на запрос.
+ */
+async function decode(asset: { body: string; encoding: 'utf8' | 'base64'; inflated?: boolean }): Promise<Uint8Array> {
+  if (asset.inflated) {
+    const raw = Uint8Array.from(atob(asset.body), (ch) => ch.charCodeAt(0))
+    const res = new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip')))
+    return new Uint8Array(await res.arrayBuffer())
+  }
   if (asset.encoding === 'utf8') return new TextEncoder().encode(asset.body)
   const bin = atob(asset.body)
   const out = new Uint8Array(bin.length)
@@ -42,14 +52,14 @@ function inlineAssets(): { fetch(req: Request): Promise<Response> } {
       const key = path.replace(/^\//, '')
       const asset = INLINE_ASSETS[key] || INLINE_ASSETS[path]
       if (asset) {
-        return new Response(decode(asset) as unknown as BodyInit, {
+        return new Response((await decode(asset)) as unknown as BodyInit, {
           headers: { 'content-type': asset.type || TYPES[key.split('.').pop() || 'html'] || 'application/octet-stream' },
         })
       }
       // SPA-fallback: неизвестные пути отдают index.html (как not_found_handling)
       const index = INLINE_ASSETS['index.html']
       if (index) {
-        return new Response(decode(index) as unknown as BodyInit, {
+        return new Response((await decode(index)) as unknown as BodyInit, {
           status: 200,
           headers: { 'content-type': 'text/html; charset=utf-8' },
         })

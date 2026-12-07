@@ -75,10 +75,14 @@ export async function verifyToken(env: Env, token: string | null): Promise<Token
   if (parts.length !== 3) return null
   try {
     const key = await hmacKey(signingSecret(env))
+    /* Копия в новый ArrayBuffer: TS-типы Workers строже домовских, и без
+       этого шага сборка падает на «Uint8Array не BufferSource». */
+    const sig = b64urlDecode(parts[2])
+    const sigBuffer = sig.buffer.slice(sig.byteOffset, sig.byteOffset + sig.byteLength) as ArrayBuffer
     const ok = await crypto.subtle.verify(
       'HMAC',
       key,
-      b64urlDecode(parts[2]),
+      sigBuffer,
       encoder.encode(`${parts[0]}.${parts[1]}`),
     )
     if (!ok) return null
