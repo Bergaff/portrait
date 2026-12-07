@@ -128,6 +128,11 @@ wrangler.local.toml                         — локальный предпр�
 ## Проверки
 
 ```bash
-npm run cf:check        # tsc для воркера (strict, без Node-типов)
-npm run cf:deploy:dry   # сборка бандла + валидация конфига
+npm run cf:check         # tsc для воркера (strict, без Node-типов)
+npm run cf:deploy:dry    # сборка бандла + валидация конфига
+npm run cf:doctor        # проверка живого деплоя (или npm run cf:doctor:local)
 ```
+
+Если на сайте «Hello world» — это чужой демо-воркер, а не наш код.
+`npm run cf:doctor` покажет это и подскажет команды: см. раздел 4.1 в
+[docs/CLOUDFLARE.md](docs/CLOUDFLARE.md).

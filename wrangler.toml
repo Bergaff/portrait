@@ -23,8 +23,11 @@ keep_vars = true
 [assets]
 directory = "./frontend"
 binding = "ASSETS"
-# /api/* всегда уходит в воркер, остальное — статика с диска
-run_worker_first = ["/api/*"]
+# ВАЖНО: true = КАЖДЫЙ запрос сначала идёт в наш worker/index.ts.
+# Иначе Cloudflare отдаёт index.html сам, минуя воркер, и служебные
+# маршруты (например /__portrait_ready__ для диагностики) не работают.
+# Роутинг статики при этом остаётся в воркере через env.ASSETS.fetch().
+run_worker_first = true
 not_found_handling = "single-page-application"
 
 [observability]

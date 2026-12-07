@@ -139,7 +139,7 @@ async function analyzeCore(
       source: (prev.source as NormalizedPlace['source']) || 'apify',
       fetched_at: prev.as_of,
     }))
-    coverage = 'Данные из недавнего слепка (< 20 мин) — бесплатно и без запроса к Google.'
+    coverage = 'Данные из недавнего слепка (< 20 мин) — без нового запуска скрапера.'
     return {
       places,
       snapshot: prev,
@@ -573,15 +573,31 @@ export async function handleApi(
 
   // --- health ---
   if (path === '/api/health') {
+    const checks: Record<string, boolean> = {
+      assets: Boolean(env.ASSETS),
+      kv: Boolean(env.PORTRAIT_KV),
+      apify: apifyConfigured(env),
+      supabase_service_key: Boolean(env.SUPABASE_SERVICE_KEY),
+      ai: Boolean(env.AI),
+    }
+    const problems: string[] = []
+    if (!checks.assets) problems.push('ASSETS не привязан: в дашборде, скорее всего, остался Hello world — задеплойте из папки проекта (npm run cf:deploy)')
+    if (!checks.kv) problems.push('PORTRAIT_KV не привязан: вставьте id namespace в wrangler.toml')
+    if (!checks.apify) problems.push('APIFY_TOKEN не задан: данные будут без рейтингов и статусов')
+    if (!checks.supabase_service_key) problems.push('SUPABASE_SERVICE_KEY не задан: вход и VIP/PRO недоступны')
+    if (!checks.ai) problems.push('Workers AI не привязан: чат и отчёт будут в шаблонном режиме')
     return json({
-      status: 'healthy',
+      status: problems.length ? 'degraded' : 'healthy',
       engine: 'cloudflare-workers',
       version: env.APP_VERSION,
-      apify_configured: apifyConfigured(env),
+      worker_name: 'portrait',
+      checks,
+      problems,
+      apify_configured: checks.apify,
       apify_actor: env.APIFY_ACTOR_ID || 'fRSgBvgbsRB4o7t30',
       google_places_configured: placesConfigured(env),
-      ai_configured: Boolean(env.AI),
-      kv: Boolean(env.PORTRAIT_KV),
+      ai_configured: checks.ai,
+      kv: checks.kv,
       snapshot_policy_days: Number(env.SNAPSHOT_TTL_DAYS || '30'),
       time: new Date().toISOString(),
     })

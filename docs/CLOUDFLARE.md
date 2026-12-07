@@ -74,6 +74,52 @@ curl -X POST https://<worker>.workers.dev/api/analyze \
   -d '{"bbox":"-8.512,115.256,-8.500,115.268","categories":["Еда"]}'
 ```
 
+## 4.1 «На сайте Hello world» — что это и как лечить
+
+Почти всегда это **не наш деплой**, а демо-воркер из дашборда Cloudflare
+(Workers → Create → Hello world). Он живёт на своём `*.workers.dev` и
+перетирает наш, если задеплоить из другой папки или под другим именем.
+
+Диагностика одной командой:
+
+```bash
+node scripts/doctor.mjs https://ваш-адрес.workers.dev
+# или
+npm run cf:doctor:local     # локальный wrangler dev
+```
+
+Что она проверяет: отвечает ли наш воркер (маркер `/__portrait_ready__`),
+привязаны ли assets/KV, отдаётся ли интерфейс, живой ли `/api/analyze`.
+
+Маркеры вручную:
+
+| Проверка | Ожидаемо |
+|---|---|
+| `GET /__portrait_ready__` | `{"ok":true,"worker":"portrait",...}` |
+| `GET /api/health` | `{"engine":"cloudflare-workers",...}` |
+| `GET /` | наш интерфейс (в исходнике есть `Atlas Urban Analytics`) |
+
+Если `/__portrait_ready__` отдаёт `Hello world` — запрос попал в другой воркер:
+
+1. Деплой **из корня проекта**, где лежит `wrangler.toml`:
+   ```bash
+   cd /path/to/portrait
+   npx wrangler deploy
+   ```
+   В выводе должно быть `Uploaded portrait` и `assets` (6 файлов, ~100 KiB).
+2. Имя воркера = `name` в `wrangler.toml` (`portrait`). Адрес появится в
+   выводе: `https://portrait.<subdomain>.workers.dev`.
+3. Лишний демо-воркер лучше удалить: Dashboard → Workers & Pages → выбрать
+   `hello-world` → Settings → Delete. Или переименовать свой:
+   `name = "portrait"` → `npx wrangler deploy` создаст/обновит именно его.
+4. Если домен привязан к старому воркеру — проверьте Workers → ваш домен →
+   **Routes/Custom domains**: там должен быть `portrait`, а не `hello-world`.
+
+Дополнительно: `run_worker_first = true` в `[assets]` — важно. Без этого
+Cloudflare отдаёт `index.html` напрямую, минуя `worker/index.ts`, и служебные
+маршруты (`/__portrait_ready__`) не отвечают. Если assets не привязаны вообще,
+воркер теперь показывает страницу-объяснение вместо `500`.
+
 ## 5. Крон и дайджест
 
 `[triggers] crons = ["0 22 * * SUN"]` — раз в неделю воркер обходит до 25
