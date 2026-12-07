@@ -56,8 +56,12 @@ function inlineAssets(): { fetch(req: Request): Promise<Response> } {
           headers: { 'content-type': asset.type || TYPES[key.split('.').pop() || 'html'] || 'application/octet-stream' },
         })
       }
-      // SPA-fallback: неизвестные пути отдают index.html (как not_found_handling)
-      const index = INLINE_ASSETS['index.html']
+      // SPA-fallback только для «страниц»: неизвестный путь без расширения
+      // отдаёт index.html (как not_found_handling на Cloudflare). Пропавший
+      // файл с расширением (.png, .css, .js) должен быть честным 404, иначе
+      // битые иконки тихо подменяются html и никто не замечает пропажи.
+      const wantsFile = /\.[a-z0-9]{2,4}$/i.test(path)
+      const index = wantsFile ? null : INLINE_ASSETS['index.html']
       if (index) {
         return new Response((await decode(index)) as unknown as BodyInit, {
           status: 200,
