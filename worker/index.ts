@@ -10,6 +10,7 @@
 import type { Env, WorkerContext } from './env'
 import { handleApi, runCron } from './api'
 import { corsHeaders } from './http'
+import { diagnosticsPage } from './diagnostics'
 
 const LANDING = '__portrait_ready__'
 
@@ -57,6 +58,11 @@ export default {
     const url = new URL(request.url)
 
     if (!url.pathname.startsWith('/api/')) {
+      // Страница самодиагностики для случая «есть только адресная строка».
+      if (url.pathname === '/__diag' || url.pathname === '/__diag/') {
+        return diagnosticsPage(env, url)
+      }
+
       // Служебный маркер: /__portrait_ready__ всегда отвечаем сами.
       // Если на этом адресе чужой ответ ("Hello world"), значит запрос попал
       // в другой воркер/маршрут, а не в наш.

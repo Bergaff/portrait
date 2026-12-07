@@ -16,7 +16,8 @@
     "start": "next start",
     "lint": "eslint .",
     "cf:doctor": "node scripts/doctor.mjs",
-    "cf:doctor:local": "node scripts/doctor.mjs --local"
+    "cf:doctor:local": "node scripts/doctor.mjs --local",
+    "cf:bundle": "node scripts/build-standalone.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

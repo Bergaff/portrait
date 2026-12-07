@@ -6,6 +6,10 @@ __pycache__/
 node_modules/
 .next/
 
+# Сборные артефакты воркера (генерируются npm run cf:bundle)
+worker/standalone.js
+worker/inline-assets.ts
+
 # Cloudflare local secrets
 .dev.vars
 .dev.vars.*
