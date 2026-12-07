@@ -65,10 +65,10 @@ Overview** (или **Settings → Domains & Routes**). Там же видно и
 Поэтому Cloudflare не пытается собирать TypeScript сам.
 
 > ⚠️ Раньше было наоборот — и деплой падал с `Turbopack build failed
-> ./components/ui/button.tsx`. Причина: сборщик по умолчанию запускал
-> старый макет: в `package.json` тогда `build` = `next build`. Если увидите
-> такую ошибку снова — значит в настройках воркера стоит старый build command,
-> либо деплоится ветка без этих правок.
+> ./components/ui/button.tsx`. Причина: в `package.json` тогда
+> `build` = `next build` (остатки старого Next-макета), и собирался не воркер.
+> Если увидите такую ошибку снова: в настройках воркера Build command должен
+> быть `npm run build`, а ветка — та, где эта правка есть.
 
 > **Важно про `worker/bundle.js` и `worker/standalone.js`.**
 > `bundle.js` — код без интерфейса (статика берётся из `frontend/`, её в
