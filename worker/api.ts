@@ -43,9 +43,10 @@ import {
 } from './snapshots'
 import { buildFreshness, fail, json, type Freshness } from './http'
 import { handleSession, handleStatus, handleTrial, planStatus } from './auth'
-import { demoPlaces } from './demo'
+import { demoPlaces, nearUbud } from './demo'
 import { apifyConfigured, fetchApifyPlaces } from './apify'
 import { buildDistrictReport } from './districts'
+import { parseArea, pointInShape, shapeAreaKm2, shapeBBox } from './area'
 import { clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
 import type { Provider } from './signin'
 
@@ -204,7 +205,13 @@ async function analyzeCore(
   }
 
   // 3) Демо-фикстура — только локально
-  if (!places.length && !apifyConfigured(env) && !placesConfigured(env) && (env as Env & { DEMO_ANALYSIS?: string }).DEMO_ANALYSIS === 'true') {
+  if (
+    !places.length &&
+    !apifyConfigured(env) &&
+    !placesConfigured(env) &&
+    (env as Env & { DEMO_ANALYSIS?: string }).DEMO_ANALYSIS === 'true' &&
+    nearUbud((bbox.south + bbox.north) / 2, (bbox.west + bbox.east) / 2)
+  ) {
     places = demoPlaces()
     demo = true
     source = 'apify'
@@ -303,12 +310,27 @@ function categoriesForPlaces(places: NormalizedPlace[]) {
 
 async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response> {
   if (!(await rateLimit(env, req, 'analyze', 40, 3600))) return fail(429, 'Слишком много запросов, подождите минуту')
-  const body = (await req.json().catch(() => ({}))) as { bbox?: string; categories?: string[]; radius?: number }
-  const bbox = parseBbox(body.bbox)
-  if (!bbox) return fail(400, 'Bad bbox. Ожидается "south,west,north,east"')
+  const body = (await req.json().catch(() => ({}))) as {
+    bbox?: string
+    circle?: { lat?: number; lon?: number; radius?: number } | string
+    categories?: string[]
+    radius?: number
+  }
+  /* Область приходит либо рамкой, либо кругом. Из круга получаем ту же
+     рамку для запросов к картам, а радиус уходит в скрапер отдельно:
+     сервер карт умеет искать по центру и радиусу, и это точнее, чем
+     описанный прямоугольник (он шире круга по углам). */
+  const circleBody = body.circle
+    ? typeof body.circle === 'string'
+      ? body.circle
+      : [body.circle.lat, body.circle.lon, body.circle.radius].join(',')
+    : null
+  const shape = parseArea({ bbox: body.bbox || null, circle: circleBody, shape: body.circle ? 'circle' : 'bbox' })
+  if (!shape) return fail(400, 'Область не разобрана: ожидается bbox "south,west,north,east" или circle "lat,lon,радиус в метрах"')
+  const bbox = shapeBBox(shape)
 
   const categories = Array.isArray(body.categories) && body.categories.length ? body.categories : DEFAULT_CATEGORIES
-  const areaKm2 = bboxAreaKm2(bbox)
+  const areaKm2 = shapeAreaKm2(shape, bboxAreaKm2)
   if (areaKm2 > 60) {
     return fail(
       400,
@@ -320,27 +342,39 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
   try {
     const core = await analyzeCore(env, bbox, categories, {
       refresh,
-      radius: body.radius,
+      radius: shape.kind === 'circle' ? Math.round(shape.radius) : body.radius,
       maxRequests: areaKm2 > 12 ? 12 : 9,
     })
-    const scores = calculateScores(core.places, bbox, core.source === 'google')
-    const cats = categoriesForPlaces(core.places)
-    const alerts = buildAlerts(core.places, core.diff)
+    /* Для круга засчитываем только точки внутри круга: скрапер ищет по
+       описанному прямоугольнику, и его углы выходят за пределы выделения.
+       Без этого отсечения в круге оказались бы места из-за его края. */
+    const kept = shape.kind === 'circle'
+      ? core.places.filter((p) => pointInShape(shape, p.lat, p.lon))
+      : core.places
+    const scores = calculateScores(kept, bbox, core.source === 'google')
+    const cats = categoriesForPlaces(kept)
+    const alerts = buildAlerts(kept, core.diff)
     const gaps = findGaps(cats, scores)
     const brief = buildBrief(core.placeName, scores, cats, core.diff)
+    if (shape.kind === 'circle' && kept.length !== core.places.length) {
+      core.coverage = (core.coverage ? core.coverage + ' ' : '') +
+        `Внутри круга ${kept.length} мест из ${core.places.length} найденных по рамке.`
+    }
 
     return json({
       // ---- контракт старого фронта ----
-      organizations: toOrganizations(core.places),
+      organizations: toOrganizations(kept),
       scores,
       categories: cats,
-      org_text: toOrgText(core.places),
+      org_text: toOrgText(kept),
       // ---- новые данные ----
       area: {
         name: core.placeName,
         lat: core.lat,
         lon: core.lon,
         bbox: bboxToString(bbox),
+        shape: shape.kind,
+        circle: shape.kind === 'circle' ? { lat: shape.lat, lon: shape.lon, radius: shape.radius } : null,
         area_km2: Math.round(areaKm2 * 1000) / 1000,
         verify: core.verify,
       },
@@ -612,12 +646,51 @@ export async function handleApi(
     })
   }
 
+  // --- область: разбор формы и проверка, что это город, а не вода ---
+  /* Вызывается сразу после того, как человек нарисовал круг или рамку.
+     Отвечает на два вопроса: в каком городе выделение и не попал ли он
+     в реку. Пока не нарисовано, возвращает ok:false без ошибки, чтобы
+     интерфейс мог просто ничего не показывать. */
+  if (path === '/api/area/shape') {
+    const shape = parseArea({
+      bbox: url.searchParams.get('bbox'),
+      circle: url.searchParams.get('circle'),
+      shape: url.searchParams.get('shape'),
+    })
+    if (!shape) return fail(400, 'Область не разобрана: нужен bbox или circle=lat,lon,radius')
+    const bbox = shapeBBox(shape)
+    const verdict = await verifyArea(
+      env,
+      bbox,
+      null,
+      shape.kind === 'circle' ? { circle: { lat: shape.lat, lon: shape.lon, radius: shape.radius } } : {},
+    )
+    const areaKm2 = Math.round(shapeAreaKm2(shape, bboxAreaKm2) * 1000) / 1000
+    return json({
+      shape: shape.kind,
+      bbox: bboxToString(bbox),
+      circle: shape.kind === 'circle' ? { lat: shape.lat, lon: shape.lon, radius: shape.radius } : null,
+      area_km2: areaKm2,
+      diameter_km: shape.kind === 'circle' ? Math.round((shape.radius * 2) / 100) / 10 : null,
+      place: verdict.place_name,
+      land: verdict.land,
+      ok: verdict.ok,
+      kind: verdict.kind,
+      message: verdict.message,
+      snapshot: !!(await readSnapshot(env, snapshotKey(bbox))),
+    })
+  }
+
   // --- кварталы внутри области ---
   if (path === '/api/districts') {
-    const bbox = parseBbox(url.searchParams.get('bbox') || '')
-    if (!bbox) return fail(400, 'bbox не разобран: нужен формат south,west,north,east')
+    const shape = parseArea({
+      bbox: url.searchParams.get('bbox'),
+      circle: url.searchParams.get('circle'),
+      shape: url.searchParams.get('shape'),
+    })
+    if (!shape) return fail(400, 'Область не разобрана: нужен bbox=south,west,north,east или circle=lat,lon,radius')
     try {
-      const report = await buildDistrictReport(env, bbox)
+      const report = await buildDistrictReport(env, shape)
       return json(report)
     } catch (e) {
       return fail(500, `Кварталы не посчитались: ${String((e as Error)?.message || e)}`)

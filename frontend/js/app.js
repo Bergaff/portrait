@@ -83,6 +83,7 @@ const ICON_PATHS = {
     dot: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
     square: 'M4 4h16v16H4z',
     polygon: 'M12 3l8 6-3 10H7L4 9l8-6z',
+    circle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 6v6h6',
     pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
     trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
     download: 'M12 4v11M7 12l5 5 5-5M4 20h16'
@@ -632,7 +633,9 @@ function saveToHistory(mode, placesCount, score) {
             const latlngs = state.drawnLayer.getLatLngs();
             const points = (latlngs[0] || latlngs).map(p => ({ lat: p.lat, lng: p.lng }));
             shapeData = {
-                type: isRectangle ? "rectangle" : "polygon",
+                type: state.areaShape === "circle" ? "circle"
+                    : isRectangle ? "rectangle"
+                    : state.areaShape === "polygon" ? "polygon" : "polygon",
                 points: points
             };
         } catch (e) {
@@ -641,6 +644,8 @@ function saveToHistory(mode, placesCount, score) {
     }
     history.unshift({
         bbox: state.bbox,
+        areaShape: state.areaShape,
+        circle: state.circle,
         center: center ? [center.lat, center.lng] : null,
         shape: shapeData,
         mode: mode,
@@ -663,6 +668,8 @@ function loadFromHistory(idx) {
     if (!history[idx]) return;
     const h = history[idx];
     state.bbox = h.bbox;
+    state.areaShape = h.areaShape || (h.shape && h.shape.type === "polygon" ? "polygon" : "rectangle");
+    state.circle = h.circle || null;
     state.scores = h.scores || {};
     state.organizations = h.organizations || [];
     state.scrapedData = h.scrapedData || [];
@@ -680,6 +687,12 @@ function loadFromHistory(idx) {
             const bounds = L.latLngBounds(latlngs);
             shape = L.rectangle(bounds, style);
         }
+    } else if (h.circle && h.areaShape === "circle") {
+        /* Круг восстанавливаем кругом, а не рамкой вокруг него: иначе после
+           возврата к истории область на карте выглядела бы другой. */
+        shape = L.circle([h.circle.lat, h.circle.lon], {
+            radius: h.circle.radius, color: "#b07a5a", fillOpacity: 0.15, weight: 2
+        });
     } else if (h.bbox) {
         const parts = h.bbox.split(",").map(parseFloat);
         shape = L.rectangle([[parts[0], parts[1]], [parts[2], parts[3]]], {
@@ -728,7 +741,11 @@ function deleteHistoryItem(idx, event) {
 
 // ========== STATE ==========
 let state = {
-    bbox: null, organizations: [], scores: {}, categories: {}, orgText: "",
+    bbox: null,
+    /* Как выделена область: рамка, многоугольник или круг. Для круга bbox
+       это описанная рамка, а центр и радиус лежат в state.circle. */
+    areaShape: null, circle: null, areaCheck: null,
+    organizations: [], scores: {}, categories: {}, orgText: "",
     // --- актуальность данных («за час всё поменялось») ---
     freshness: null, changes: null, alerts: [], gaps: [], brief: null, apify: null,
     areaName: "", dataSource: "", lastCategories: null,
@@ -929,6 +946,7 @@ function buildMapControls() {
         '<div class="mc-group">' +
             '<button class="map-tool-btn" id="tool-polygon" title="Область многоугольником" aria-label="Многоугольник" data-icon="polygon" onclick="startDrawTool(\'polygon\')"></button>' +
             '<button class="map-tool-btn" id="tool-rectangle" title="Область рамкой" aria-label="Рамка" data-icon="square" onclick="startDrawTool(\'rectangle\')"></button>' +
+            '<button class="map-tool-btn" id="tool-circle" title="Область кругом: центр, потом радиус" aria-label="Круг" data-icon="circle" onclick="startCircleTool()"></button>' +
         '</div>' +
         '<div class="mc-group">' +
             '<button class="map-tool-btn" id="tool-edit" title="Изменить границы области" aria-label="Изменить область" data-icon="pencil" onclick="startEditTool()"></button>' +
@@ -983,6 +1001,7 @@ function startDeleteTool() {
 let activeTool = "";
 
 function startDrawTool(kind) {
+    if (circleState) cancelCircleTool();
     const handler = drawControl._toolbars && drawControl._toolbars.draw && drawControl._toolbars.draw._modes
         ? drawControl._toolbars.draw._modes[kind]
         : null;
@@ -998,11 +1017,296 @@ function startDrawTool(kind) {
     }
 }
 
+/* ==================== ОБЛАСТЬ КРУГОМ ====================
+   Два клика, как у рамки: первый ставит центр, второй задаёт радиус.
+   Отдельный инструмент, а не L.Draw.Circle, потому что штатный круг тянется
+   мышью через mousedown: на тачпаде и на телефоне это неудобно, а человек
+   просил именно «первая кнопка центр, вторая радиус».
+
+   Круг это не украшение: он честнее рамки для вопроса «что в 700 метрах
+   от меня». Рамка на том же радиусе захватывает углы, где уже другой район,
+   и средние цифры смешиваются. */
+let circleState = null;
+
+/** Предел радиуса: совпадает с MAX_CIRCLE_RADIUS_M на сервере. */
+const CIRCLE_MAX_M = 4400;
+
+function startCircleTool() {
+    const host = document.getElementById("map-section");
+    if (!host) return;
+    cancelCircleTool();
+    /* Начинаем с чистого листа: новая область заменяет старую, как у рамки. */
+    clearAreaLayers();
+
+    const mapEl = document.getElementById("map");
+    if (mapEl) mapEl.style.cursor = "crosshair";
+    if (map.dragging) map.dragging.disable();
+
+    const centerMarker = L.circleMarker([0, 0], {
+        radius: 6, color: "#b07a5a", weight: 2, fillColor: "#b07a5a", fillOpacity: 1
+    });
+    const ring = L.circle([0, 0], {
+        radius: 10, color: "#b07a5a", weight: 2, fillColor: "#b07a5a", fillOpacity: 0.12, dashArray: "4,4"
+    });
+
+    circleState = { phase: "center", center: null, radius: 0, centerMarker: centerMarker, ring: ring };
+
+    const status = document.createElement("div");
+    status.id = "circle-status";
+    status.className = "map-status";
+    status.innerHTML = '<span class="map-status-step">1</span> Кликните центр круга';
+    host.appendChild(status);
+
+    const onClick = (e) => {
+        if (!circleState) return;
+        if (circleState.phase === "center") {
+            /* Первый клик: центр. Маркер показываем сразу, чтобы было видно,
+               куда попали, иначе на светлой карте клик неотличим от промаха. */
+            circleState.center = e.latlng;
+            centerMarker.setLatLng(e.latlng).addTo(map);
+            ring.setLatLng(e.latlng).setRadius(30).addTo(map);
+            circleState.phase = "radius";
+            status.innerHTML = '<span class="map-status-step">2</span> Второй клик задаёт радиус · <b>0 м</b>';
+            map.on("mousemove", onMove);
+        } else {
+            finishCircle();
+        }
+    };
+
+    const onMove = (e) => {
+        if (!circleState || circleState.phase !== "radius") return;
+        const r = Math.round(map.distance(circleState.center, e.latlng));
+        circleState.radius = r;
+        ring.setRadius(Math.max(10, r));
+        const b = status.querySelector("b");
+        if (b) b.textContent = r + " м";
+    };
+
+    const onKey = (e) => {
+        if (e.key === "Escape") cancelCircleTool();
+    };
+
+    const finishCircle = () => {
+        if (!circleState || !circleState.center) return;
+        const r = Math.max(30, Math.round(circleState.radius || map.distance(circleState.center, circleState.center)));
+        if (r < 50) {
+            addBotMessage("Радиус вышел почти нулевой: второй клик должен стоять дальше от центра.");
+            return;
+        }
+        /* Предел тот же, что на сервере: если дать нарисовать больше,
+           область пройдёт, а анализ откажет уже после запуска. */
+        if (r > CIRCLE_MAX_M) {
+            addBotMessage("Круг больше " + formatRadius(CIRCLE_MAX_M) + " не считается: данных будет слишком мало на такую площадь. Поставьте радиус поменьше.");
+            return;
+        }
+        const center = circleState.center;
+        detach();
+        const layer = L.circle(center, {
+            radius: r, color: "#b07a5a", weight: 2, fillColor: "#b07a5a", fillOpacity: 0.15
+        });
+        drawnItems.clearLayers();
+        drawnItems.addLayer(layer);
+        state.drawnLayer = layer;
+        state.areaShape = "circle";
+        state.circle = { lat: center.lat, lon: center.lng, radius: r };
+        const b = layer.getBounds();
+        state.bbox = b.getSouth() + "," + b.getWest() + "," + b.getNorth() + "," + b.getEast();
+        state.reportCache = null;
+        setActiveTool("");
+        if (window.innerWidth <= 920) showAnalyzeToolbar();
+        else document.getElementById("actions-panel").style.display = "flex";
+        addBotMessage("Область задана кругом: радиус " + formatRadius(r) + ".");
+        /* Проверяем сразу место и границы. Вторую строку про кварталы
+           подтягиваем, только если область уже считалась: иначе там нечего
+           называть, и пустая строка только путает. */
+        checkAreaShape({ withQuartals: true });
+    };
+
+    function detach() {
+        map.off("click", onClick);
+        map.off("mousemove", onMove);
+        document.removeEventListener("keydown", onKey);
+        if (map.dragging) map.dragging.enable();
+        if (mapEl) mapEl.style.cursor = "";
+        if (status) status.remove();
+        circleState = null;
+        setActiveTool("");
+    }
+
+    window.__cancelCircleTool = function () {
+        if (!circleState) return;
+        detach();
+        addBotMessage("Круг отменён. Область не изменилась.");
+    };
+
+    map.on("click", onClick);
+    document.addEventListener("keydown", onKey);
+    setActiveTool("circle");
+}
+
+function cancelCircleTool() {
+    if (typeof window.__cancelCircleTool === "function") window.__cancelCircleTool();
+    const status = document.getElementById("circle-status");
+    if (status) status.remove();
+    circleState = null;
+    setActiveTool("");
+}
+
+/* Параметры запроса для текущей области: сервер понимает и рамку, и круг.
+   Держим в одном месте, чтобы анализ, кварталы и проверка не разъехались. */
+function areaQuery() {
+    if (state.areaShape === "circle" && state.circle) {
+        return "circle=" + [state.circle.lat, state.circle.lon, state.circle.radius].join(",") + "&shape=circle";
+    }
+    return "bbox=" + encodeURIComponent(state.bbox || "");
+}
+
+function areaBody() {
+    if (state.areaShape === "circle" && state.circle) {
+        return { bbox: state.bbox, circle: state.circle, shape: "circle" };
+    }
+    return { bbox: state.bbox, shape: state.areaShape || "bbox" };
+}
+
+function formatRadius(m) {
+    return m >= 1000 ? (m / 1000).toFixed(1).replace(".0", "") + " км" : m + " м";
+}
+
+/* Убирает всё, что относится к прошлой области: круг, рамку, подсветку
+   кварталов. Нужно перед новым выделением, чтобы старая область не
+   считалась вместе с новой. */
+function clearAreaLayers() {
+    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
+    if (typeof cancelCircleTool === "function" && circleState) cancelCircleTool();
+    drawnItems.clearLayers();
+    state.drawnLayer = null;
+    state.areaShape = null;
+    state.circle = null;
+    state.areaCheck = null;
+    hideAreaCheck();
+}
+
+/* ==================== ПРОВЕРКА ОБЛАСТИ ====================
+   После выделения спрашиваем сервер: какой это город, есть ли тут районы
+   и кварталы по OpenStreetMap, не попала ли в воду. Раньше человек узнавал
+   об этом только из отчёта, и было неясно, «считалось ли» вообще.
+
+   Ответ показываем короткой строкой на карте, с переходом в кварталы и
+   кнопкой повторить. Если сервер молчит (нет сети, Overpass лёг), честно
+   пишем, что имена не подтянулись, но область работает. */
+let areaCheckBusy = false;
+
+async function checkAreaShape(opts) {
+    const o = opts || {};
+    if (!state.bbox) return;
+    if (areaCheckBusy) return;
+    areaCheckBusy = true;
+    showAreaCheck("Определяю район по OpenStreetMap...", "busy");
+    try {
+        const r = await fetch("/api/area/shape?" + areaQuery());
+        const d = await safeJson(r);
+        if (!r.ok) { showAreaCheck(d.detail || d.error || "Не удалось проверить область", "warn"); return; }
+        state.areaCheck = d;
+        const radiusText = state.circle ? "Радиус " + formatRadius(state.circle.radius) + " · " : "";
+        if (!d.ok) {
+            /* Вода или слишком большой круг: говорим прямо, до анализа. */
+            showAreaCheck(radiusText + d.message, "warn");
+            return;
+        }
+        const place = d.place ? "Город: " + d.place : "Название места не определилось";
+        const size = d.area_km2 ? " · " + d.area_km2 + " км²" : "";
+        showAreaCheck(radiusText + place + size, "ok");
+        /* Кварталы нужны не всегда: до первого анализа их просто нет.
+           Поэтому спрашиваем только если область уже считалась. */
+        if (d.snapshot) {
+            fetchAreaQuartals();
+        } else if (o.withQuartals) {
+            showAreaCheck(radiusText + place + size, "ok", {
+                line: "Кварталы появятся после анализа области: выделение готово, данные ещё не собраны."
+            });
+        }
+    } catch (e) {
+        showAreaCheck("Проверка области не ответила: " + e.message, "warn");
+    } finally {
+        areaCheckBusy = false;
+    }
+}
+
+function showAreaCheck(text, tone, opts) {
+    const o = opts || {};
+    const host = document.getElementById("map-section");
+    if (!host) return;
+    let el = document.getElementById("area-check");
+    if (!el) {
+        el = document.createElement("div");
+        el.id = "area-check";
+        el.className = "map-status area-check";
+        host.appendChild(el);
+    }
+    const actions = tone === "busy" ? "" :
+        '<span class="area-check-actions">' +
+            '<button type="button" class="area-check-btn" onclick="openDistricts()">Кварталы</button>' +
+            '<button type="button" class="area-check-btn" onclick="checkAreaShape({ withQuartals: true })">Проверить снова</button>' +
+        '</span>';
+    el.className = "map-status area-check tone-" + (tone || "ok");
+    el.innerHTML = '<span class="area-check-text">' + text + '</span>' +
+        (o.line ? '<span class="area-check-line">' + o.line + '</span>' : '') + actions;
+    el.style.display = "flex";
+}
+
+function hideAreaCheck() {
+    const el = document.getElementById("area-check");
+    if (el) el.remove();
+}
+
+/* Проверка «считываются ли районы и кварталы» одним вызовом: сервер уже
+   умеет отдавать имена кварталов из OpenStreetMap, здесь показываем итог
+   в той же строке, что и проверка области. */
+async function fetchAreaQuartals() {
+    if (!state.bbox) return;
+    try {
+        const r = await fetch("/api/districts?" + areaQuery());
+        const d = await safeJson(r);
+        const el = document.getElementById("area-check");
+        if (!el) return;
+        let line = "";
+        if (!r.ok) {
+            line = "Кварталы не посчитались: " + (d.detail || d.error || "сервер не ответил");
+        } else if (!d.cells || !d.cells.length) {
+            line = d.note || "Кварталов пока нет: сначала запустите анализ области.";
+            (d.hints || []).slice(0, 1).forEach((h) => { line += " " + h; });
+        } else {
+            const names = (d.cells || [])
+                .map((c) => c.quarter || c.district)
+                .filter(Boolean);
+            const unique = [...new Set(names)].slice(0, 3);
+            const b = d.boundaries || {};
+            const src = b.available
+                ? "имена из OpenStreetMap" + (b.source === "cache" ? " (кеш)" : "")
+                : "имена не подтянулись, область посчитана без них";
+            line = "Кварталов: " + d.cells.length + " · " + src +
+                (unique.length ? " · " + unique.join(", ") : "");
+        }
+        let lineEl = el.querySelector(".area-check-line");
+        if (!lineEl) {
+            lineEl = document.createElement("span");
+            lineEl.className = "area-check-line";
+            el.insertBefore(lineEl, el.querySelector(".area-check-actions"));
+        }
+        lineEl.innerHTML = line;
+    } catch (e) {
+        /* Молча: основная проверка области уже показана, вторая строка не критична. */
+    }
+}
+
+window.checkAreaShape = checkAreaShape;
+window.startCircleTool = startCircleTool;
+
 function setActiveTool(kind) {
     activeTool = kind || "";
     /* Правка и удаление живут в тех же кнопках, поэтому подсветка общая:
        человек видит, какой режим сейчас включён. */
-    ["polygon", "rectangle", "edit", "delete"].forEach((k) => {
+    ["polygon", "rectangle", "circle", "edit", "delete"].forEach((k) => {
         const btn = document.getElementById("tool-" + k);
         if (btn) btn.classList.toggle("active", k === activeTool);
     });
@@ -1169,6 +1473,10 @@ function clearDrawnArea() {
     drawnItems.clearLayers();
     state.bbox = null;
     state.drawnLayer = null;
+    state.areaShape = null;
+    state.circle = null;
+    state.areaCheck = null;
+    hideAreaCheck();
     hideAnalyzeToolbar();
     document.getElementById("actions-panel").style.display = "none";
     addBotMessage("Область удалена");
@@ -1302,6 +1610,9 @@ map.on('draw:drawstart', function(e) {
     drawnItems.clearLayers();
     state.drawnLayer = null;
     state.bbox = null;
+    state.areaShape = null;
+    state.circle = null;
+    hideAreaCheck();
     document.getElementById("actions-panel").style.display = "none";
 
     autoFinished = false;
@@ -1378,10 +1689,13 @@ function acceptEdit() {
         state.drawnLayer = layer;
         const b = layer.getBounds();
         state.bbox = b.getSouth() + "," + b.getWest() + "," + b.getNorth() + "," + b.getEast();
+        if (!state.areaShape) state.areaShape = layer instanceof L.Rectangle ? "rectangle" : "polygon";
+        if (state.areaShape === "rectangle" || state.areaShape === "polygon") state.circle = null;
     }
 
     document.getElementById("actions-panel").style.display = "flex";
     state.reportCache = null;
+    checkAreaShape();
 
     cleanupEditMarkers();
     killDrawing();
@@ -1469,6 +1783,10 @@ map.on("draw:created", function(e) {
     drawnItems.clearLayers();
     drawnItems.addLayer(e.layer);
     state.drawnLayer = e.layer;
+    /* Форма области нужна серверу: круг считается по радиусу, а не по углам
+       описанной рамки. */
+    state.areaShape = e.layerType === "rectangle" ? "rectangle" : "polygon";
+    state.circle = null;
     var b = e.layer.getBounds();
     state.bbox = b.getSouth() + "," + b.getWest() + "," + b.getNorth() + "," + b.getEast();
     state.reportCache = null;
@@ -1478,6 +1796,9 @@ map.on("draw:created", function(e) {
     } else {
         document.getElementById("actions-panel").style.display = "flex";
     }
+    /* Сразу после выделения объясняем, где это и считаются ли здесь
+       районы с кварталами. */
+    checkAreaShape();
 });
 
 map.on("draw:deleted", function(e) {
@@ -1489,6 +1810,10 @@ map.on("draw:deleted", function(e) {
     drawnItems.clearLayers();
     state.bbox = null;
     state.drawnLayer = null;
+    state.areaShape = null;
+    state.circle = null;
+    state.areaCheck = null;
+    hideAreaCheck();
     document.getElementById("actions-panel").style.display = "none";
     addBotMessage("Область удалена. Теперь можно выбрать новую.");
     hideAnalyzeToolbar();
@@ -1752,8 +2077,13 @@ function countApifyCategories(items) {
 function calculateApifyScores(items) {
     // Закрытые навсегда не раздувают плотность и индекс
     const aliveItems = items.filter(x => x.status !== "CLOSED_PERMANENTLY");
+    /* Площадь считаем по площади области, а не по описанной рамке: для круга
+       рамка всегда больше, и плотность занижалась бы в полтора раза. */
     const parts = state.bbox.split(",").map(parseFloat);
-    const area = Math.max((parts[2]-parts[0])*111*(parts[3]-parts[1])*111*0.6, 0.01);
+    const boxArea = Math.max((parts[2]-parts[0])*111*(parts[3]-parts[1])*111*0.6, 0.01);
+    const area = state.areaShape === "circle" && state.circle
+        ? Math.max(Math.PI * Math.pow(state.circle.radius / 1000, 2), 0.01)
+        : boxArea;
     const total = Math.max(aliveItems.length, 1);
     const cats = countApifyCategories(aliveItems);
     const ratings = items.filter(x => x.rating > 0).map(x => x.rating);
@@ -1854,6 +2184,17 @@ function renderFilteredMarkers() {
 
 function isInsideDrawn(lat, lon) {
     if (!state.drawnLayer) return true;
+    /* Круг: считаем по расстоянию, а не по описанной рамке, иначе в подсветку
+       попадут места из-за края круга. */
+    if (state.areaShape === "circle" && state.circle) {
+        const R = 6371000;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const dLat = toRad(lat - state.circle.lat);
+        const dLon = toRad(lon - state.circle.lon);
+        const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(toRad(state.circle.lat)) * Math.cos(toRad(lat)) * Math.sin(dLon / 2) ** 2;
+        return 2 * R * Math.asin(Math.min(1, Math.sqrt(a))) <= state.circle.radius;
+    }
     const pt = L.latLng(lat, lon);
     if (state.drawnLayer instanceof L.Rectangle) {
         return state.drawnLayer.getBounds().contains(pt);
@@ -2043,7 +2384,7 @@ async function openDistricts() {
         '<div class="drawer-hint">Клетка около 250 м, это два-три городских квартала. Новый запуск скрапера не нужен, используется последний слепок области.</div>');
 
     try {
-        const r = await fetch("/api/districts?bbox=" + encodeURIComponent(state.bbox));
+        const r = await fetch("/api/districts?" + areaQuery());
         const d = await safeJson(r);
         if (!r.ok) {
             document.getElementById("districts-body").innerHTML =
@@ -3090,7 +3431,7 @@ async function runFreeAnalysis(categories, opts) {
         const r = await fetch("/api/analyze" + (forceRefresh ? "?refresh=1" : ""), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ bbox: state.bbox, categories: state.lastCategories || [] })
+            body: JSON.stringify(Object.assign(areaBody(), { categories: state.lastCategories || [] }))
         });
         let data;
         try { data = await safeJson(r); }
@@ -3165,12 +3506,11 @@ async function runProAnalysis(categories, enrichData) {
         const r = await fetch("/api/scrape/start", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                bbox: state.bbox,
+            body: JSON.stringify(Object.assign(areaBody(), {
                 categories: categories,
                 max_results: enrichData ? 60 : 100,
                 enrich_data: enrichData
-            })
+            }))
         });
         let d;
         try { d = await safeJson(r); }

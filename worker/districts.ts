@@ -21,6 +21,7 @@ import { bboxAreaKm2, bboxToString } from './geo'
 import { calculateScores, countCategories, type Scores } from './analysis'
 import { readSnapshot, snapshotKey } from './snapshots'
 import { loadBoundaries, nameForPoint, type BoundaryItem, type BoundaryKind } from './boundaries'
+import { pointInShape, shapeAreaKm2, shapeBBox, type AreaShape } from './area'
 import type { NormalizedPlace } from './places'
 
 /** Размер клетки в градусах: ~250 м по широте, это 2–3 городских квартала. */
@@ -61,6 +62,10 @@ export type DistrictMetrics = {
 
 export type DistrictReport = {
   bbox: string
+  /** Как выделена область: рамкой или кругом. Для круга bbox это описанная рамка. */
+  shape: 'bbox' | 'circle'
+  /** Площадь выделенной области в км²: для круга πr², для рамки по границам */
+  area_km2: number
   city: string
   /** Источник данных и возраст: тот же контракт, что у анализа */
   source: string
@@ -152,13 +157,21 @@ function toBBox(centerLat: number, centerLon: number, size: number): BBox {
  * Считает сетку кварталов по уже сохранённому снапшоту области.
  * Если снапшота нет (человек ещё не запускал анализ), возвращает пустой
  * результат с понятным текстом, а не ошибку.
+ *
+ * Область приходит формой, а не bbox: для круга считаются только клетки,
+ * чей центр внутри круга. Иначе выделенный круг на карте и расчёт по его
+ * углам разошлись бы, и человек увидел бы кварталы за пределами круга.
  */
-export async function buildDistrictReport(env: Env, bbox: BBox): Promise<DistrictReport> {
+export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Promise<DistrictReport> {
+  const shape: AreaShape = area && 'kind' in area ? area : { kind: 'bbox', bbox: area as BBox }
+  const bbox = shapeBBox(shape)
   const key = snapshotKey(bbox)
   const snap = await readSnapshot(env, key)
 
   const base: DistrictReport = {
     bbox: bboxToString(bbox),
+    shape: shape.kind,
+    area_km2: Math.round(shapeAreaKm2(shape, bboxAreaKm2) * 1000) / 1000,
     city: snap?.city || '',
     source: snap?.source || 'нет данных',
     as_of: snap?.as_of || 0,
@@ -172,6 +185,7 @@ export async function buildDistrictReport(env: Env, bbox: BBox): Promise<Distric
 
   if (!snap) {
     base.note = 'Сначала запустите анализ области: кварталы считаются по уже собранным данным, без нового запуска скрапера.'
+    base.hints = ['Кварталы и районы появятся здесь сразу после анализа этой области.']
     return base
   }
 
@@ -234,6 +248,11 @@ export async function buildDistrictReport(env: Env, bbox: BBox): Promise<Distric
         east: bbox.west + (c + 1) * stepLon,
       }
       const inside = placesInCell(places, cell)
+      /* Для круга клетка засчитывается, только если её центр внутри круга:
+         клетки у края не должны тянуть область за пределы выделения. */
+      if (shape.kind === 'circle' && !pointInShape(shape, (cell.south + cell.north) / 2, (cell.west + cell.east) / 2)) {
+        continue
+      }
       if (inside.length < MIN_PLACES) continue
 
       const scores: Scores = calculateScores(inside, cell, snap.source === 'google')

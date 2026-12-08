@@ -23,12 +23,39 @@ export type GeoVerdict = {
   message: string
 }
 
-export async function verifyArea(env: Env, bbox: BBox, poiCount: number | null): Promise<GeoVerdict> {
-  const lat = (bbox.south + bbox.north) / 2
-  const lon = (bbox.west + bbox.east) / 2
+/**
+ * Проверка точки выделения: вода это или город. Нужна до того, как человек
+ * начнёт анализ: дешевле сказать «это река» сразу, чем тратить запуск.
+ *
+ * center или bbox: центр круга и угол рамки приходят в одном формате.
+ * poiCount null значит «ещё не считали заведения», это проверка только места.
+ */
+export async function verifyArea(
+  env: Env,
+  bbox: BBox,
+  poiCount: number | null,
+  opts: { circle?: { lat: number; lon: number; radius: number } } = {},
+): Promise<GeoVerdict> {
+  const lat = opts.circle ? opts.circle.lat : (bbox.south + bbox.north) / 2
+  const lon = opts.circle ? opts.circle.lon : (bbox.west + bbox.east) / 2
   const land = landScore(lat, lon)
   const place = await reversePlace(env, lat, lon)
   const name = place?.name || ''
+
+  /* Границы рамки шире самого города: человек мог выделить пригород или
+     море. Отдельно предупреждаем про воду, отдельно про пустоту. */
+  if (opts.circle && opts.circle.radius > 6000) {
+    return {
+      ok: false,
+      kind: 'sparse',
+      confidence: 0.6,
+      place_name: name,
+      lat,
+      lon,
+      land,
+      message: `Круг слишком большой: ${(opts.circle.radius / 1000).toFixed(1)} км радиуса. Уменьшите до 4 км, иначе данные будут выборочными.`,
+    }
+  }
 
   if (land < 0.4) {
     return {

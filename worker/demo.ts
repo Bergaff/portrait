@@ -13,6 +13,15 @@ import type { NormalizedPlace } from './places'
 
 const UBUD = { lat: -8.5069, lon: 115.2625 }
 
+/**
+ * Демо-данные появляются только когда область накрывает Убуд. Раньше они
+ * подставлялись при любом выделении, и проверка «считаются ли районы»
+ * врала: человек выделял Минск и видел «Убуд» с балiйскими кафе.
+ */
+function nearUbud(lat: number, lon: number): boolean {
+  return Math.abs(lat - UBUD.lat) < 0.08 && Math.abs(lon - UBUD.lon) < 0.08
+}
+
 const FIXTURE: {
   name: string
   type: string
@@ -85,3 +94,6 @@ export function demoPlaces(seedOffset = 0): NormalizedPlace[] {
     }
   })
 }
+
+/** Есть ли демо-данные для этой области. Используется в analyzeCore. */
+export { nearUbud }

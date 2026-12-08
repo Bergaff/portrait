@@ -867,6 +867,83 @@ body[data-theme="light"] #map { background: #eeede7; }
 
 .map-tool-btn:disabled { color: var(--border); cursor: default; }
 
+/* -------------------------------------------------------------------------
+   Строка состояния области на карте
+   -------------------------------------------------------------------------
+   Появляется после выделения области: город, площадь, имена кварталов.
+   Раньше человек узнавал об этом только из отчёта и не понимал, считались
+   ли вообще районы. Строка стоит под панелью кнопок, чтобы не закрывать
+   карту, и в том же строгом стиле: рамка, без теней и скруглений. */
+
+.map-status {
+    position: absolute;
+    /* Над тулбаром рисования, а не рядом: у рамки и многоугольника внизу
+       появляются «Отмена» и «Готово», и строка не должна их закрывать. */
+    bottom: 76px;
+    left: 14px;
+    z-index: 620;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: min(430px, calc(100% - 96px));
+    padding: 10px 12px;
+    background: color-mix(in oklab, var(--background) 95%, transparent);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--primary);
+    border-radius: 0;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 15px;
+    letter-spacing: 0.02em;
+    color: var(--foreground);
+}
+
+.map-status .map-status-step {
+    display: inline-flex;
+    width: 16px;
+    height: 16px;
+    align-items: center;
+    justify-content: center;
+    margin-right: 6px;
+    border: 1px solid var(--primary);
+    color: var(--primary);
+}
+
+.map-status b { font-weight: 600; color: var(--primary); }
+
+.area-check { max-width: min(520px, calc(100% - 96px)); }
+.area-check .area-check-text { display: block; }
+.area-check .area-check-line {
+    display: block;
+    margin-top: 4px;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+    color: var(--muted-foreground);
+}
+.area-check.tone-warn { border-left-color: var(--destructive); }
+.area-check.tone-warn .area-check-text { color: var(--destructive); }
+.area-check.tone-busy { border-left-color: var(--border); color: var(--muted-foreground); }
+
+.area-check-actions {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.area-check-btn {
+    padding: 4px 8px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    color: var(--foreground);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+}
+
+.area-check-btn:hover { border-color: var(--primary); color: var(--primary); }
+
 /* Штатные тулбары Leaflet не нужны: всё, что они умеют, есть в блоке выше.
    Скрываем именно панель, а не сами обработчики рисования. */
 .leaflet-control-zoom,
@@ -1508,6 +1585,7 @@ body[data-theme="light"] .modal-bg { background: rgba(36, 35, 33, 0.45); }
 
     /* На телефоне сорок восемь пикселей крупны: блок занимал бы пол-экрана */
     .map-controls { top: 10px; left: 10px; gap: 6px; }
+    .map-status { left: 10px; right: 10px; bottom: 128px; max-width: none; font-size: 10px; }
     .map-tool-btn { width: 42px; height: 42px; font-size: 20px; }
     .map-tool-btn svg, .map-tool-btn .ic { width: 20px; height: 20px; }
 
