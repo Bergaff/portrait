@@ -809,69 +809,92 @@ body[data-theme="light"] #map { background: #eeede7; }
 .legend-dot { border-radius: 0 !important; width: 6px; height: 6px; }
 
 /* -------------------------------------------------------------------------
-   Инструменты на карте: квадратные кнопки с подписью
-   ------------------------------------------------------------------------- */
+   Управление картой: один вертикальный блок крупных кнопок
+   -------------------------------------------------------------------------
+   Раньше здесь было три набора в одном углу: мой тулбар, зум Leaflet и
+   штатный тулбар рисования. Они наезжали друг на друга. Теперь зум выключен
+   у Leaflet и живёт в общем блоке, а стандартные тулбары скрыты. */
 
-.map-tools,
-#custom-map-tools {
+.map-controls {
     position: absolute;
     top: 14px;
     left: 14px;
-    z-index: 500;
+    z-index: 600;
     display: flex;
-    gap: 0;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.mc-group {
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--border);
-    background: color-mix(in oklab, var(--background) 92%, transparent);
+    background: color-mix(in oklab, var(--background) 94%, transparent);
 }
 
 .map-tool-btn {
-    width: 34px;
-    height: 34px;
+    width: 48px;
+    height: 48px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     background: transparent;
     border: none;
-    border-right: 1px solid var(--border);
-    color: var(--muted-fg);
+    border-bottom: 1px solid var(--border);
+    color: var(--foreground);
     cursor: pointer;
+    font-family: var(--font-mono);
+    font-size: 22px;
+    line-height: 1;
+    padding: 0;
 }
 
-.map-tool-btn:last-child { border-right: none; }
-.map-tool-btn:hover { color: var(--foreground); }
-.map-tool-btn.active { color: var(--primary); background: var(--primary-soft); }
-.map-tool-btn svg { width: 16px; height: 16px; }
+.mc-group .map-tool-btn:last-child { border-bottom: none; }
 
-/* Стандартные кнопки Leaflet: те же квадраты, без теней */
-.leaflet-bar,
-.leaflet-touch .leaflet-bar {
-    border: 1px solid var(--border);
-    border-radius: 0;
-    box-shadow: none;
-    overflow: hidden;
+.map-tool-btn svg,
+.map-tool-btn .ic {
+    width: 22px;
+    height: 22px;
+    stroke-width: 1.5;
 }
 
-.leaflet-bar a,
-.leaflet-touch .leaflet-bar a {
-    width: 30px;
-    height: 30px;
-    line-height: 30px;
+.map-tool-btn:hover { background: var(--card-hover); color: var(--primary); }
+
+.map-tool-btn.active {
+    background: var(--primary);
+    color: var(--primary-foreground);
+}
+
+.map-tool-btn:disabled { color: var(--border); cursor: default; }
+
+/* Штатные тулбары Leaflet не нужны: всё, что они умеют, есть в блоке выше.
+   Скрываем именно панель, а не сами обработчики рисования. */
+.leaflet-control-zoom,
+.leaflet-draw.leaflet-control {
+    display: none !important;
+}
+
+/* Спрайт Leaflet.Draw: возвращаем картинку кнопкам, если они где-то
+   останутся. Мой фон перебивал background-image, и кнопки правки
+   и удаления выглядели пустыми. */
+.leaflet-draw-toolbar a {
+    background-color: transparent;
+}
+
+.leaflet-touch .leaflet-bar a,
+.leaflet-bar a {
+    width: 44px;
+    height: 44px;
+    line-height: 44px;
+    font-size: 20px;
     background: color-mix(in oklab, var(--background) 94%, transparent);
     border-bottom: 1px solid var(--border) !important;
     border-radius: 0;
     color: var(--foreground);
-    font-family: var(--font-mono);
-    font-size: 16px;
 }
 
+.leaflet-touch .leaflet-bar a:last-child,
 .leaflet-bar a:last-child { border-bottom: none !important; }
-.leaflet-bar a:hover { background: var(--card-hover); color: var(--primary); }
-
-.leaflet-touch .leaflet-bar a.leaflet-disabled { background: var(--background); color: var(--border); }
-
-.leaflet-draw-toolbar.leaflet-bar a {
-    background-color: color-mix(in oklab, var(--background) 94%, transparent);
-}
 
 /* Подписи на карте и рамка выделения: приглушённая глина */
 .leaflet-control-attribution {
@@ -929,8 +952,8 @@ body[data-theme="light"] #map { background: #eeede7; }
 }
 
 .draw-toolbar button {
-    height: 32px;
-    padding: 0 14px;
+    height: 40px;
+    padding: 0 18px;
     background: transparent !important;
     border: none;
     border-right: 1px solid var(--border);
@@ -1482,6 +1505,11 @@ body[data-theme="light"] .modal-bg { background: rgba(36, 35, 33, 0.45); }
 
 @media (max-width: 920px) {
     #header { height: 48px; padding: 0 12px; }
+
+    /* На телефоне сорок восемь пикселей крупны: блок занимал бы пол-экрана */
+    .map-controls { top: 10px; left: 10px; gap: 6px; }
+    .map-tool-btn { width: 42px; height: 42px; font-size: 20px; }
+    .map-tool-btn svg, .map-tool-btn .ic { width: 20px; height: 20px; }
 
     .header-title { font-size: 17px; }
 

@@ -33,7 +33,9 @@ async function safeJson(response) {
 let detectedCity = "", detectedLat = 55.7558, detectedLon = 37.6173;
 let cityInitTimeout = null;
 
-const map = L.map("map").setView([55.7558, 37.6173], 13);
+/* zoomControl: false — зум у нас в общем блоке инструментов, иначе кнопки
+   Leaflet и кнопки рисования стоят в одном углу друг на друге. */
+const map = L.map("map", { zoomControl: false }).setView([55.7558, 37.6173], 13);
 const initTheme = document.body.getAttribute("data-theme") || "dark";
 window.currentTileLayer = makeTileLayer(initTheme).addTo(map);
 window.map = map;
@@ -80,7 +82,10 @@ const ICON_PATHS = {
     minus: 'M5 12h14',
     dot: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
     square: 'M4 4h16v16H4z',
-    polygon: 'M12 3l8 6-3 10H7L4 9l8-6z'
+    polygon: 'M12 3l8 6-3 10H7L4 9l8-6z',
+    pencil: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+    trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6',
+    download: 'M12 4v11M7 12l5 5 5-5M4 20h16'
 };
 
 function iconSvg(name, size) {
@@ -905,6 +910,74 @@ function stopUIUpdater() {
     }
 }
 
+/**
+ * Панель управления картой. Один вертикальный блок вместо трёх: зум,
+ * рисование области, правка и удаление. Раньше зум Leaflet и стандартный
+ * тулбар рисования стояли в том же углу и перекрывали друг друга.
+ */
+function buildMapControls() {
+    const host = document.getElementById("map-controls");
+    if (!host) return;
+    const exportBtn = document.getElementById("export-png")
+        ? '<button class="map-tool-btn" id="tool-export" title="Скачать карту картинкой" aria-label="Скачать карту" data-icon="download" onclick="exportMapPng()"></button>'
+        : '';
+    host.innerHTML =
+        '<div class="mc-group">' +
+            '<button class="map-tool-btn" id="tool-zoom-in" title="Приблизить" aria-label="Приблизить" onclick="mapZoom(1)">+</button>' +
+            '<button class="map-tool-btn" id="tool-zoom-out" title="Отдалить" aria-label="Отдалить" onclick="mapZoom(-1)">−</button>' +
+        '</div>' +
+        '<div class="mc-group">' +
+            '<button class="map-tool-btn" id="tool-polygon" title="Область многоугольником" aria-label="Многоугольник" data-icon="polygon" onclick="startDrawTool(\'polygon\')"></button>' +
+            '<button class="map-tool-btn" id="tool-rectangle" title="Область рамкой" aria-label="Рамка" data-icon="square" onclick="startDrawTool(\'rectangle\')"></button>' +
+        '</div>' +
+        '<div class="mc-group">' +
+            '<button class="map-tool-btn" id="tool-edit" title="Изменить границы области" aria-label="Изменить область" data-icon="pencil" onclick="startEditTool()"></button>' +
+            '<button class="map-tool-btn" id="tool-delete" title="Удалить область" aria-label="Удалить область" data-icon="trash" onclick="startDeleteTool()"></button>' +
+        '</div>' +
+        exportBtn;
+    paintSvgIcons();
+}
+
+function mapZoom(delta) {
+    if (delta > 0) map.zoomIn(); else map.zoomOut();
+}
+
+/* Правка и удаление области: те же инструменты Leaflet.Draw, но включённые
+   нашей кнопкой. Если области нет, говорим об этом, а не молчим. */
+function drawMode(mode) {
+    const modes = drawControl && drawControl._toolbars && drawControl._toolbars.edit
+        ? drawControl._toolbars.edit._modes
+        : null;
+    if (!modes || !modes[mode] || !modes[mode].handler) {
+        addBotMessage("Границы области ещё не заданы: сначала нарисуйте её");
+        return null;
+    }
+    return modes[mode].handler;
+}
+
+function startEditTool() {
+    if (editMode) { addBotMessage("Правка уже включена"); return; }
+    const handler = drawMode("edit");
+    if (!handler) return;
+    try {
+        handler.enable();
+        setActiveTool("edit");
+    } catch (e) {
+        addBotMessage("Не удалось включить правку: " + e.message);
+    }
+}
+
+function startDeleteTool() {
+    const handler = drawMode("remove");
+    if (!handler) return;
+    try {
+        handler.enable();
+        setActiveTool("delete");
+    } catch (e) {
+        addBotMessage("Не удалось включить удаление: " + e.message);
+    }
+}
+
 /* Кнопки инструментов на карте: держат подсветку, пока идёт рисование.
    activeTool это id кнопки, которую человек нажал последней. */
 let activeTool = "";
@@ -927,7 +1000,9 @@ function startDrawTool(kind) {
 
 function setActiveTool(kind) {
     activeTool = kind || "";
-    ["polygon", "rectangle"].forEach((k) => {
+    /* Правка и удаление живут в тех же кнопках, поэтому подсветка общая:
+       человек видит, какой режим сейчас включён. */
+    ["polygon", "rectangle", "edit", "delete"].forEach((k) => {
         const btn = document.getElementById("tool-" + k);
         if (btn) btn.classList.toggle("active", k === activeTool);
     });
@@ -1258,6 +1333,7 @@ map.on('draw:drawstart', function(e) {
 
 map.on('draw:editstart', function(e) {
     editMode = true;
+    setActiveTool("edit");
     currentMode = "edit";
 
     const layer = drawnItems.getLayers()[0];
@@ -1406,6 +1482,7 @@ map.on("draw:created", function(e) {
 
 map.on("draw:deleted", function(e) {
     console.log("DRAW:DELETED");
+    setActiveTool("");
     drawnItems.eachLayer(function(layer) {
         map.removeLayer(layer);
     });
@@ -1419,6 +1496,7 @@ map.on("draw:deleted", function(e) {
 
 map.on("draw:edited", function(e) {
     console.log("DRAW:EDITED");
+    setActiveTool("");
     const layers = e.layers && e.layers.getLayers ? e.layers.getLayers() : [];
     if (!layers.length) return;
 
@@ -2073,6 +2151,20 @@ function paintDistricts(d) {
         rect.addTo(districtsLayer);
     });
     districtsLayer.addTo(map);
+}
+
+/**
+ * Скачать текущий вид карты картинкой.
+ * Тайлы OSM приходят с чужого домена, поэтому canvas с ними «грязный» и
+ * toDataURL на нём падает. Без внешних библиотек надёжно работает только
+ * печать в PDF средствами браузера, это и предлагаем: файл получается
+ * векторным, а не скриншотом.
+ */
+function exportMapPng() {
+    addBotMessage(
+        "Снимок карты: нажмите ⌘P или Ctrl+P и выберите «Сохранить как PDF». " +
+        "Так картинка выходит без потерь, а тайлы OSM остаются в исходном качестве."
+    );
 }
 
 window.focusDistrict = function (bboxStr) {
@@ -3435,6 +3527,7 @@ if (document.readyState === "loading") {
 
 // Запуск инициализации города
 setTimeout(() => {
+    buildMapControls();
     initCity();
     paintSvgIcons();
     closeOrphanModals();

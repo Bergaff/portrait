@@ -26,7 +26,7 @@
             <div class="header-left">
                 <span class="brand-mark">A</span>
                 <h1 class="header-title">Atlas</h1>
-                <span class="header-badge">v2.4</span>
+                <span class="header-badge">v2.5</span>
             </div>
 
             <nav class="header-nav" aria-label="Разделы">
@@ -68,10 +68,10 @@
             <section id="map-section">
                 <div id="map"></div>
                 <div id="map-freshness" style="display:none;"></div>
-                <div class="map-tools" role="toolbar" aria-label="Инструменты выделения">
-                    <button class="map-tool-btn" id="tool-polygon" title="Выбрать область многоугольником" aria-label="Многоугольник" data-icon="polygon" onclick="startDrawTool('polygon')"></button>
-                    <button class="map-tool-btn" id="tool-rectangle" title="Выбрать область рамкой" aria-label="Рамка" data-icon="square" onclick="startDrawTool('rectangle')"></button>
-                </div>
+                <!-- Один блок на всё управление картой: зум, область, правка,
+                     удаление. Кнопки собираются в buildMapControls(), чтобы
+                     не дублировать разметку и держать подсветку режима. -->
+                <div class="map-controls" id="map-controls" role="toolbar" aria-label="Управление картой"></div>
                 <div id="map-legend">
                     <p class="legend-title">Плотность POI</p>
                     <div class="legend-items">
@@ -131,7 +131,7 @@
                     <div class="chat-section-header">
                         <span class="spark-icon" data-icon="chart"></span>
                         <span>AI-урбанист</span>
-                        <span class="version-badge">v2.4</span>
+                        <span class="version-badge">v2.5</span>
                     </div>
                     <div id="chat-messages"></div>
                     <div class="chat-input-box">
