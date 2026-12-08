@@ -2821,6 +2821,23 @@ function buildReportPages() {
 }
 
 /* Минимальный JPEG/PNG внутри PDF: используем JPEG из canvas */
+/**
+ * Сборка PDF из готовых canvases. Формат: PDF 1.4, каждая страница это
+ * одна JPEG-картинка (базовые шрифты PDF не умеют кириллицу, поэтому текст
+ * рисуется на canvas и упаковывается как изображение).
+ *
+ * Устройство файла: объекты идут подряд, номера считаются заранее.
+ *   1            каталог
+ *   2            дерево страниц (/Kids)
+ *   3 + i*3      страница i
+ *   4 + i*3      её содержимое (q /Im0 Do Q)
+ *   5 + i*3      картинка страницы
+ *
+ * Раньше номера считались «на глаз», и страница ссылалась на себя вместо
+ * своего содержимого, а /Kids указывал на картинки. Просмотрщики показывали
+ * три белых листа. Теперь номера выводятся из индекса страницы, а тест
+ * scripts/test-pdf.mjs проверяет ссылки в готовом файле.
+ */
 function pagesToPdf(pages /*, title */) {
     const encoder = new TextEncoder();
     const chunks = [];
@@ -2833,62 +2850,90 @@ function pagesToPdf(pages /*, title */) {
     };
 
     push("%PDF-1.4\n");
+    /* Двоичный маркер: по нему программы понимают, что файл не текстовый. */
+    push(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
 
-    const objects = [];   // содержимое объектов, индекс = номер объекта
-    const pageObjIds = [];
+    const catalogId = 1;
+    const pagesId = 2;
+    const pageId = (i) => 3 + i * 3;
+    const contentId = (i) => 4 + i * 3;
+    const imageId = (i) => 5 + i * 3;
+    const W = PDF_PAGE.w, H = PDF_PAGE.h;
 
+    const pageIds = [];
     pages.forEach((canvas, i) => {
+        pageIds.push(pageId(i));
+
+        /* Страница: ссылки на своё содержимое и свою картинку. */
+        offsets[pageId(i)] = offset;
+        push(`${pageId(i)} 0 obj\n<< /Type /Page /Parent ${pagesId} 0 R ` +
+             `/MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${imageId(i)} 0 R >> >> ` +
+             `/Contents ${contentId(i)} 0 R >>\nendobj\n`);
+
+        const content = `q\n${W} 0 0 ${H} 0 0 cm\n/Im0 Do\nQ\n`;
+        offsets[contentId(i)] = offset;
+        push(`${contentId(i)} 0 obj\n<< /Length ${encoder.encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);
+
         const imgData = canvas.toDataURL("image/jpeg", 0.92).split(",")[1];
         const imgBytes = Uint8Array.from(atob(imgData), (ch) => ch.charCodeAt(0));
-        const imgId = objects.length + 1;
-        objects.push({ type: "image", bytes: imgBytes, width: canvas.width, height: canvas.height });
-        const contentId = objects.length + 2;
-        const pageId = objects.length + 3;
-
-        const W = PDF_PAGE.w, H = PDF_PAGE.h;
-        const content = `q\n${W} 0 0 ${H} 0 0 cm\n/Im0 Do\nQ\n`;
-        objects.push({ type: "content", text: content });
-        objects.push({ type: "page", imageId: imgId, contentId: contentId, W, H });
-        pageObjIds.push(pageId);
-        void i;
-    });
-
-    const pagesId = objects.length + 1;
-    const catalogId = objects.length + 2;
-
-    /* сериализация */
-    objects.forEach((obj, idx) => {
-        const id = idx + 1;
-        offsets[id] = offset;
-        if (obj.type === "image") {
-            push(`${id} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${obj.width} /Height ${obj.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${obj.bytes.length} >>\nstream\n`);
-            push(obj.bytes);
-            push("\nendstream\nendobj\n");
-        } else if (obj.type === "content") {
-            push(`${id} 0 obj\n<< /Length ${encoder.encode(obj.text).length} >>\nstream\n${obj.text}endstream\nendobj\n`);
-        } else if (obj.type === "page") {
-            push(`${id} 0 obj\n<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${obj.W} ${obj.H}] /Resources << /XObject << /Im0 ${obj.imageId} 0 R >> >> /Contents ${obj.contentId} 0 R >>\nendobj\n`);
-        }
+        offsets[imageId(i)] = offset;
+        push(`${imageId(i)} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} ` +
+             `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${imgBytes.length} >>\nstream\n`);
+        push(imgBytes);
+        push("\nendstream\nendobj\n");
     });
 
     offsets[pagesId] = offset;
-    push(`${pagesId} 0 obj\n<< /Type /Pages /Count ${pageObjIds.length} /Kids [${pageObjIds.map((p) => p + " 0 R").join(" ")}] >>\nendobj\n`);
+    push(`${pagesId} 0 obj\n<< /Type /Pages /Count ${pageIds.length} /Kids [${pageIds.map((p) => p + " 0 R").join(" ")}] >>\nendobj\n`);
+
     offsets[catalogId] = offset;
     push(`${catalogId} 0 obj\n<< /Type /Catalog /Pages ${pagesId} 0 R >>\nendobj\n`);
 
+    const total = catalogId + pages.length * 3 + 1;
     const xrefPos = offset;
-    let xref = `xref\n0 ${objects.length + 3}\n0000000000 65535 f \n`;
-    for (let i = 1; i < objects.length + 3; i++) {
+    let xref = `xref\n0 ${total}\n0000000000 65535 f \n`;
+    for (let i = 1; i < total; i++) {
         xref += String(offsets[i] || 0).padStart(10, "0") + " 00000 n \n";
     }
     push(xref);
-    push(`trailer\n<< /Size ${objects.length + 3} /Root ${catalogId} 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
+    push(`trailer\n<< /Size ${total} /Root ${catalogId} 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`);
 
-    const total = chunks.reduce((a, c) => a + c.length, 0);
-    const out = new Uint8Array(total);
+    const length = chunks.reduce((a, c) => a + c.length, 0);
+    const out = new Uint8Array(length);
     let pos = 0;
     chunks.forEach((c) => { out.set(c, pos); pos += c.length; });
     return out;
+}
+
+/**
+ * Проверка страницы перед сохранением: живая она или пустая.
+ * Пустой лист это ошибка сборки, а не «нормальный» результат: если canvas
+ * вернул только фон, файл сохранять нельзя, иначе человек получит белые
+ * страницы и решит, что сломан сайт.
+ *
+ * Считаем долю тёмных пикселей (текст) и долю непустых (графика, полосы).
+ * Один прогон по каждому 37-му пикселю: дешево и достаточно.
+ */
+function inspectPage(canvas) {
+    try {
+        const ctx = canvas.getContext("2d");
+        const w = canvas.width, h = canvas.height;
+        const data = ctx.getImageData(0, 0, w, h).data;
+        if (!data || data.length < 4) return { checked: false, ok: true };
+        let ink = 0, colored = 0, total = 0;
+        for (let i = 0; i < data.length; i += 4 * 37) {  // каждый 37-й пиксель
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            total++;
+            if (r < 140 && g < 130 && b < 120) ink++;
+            const paper = r > 225 && g > 215 && b > 200;
+            if (!paper) colored++;
+        }
+        const paintedShare = total ? colored / total : 0;
+        /* Страница считается живой, если на ней есть текст или заметная графика. */
+        return { checked: true, ok: ink / Math.max(1, total) > 0.0005 || paintedShare > 0.02, paintedShare };
+    } catch (e) {
+        return { checked: false, ok: true };
+    }
 }
 
 async function exportPDF() {
@@ -2900,6 +2945,15 @@ async function exportPDF() {
             return;
         }
         const pages = buildReportPages();
+        /* Пустые страницы не сохраняем: лучше сказать об этом, чем отдать
+           файл из белых листов. */
+        const inspected = pages.map(inspectPage);
+        const blank = inspected.filter((x) => x.checked && !x.ok).length;
+        if (pages.length && blank === pages.length) {
+            addBotMessage("Не удалось нарисовать страницы отчёта: canvas вернул пустоту. " +
+                "Обновите страницу и сформируйте отчёт заново.");
+            return;
+        }
         const bytes = pagesToPdf(pages);
         const blob = new Blob([bytes], { type: "application/pdf" });
         const name = "atlas-" + (state.areaName || "район").replace(/[^a-zA-Zа-яА-Я0-9]+/g, "-").toLowerCase() + ".pdf";
