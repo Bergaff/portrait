@@ -15,6 +15,8 @@ export interface Env {
   VIP_EMAILS: string
   MAILRU_CLIENT_ID: string
   ALLOWED_ORIGINS: string
+  /** Имя бота без @: нужно виджету входа Telegram */
+  TELEGRAM_BOT_NAME?: string
   SNAPSHOT_TTL_DAYS: string
   SNAPSHOT_STORE_NAMES: string
   AI_MODEL: string
@@ -36,6 +38,14 @@ export interface Env {
   YANDEX_GEOCODER_KEY?: string
   OPENROUTER_API_KEY?: string
   MAILRU_SECRET?: string
+  /** Секрет Mail.ru для обмена кода; MAILRU_SECRET остаётся для старого пути */
+  MAILRU_CLIENT_SECRET?: string
+  YANDEX_CLIENT_ID?: string
+  YANDEX_CLIENT_SECRET?: string
+  /** Токен бота из @BotFather: только им проверяется подпись Telegram */
+  TELEGRAM_BOT_TOKEN?: string
+  /** Адрес Overpass для границ районов; по умолчанию публичный overpass-api.de */
+  OVERPASS_URL?: string
   RESEND_API_KEY?: string
 
   // --- dev-only ---

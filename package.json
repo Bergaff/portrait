@@ -1,6 +1,6 @@
 {
   "name": "portrait-cloudflare",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "private": true,
   "scripts": {
     "cf:dev": "wrangler dev --ip 0.0.0.0 --port 8787",
@@ -19,7 +19,8 @@
     "cf:doctor": "node scripts/doctor.mjs",
     "cf:doctor:local": "node scripts/doctor.mjs --local",
     "cf:bundle": "node scripts/build-standalone.mjs",
-    "build:next": "next build"
+    "build:next": "next build",
+    "cf:test": "npm run cf:bundle && node scripts/test-auth.mjs && node scripts/test-boundaries.mjs && node scripts/check-assets.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.5.0",

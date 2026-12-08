@@ -26,7 +26,7 @@
             <div class="header-left">
                 <span class="brand-mark">A</span>
                 <h1 class="header-title">Atlas</h1>
-                <span class="header-badge">v2.3</span>
+                <span class="header-badge">v2.4</span>
             </div>
 
             <nav class="header-nav" aria-label="Разделы">
@@ -51,6 +51,7 @@
                     <span class="icon-light" data-icon="sun"></span>
                 </button>
                 <div id="user-info" style="display:none;">
+                    <span id="user-provider" class="user-provider"></span>
                     <div id="profile-trigger" onclick="openProfile()" title="Профиль" aria-label="Профиль">
                         <span data-icon="user"></span>
                     </div>
@@ -130,7 +131,7 @@
                     <div class="chat-section-header">
                         <span class="spark-icon" data-icon="chart"></span>
                         <span>AI-урбанист</span>
-                        <span class="version-badge">v2.3</span>
+                        <span class="version-badge">v2.4</span>
                     </div>
                     <div id="chat-messages"></div>
                     <div class="chat-input-box">
@@ -171,32 +172,50 @@
         </div>
     </div>
 
-    <!-- Auth Modal -->
+    <!-- Auth Modal: три входа через сервер, почта остаётся отдельной вкладкой -->
     <div id="auth-modal" style="display:none;">
-        <div class="modal-bg"></div>
+        <div class="modal-bg" onclick="toggleAuth()"></div>
         <div class="modal-box">
             <button class="modal-close" onclick="toggleAuth()">×</button>
-            <h2>Вход в систему</h2>
-            <button class="btn-social" onclick="loginYandexDirect()">
-                <span class="social-icon" style="background:#FC3F1D">Я</span> Через Яндекс
-            </button>
-            <button class="btn-social" onclick="loginMailruDirect()">
-                <span class="social-icon" style="background:#0077FF">M</span> Через Mail.ru
-            </button>
-            <div class="divider"><span>или email</span></div>
-            <input type="email" id="auth-email" placeholder="Email" class="auth-input">
-            <div class="password-wrapper">
-                <input type="password" id="auth-password" placeholder="Пароль" class="auth-input" autocomplete="new-password">
-                <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility()" title="Показать/скрыть пароль" aria-label="Показать пароль"><span data-icon="eye"></span></button>
+            <h2>Вход</h2>
+            <p class="modal-sub">Аккаунт нужен для истории анализов, зон и отчётов. Сами данные района видны и без входа.</p>
+
+            <div class="auth-providers" id="auth-providers">
+                <button class="btn-social" id="auth-telegram" onclick="loginTelegram()">
+                    <span class="social-mark">TG</span>
+                    <span class="social-text">Telegram</span>
+                    <span class="social-note" id="auth-telegram-note">бот не настроен</span>
+                </button>
+                <button class="btn-social" id="auth-yandex" onclick="loginOAuth('yandex')">
+                    <span class="social-mark">Я</span>
+                    <span class="social-text">Яндекс</span>
+                    <span class="social-note" id="auth-yandex-note">почта на Яндексе</span>
+                </button>
+                <button class="btn-social" id="auth-mailru" onclick="loginOAuth('mailru')">
+                    <span class="social-mark">@</span>
+                    <span class="social-text">Mail.ru</span>
+                    <span class="social-note" id="auth-mailru-note">почта на Mail.ru</span>
+                </button>
             </div>
-            <div id="auth-error"></div>
-            <div style="text-align:right;margin-top:-4px;margin-bottom:4px">
-            <button class="btn-link" onclick="forgotPassword()" style="font-size:12px;text-decoration:underline;background:none;border:none;color:var(--muted-fg);cursor:pointer">Забыли пароль?</button>
-            </div>
-            <!-- Кнопки в одну строку -->
-            <div class="modal-actions auth-buttons" style="display:flex;gap:10px;margin-top:8px;">
-                <button class="btn-primary" style="flex:1" onclick="emailSignIn()">Войти</button>
-                <button class="btn-outline" style="flex:1" onclick="emailSignUp()">Регистрация</button>
+
+            <div id="telegram-slot" class="telegram-slot" style="display:none;"></div>
+
+            <div class="divider"><span>или по почте</span></div>
+            <div id="auth-email-block">
+                <input type="email" id="auth-email" placeholder="Email" class="auth-input">
+                <div class="password-wrapper">
+                    <input type="password" id="auth-password" placeholder="Пароль" class="auth-input" autocomplete="new-password">
+                    <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility()" title="Показать/скрыть пароль" aria-label="Показать пароль"><span data-icon="eye"></span></button>
+                </div>
+                <div id="auth-error"></div>
+                <div class="auth-links">
+                    <button class="btn-link" onclick="forgotPassword()">Забыли пароль?</button>
+                    <a class="btn-link" href="/terms.html">Условия</a>
+                </div>
+                <div class="modal-actions auth-buttons">
+                    <button class="btn-primary" onclick="emailSignIn()">Войти</button>
+                    <button class="btn-outline" onclick="emailSignUp()">Регистрация</button>
+                </div>
             </div>
         </div>
     </div>

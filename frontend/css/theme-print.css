@@ -1666,3 +1666,150 @@ body[data-theme="light"] .modal-bg { background: rgba(36, 35, 33, 0.45); }
     color: var(--muted-fg);
     border-bottom: none;
 }
+
+/* -------------------------------------------------------------------------
+   Вход: три провайдера строками, без цветных кружков и «соцкнопок»
+   ------------------------------------------------------------------------- */
+
+.auth-providers {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+}
+
+.auth-providers .btn-social {
+    display: grid;
+    grid-template-columns: 28px 1fr auto;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    height: 38px;
+    padding: 0 12px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    text-align: left;
+    cursor: pointer;
+}
+
+.auth-providers .btn-social:last-child { border-bottom: none; }
+.auth-providers .btn-social:hover:not(:disabled) { background: var(--card-hover); }
+.auth-providers .btn-social:hover:not(:disabled) .social-text { color: var(--primary); }
+.auth-providers .btn-social:disabled { cursor: not-allowed; }
+
+.social-mark {
+    width: 22px;
+    height: 22px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--border);
+    font-size: 9px;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    color: var(--muted-fg);
+    background: transparent;
+    border-radius: 0;
+}
+
+.auth-providers .btn-social:hover:not(:disabled) .social-mark {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+
+.social-text {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--foreground);
+}
+
+.social-note {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-fg);
+}
+
+.auth-providers .btn-social.is-off .social-text,
+.auth-providers .btn-social.is-off .social-mark { color: var(--muted-fg); opacity: 0.55; }
+.auth-providers .btn-social.is-off .social-note { color: var(--warning); opacity: 1; }
+
+/* Контейнер под официальный виджет Telegram: только когда он реально нужен */
+.telegram-slot {
+    border: 1px solid var(--border);
+    padding: 10px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: center;
+    background: var(--card);
+}
+
+.auth-links {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0;
+}
+
+.auth-buttons { margin-top: 4px; }
+
+#auth-email-block .auth-input { width: 100%; margin-bottom: 6px; }
+.password-wrapper { display: flex; gap: 6px; align-items: center; }
+.password-wrapper .auth-input { flex: 1; }
+
+/* Кто вошёл: имя или почта рядом с иконкой профиля */
+.user-provider {
+    max-width: 130px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted-fg);
+}
+
+/* Кварталы: имя района отдельной строкой, соседи под списком */
+.district-place {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--primary);
+    margin-bottom: 2px;
+}
+
+.districts-areas {
+    padding: 0 16px 8px;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--foreground);
+}
+
+.districts-neighbors-title {
+    padding: 12px 16px 4px;
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted-fg);
+    border-top: 1px solid var(--border);
+}
+
+.districts-neighbors { display: flex; flex-direction: column; }
+
+.neighbor-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 6px 16px;
+    border-bottom: 1px dotted var(--border);
+    font-size: 11px;
+}
+
+.neighbor-row:last-child { border-bottom: none; }
+.neighbor-name { color: var(--foreground); }
+.neighbor-meta { color: var(--muted-fg); font-size: 10px; white-space: nowrap; }

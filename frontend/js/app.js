@@ -276,20 +276,84 @@ async function socialLogin(provider) {
     if (error) showAuthError(error.message);
 }
 
-// ========== YANDEX & MAILRU ==========
-const YANDEX_CLIENT_ID = "00a282071c984f6c8015bdbe0852a5b8";
-const MAILRU_CLIENT_ID = "019e459104e27d97893914d68e0920e4";
+// ========== ВХОД: TELEGRAM, ЯНДЕКС, MAIL.RU ==========
+/* Секреты провайдеров лежат только на сервере, поэтому браузер не собирает
+   адреса авторизации сам: он спрашивает конфиг у /api/auth/config и уходит
+   на серверный адрес. После возврата сервер ставит HttpOnly cookie, а
+   страница получает профиль через /api/auth/me. */
+let authConfig = null;
+let telegramAccount = null;
 
-function loginYandexDirect() {
-    const r = window.location.origin + "/";
-    window.location.href = "https://oauth.yandex.ru/authorize?response_type=token&client_id=" + YANDEX_CLIENT_ID +
-        "&redirect_uri=" + encodeURIComponent(r) + "&state=yandex&force_confirm=yes";
+async function loadAuthConfig() {
+    if (authConfig) return authConfig;
+    try {
+        const r = await fetch("/api/auth/config");
+        authConfig = await r.json();
+    } catch (e) {
+        authConfig = { telegram: { ready: false }, yandex: { ready: false }, mailru: { ready: false } };
+    }
+    return authConfig;
 }
-function loginMailruDirect() {
-    const r = window.location.origin + "/";
-    window.location.href = "https://oauth.mail.ru/login?client_id=" + MAILRU_CLIENT_ID +
-        "&response_type=code&scope=" + encodeURIComponent("userinfo openid email profile") +
-        "&redirect_uri=" + encodeURIComponent(r) + "&state=mailru";
+
+function loginOAuth(provider) {
+    // Сервер сам соберёт адрес провайдера и проверит state при возврате.
+    window.location.href = "/api/auth/" + provider + "/start";
+}
+
+function loginTelegram() {
+    const slot = document.getElementById("telegram-slot");
+    const bot = authConfig && authConfig.telegram && authConfig.telegram.bot;
+    if (!slot || !bot) {
+        showAuthError("Вход через Telegram не настроен: нужен бот и его токен");
+        return;
+    }
+    /* Официальный виджет Telegram: рисует кнопку «войти» и после подтверждения
+       возвращает подписанные данные на серверный адрес. Скрипт грузим только
+       по нажатию: это единственное внешнее подключение, без него вход не работает. */
+    slot.style.display = "block";
+    slot.innerHTML = "";
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = "https://telegram.org/js/telegram-widget.js?22";
+    script.setAttribute("data-telegram-login", bot);
+    script.setAttribute("data-size", "medium");
+    script.setAttribute("data-userpic", "false");
+    script.setAttribute("data-auth-url", window.location.origin + "/api/auth/telegram/callback");
+    script.setAttribute("data-request-access", "write");
+    slot.appendChild(script);
+    showAuthError("Подтвердите вход в Telegram");
+}
+
+/** Оформление кнопок по тому, что реально настроено на сервере. */
+async function renderAuthProviders() {
+    const cfg = await loadAuthConfig();
+    const notes = {
+        telegram: document.getElementById("auth-telegram-note"),
+        yandex: document.getElementById("auth-yandex-note"),
+        mailru: document.getElementById("auth-mailru-note"),
+    };
+    ["telegram", "yandex", "mailru"].forEach((key) => {
+        const btn = document.getElementById("auth-" + key);
+        const ready = cfg[key] && cfg[key].ready;
+        if (btn) {
+            btn.classList.toggle("is-off", !ready);
+            btn.disabled = !ready;
+        }
+        if (notes[key] && !ready) notes[key].textContent = "не настроен";
+    });
+}
+
+/** Кто вошёл: профиль берём у сервера, он же знает тариф из токена. */
+async function loadServerAccount() {
+    try {
+        const r = await fetch("/api/auth/me");
+        const d = await r.json();
+        if (!d || !d.signed_in) { telegramAccount = null; return null; }
+        telegramAccount = d;
+        return d;
+    } catch (e) {
+        return null;
+    }
 }
 
 function processOAuthCallback() {
@@ -327,67 +391,23 @@ function processOAuthCallback() {
         return;
     }
 
-    if (code && sp.get("state") === "mailru") {
-        saveMapPosition();
+    /* Вход через Яндекс, Mail.ru и Telegram завершает сервер: он проверяет
+       подпись и ставит cookie, а сюда возвращает только результат в адресе.
+       Поэтому клиенту остаётся показать сообщение или приветствие. */
+    var authError = sp.get("auth_error");
+    if (authError) {
+        showAuthError("Вход не удался: " + authError);
         window.history.replaceState({}, document.title, window.location.pathname);
-        showAuthError("Входим через Mail.ru...");
-
-        fetch("/api/auth/mailru", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ access_token: "code_" + code })
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-            if (d.email && d.temp_password) {
-                return supabaseClient.auth.signInWithPassword({
-                    email: d.email,
-                    password: d.temp_password
-                });
-            } else {
-                showAuthError("Ошибка: " + (d.detail || "unknown"));
-            }
-        })
-        .then(function() {
-            window.location.reload();
-        })
-        .catch(function(e) {
-            console.error(e);
-            showAuthError("Ошибка входа");
-        });
-
         return;
     }
 
-    var at = hp.get("access_token");
-
-    if (at && hp.get("state") === "yandex") {
-        saveMapPosition();
-        window.location.hash = "";
-        showAuthError("Входим через Яндекс...");
-
-        fetch("/api/auth/yandex", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ access_token: at })
-        })
-        .then(function(r) { return r.json(); })
-        .then(function(d) {
-            if (d.email && d.temp_password) {
-                return supabaseClient.auth.signInWithPassword({
-                    email: d.email,
-                    password: d.temp_password
-                });
-            } else {
-                showAuthError("Ошибка: " + (d.detail || "unknown"));
-            }
-        })
-        .then(function() {
-            window.location.reload();
-        })
-        .catch(function(e) {
-            console.error(e);
-            showAuthError("Ошибка входа");
+    if (sp.get("welcome") === "1") {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        loadServerAccount().then(function (acc) {
+            if (!acc) return;
+            addBotMessage((acc.name ? acc.name + ", " : "") + "вход выполнен через " +
+                (acc.provider === "telegram" ? "Telegram" : acc.provider === "yandex" ? "Яндекс" : "Mail.ru") +
+                ". История анализов и зоны теперь сохраняются в аккаунте.");
         });
     }
 }
@@ -444,12 +464,27 @@ function translateError(m) {
 }
 function confirmSignOut() { document.getElementById("confirm-modal").style.display = "flex"; }
 function closeConfirm() { document.getElementById("confirm-modal").style.display = "none"; }
-async function doSignOut() { closeConfirm(); await supabaseClient.auth.signOut(); }
+async function doSignOut() {
+    closeConfirm();
+    /* Cookie сессии HttpOnly, поэтому снять её может только сервер. */
+    try { await fetch("/api/auth/logout", { method: "POST" }); } catch (e) {}
+    try { await supabaseClient.auth.signOut(); } catch (e) {}
+    telegramAccount = null;
+    window.location.reload();
+}
 function showAuthError(m) { const e = document.getElementById("auth-error"); if (e) e.textContent = m; }
 function toggleAuth() {
     const m = document.getElementById("auth-modal");
-    m.style.display = m.style.display === "none" ? "flex" : "none";
+    const opening = m.style.display === "none";
+    m.style.display = opening ? "flex" : "none";
     showAuthError("");
+    if (opening) {
+        renderAuthProviders();
+        loadServerAccount().then((acc) => {
+            if (!acc) return;
+            showAuthError("Вы уже вошли как " + (acc.name || acc.email || acc.provider));
+        });
+    }
 }
 
 // ========== PROFILE ==========
@@ -1958,10 +1993,16 @@ function renderDistricts(d) {
     const rows = d.cells.slice(0, 12).map((c) => {
         const gapText = c.gaps && c.gaps.length ? "нет: " + c.gaps.join(", ") : "";
         const strongText = c.strong && c.strong.length ? "сильнее: " + c.strong.join(", ") : "";
+        /* Имя района и имя квартала показываем отдельно: внутри одного района
+           обычно несколько клеток, и человеку важно видеть, какая именно. */
+        const place = (c.district && c.quarter && c.district !== c.quarter)
+            ? c.district + ' · ' + c.quarter
+            : (c.district || c.quarter || '');
         return '<button class="district-row" onclick="focusDistrict(\'' + c.bbox + '\')">' +
             '<span class="district-index">' + c.index + '</span>' +
             '<span class="district-text">' +
                 '<span class="district-name">' + c.label + '</span>' +
+                (place && place !== c.label ? '<span class="district-place">' + place + '</span>' : '') +
                 '<span class="district-meta">' + c.places + ' мест · ' + c.poi_density + ' на км² · ' +
                     (c.avg_rating ? 'рейтинг ' + c.avg_rating : 'без рейтинга') +
                     (c.closed_permanently ? ' · закрыто навсегда: ' + c.closed_permanently : '') + '</span>' +
@@ -1979,10 +2020,22 @@ function renderDistricts(d) {
             (summary.best ? '<span class="changes-stat new">живее всех: ' + summary.best + '</span>' : '') +
             (summary.quietest ? '<span class="changes-stat vanished">спокойнее всех: ' + summary.quietest + '</span>' : '') +
         '</div>' +
+        ((summary.districts || []).length
+            ? '<div class="districts-areas">Районы: ' + summary.districts.join(', ') + '</div>'
+            : '') +
         '<div class="districts-freshness">Данные: ' + (d.source || "нет данных") +
             (d.as_of ? ', собраны ' + ageLabel(d.age_min) : '') +
             '. Всего мест: ' + d.total_places + '.</div>' +
         '<div class="districts-list">' + rows + '</div>' +
+        ((summary.neighbors || []).length
+            ? '<div class="districts-neighbors-title">Рядом, но вне области</div>' +
+              '<div class="districts-neighbors">' +
+              summary.neighbors.map((n) =>
+                  '<div class="neighbor-row"><span class="neighbor-name">' + n.name +
+                  '</span><span class="neighbor-meta">' + (n.kind === 'district' ? 'район' : 'квартал') +
+                  ' · ' + n.places + ' мест в данных</span></div>').join('') +
+              '</div>'
+            : '') +
         (d.hints || []).map((h) => '<div class="districts-hint">' + h + '</div>').join("");
 
     paintSvgIcons();
@@ -3387,6 +3440,19 @@ setTimeout(() => {
     closeOrphanModals();
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана
     try { processOAuthCallback(); } catch(e) { console.warn(e); }
+    renderAuthProviders();
+    loadServerAccount().then(function (acc) {
+        if (!acc) return;
+        // Вход через нашего провайдера: показываем профиль вместо кнопки «Войти».
+        const btn = document.getElementById("auth-btn");
+        const info = document.getElementById("user-info");
+        if (btn) btn.style.display = "none";
+        if (info) {
+            info.style.display = "flex";
+            const label = document.getElementById("user-provider");
+            if (label) label.textContent = (acc.name || acc.email || acc.provider);
+        }
+    });
 }, 100);
 
 

@@ -16,7 +16,7 @@ binding = "PORTRAIT_KV"
 id = "local"
 
 [vars]
-APP_VERSION = "2.3.0-local"
+APP_VERSION = "2.4.0-local"
 SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J"
 VIP_EMAILS = "PTL010012@proton.me,tech@tim2030.by"

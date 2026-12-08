@@ -20,6 +20,7 @@ import type { BBox } from './geo'
 import { bboxAreaKm2, bboxToString } from './geo'
 import { calculateScores, countCategories, type Scores } from './analysis'
 import { readSnapshot, snapshotKey } from './snapshots'
+import { loadBoundaries, nameForPoint, type BoundaryItem, type BoundaryKind } from './boundaries'
 import type { NormalizedPlace } from './places'
 
 /** Размер клетки в градусах: ~250 м по широте, это 2–3 городских квартала. */
@@ -33,8 +34,14 @@ const MIN_PLACES = 3
 
 export type DistrictMetrics = {
   id: string
-  /** Название квартала: «центр», «северо-восток» или имя из геокодера */
+  /** Подпись клетки: имя из OSM, если границы нашлись, иначе «центр области» */
   label: string
+  /** Район города из OSM: Тверской, Оболонский и т.п. */
+  district?: string
+  /** Квартал или микрорайон из OSM: Патриаршие пруды, Минск-Мир */
+  quarter?: string
+  /** Административный уровень подписи: 8 район, 9 микрорайон, 10 квартал */
+  admin_level?: number
   bbox: string
   center: { lat: number; lon: number }
   area_km2: number
@@ -68,7 +75,13 @@ export type DistrictReport = {
     count: number
     /** Названия соседних кварталов, которые попали в область */
     area_name: string
+    /** Районы города, которые задевает область (по границам OSM) */
+    districts?: string[]
+    /** Соседние кварталы рядом с областью, для сравнения */
+    neighbors?: { name: string; kind: string; index: number; places: number }[]
   }
+  /** Откуда взялись имена: osm-overpass, cache или none */
+  boundaries?: { available: boolean; source: string; as_of: number | null; note?: string }
   /** Что делать дальше: подсказки по продукту, а не по географии */
   hints: string[]
   note: string
@@ -78,6 +91,22 @@ export type DistrictReport = {
  * Название клетки словами, без технических «юг-запад».
  * Считаем в долях половины области: 0 — центр, 1 — край.
  */
+/** Подпись клетки: имя квартала и район, если OSM их знает. */
+function labelFromBoundaries(
+  boundaries: BoundaryItem[],
+  lat: number,
+  lon: number,
+): { label: string; district?: string; quarter?: string; level?: number } | null {
+  const named = nameForPoint(boundaries, lat, lon)
+  if (!named) return null
+  const parts = [named.quarter, named.district].filter(Boolean)
+  const label = named.quarter || named.district
+  const level = named.quarter
+    ? boundaries.find((b) => b.name === named.quarter)?.level
+    : boundaries.find((b) => b.name === named.district)?.level
+  return { label: label || parts.join(' · '), district: named.district || undefined, quarter: named.quarter || undefined, level }
+}
+
 function cellLabel(lat: number, lon: number, bbox: BBox): string {
   const midLat = (bbox.north + bbox.south) / 2
   const midLon = (bbox.east + bbox.west) / 2
@@ -191,6 +220,10 @@ export async function buildDistrictReport(env: Env, bbox: BBox): Promise<Distric
     areaCategoryAvg[name] = (n / areaTotal) * 100
   })
 
+  /* Границы районов нужны только для подписей: если OSM не ответил,
+     сетка считается как раньше, без имён. */
+  const bounds = await loadBoundaries(env, bbox)
+
   const cells: DistrictMetrics[] = []
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -232,9 +265,14 @@ export async function buildDistrictReport(env: Env, bbox: BBox): Promise<Distric
       else if (scores.overall <= wholeArea.overall - 8) verdict = 'спокойнее среднего, инфраструктуры меньше'
       if (closed >= Math.max(2, totalAlive * 0.3)) verdict = 'много закрытых точек, стоит присмотреться'
 
+      const named = labelFromBoundaries(bounds.items, centerLat, centerLon)
+
       cells.push({
         id: `${r}-${c}`,
-        label: cellLabel(centerLat, centerLon, bbox),
+        label: named?.label || cellLabel(centerLat, centerLon, bbox),
+        district: named?.district,
+        quarter: named?.quarter,
+        admin_level: named?.level,
         bbox: bboxToString(cell),
         center: { lat: centerLat, lon: centerLon },
         area_km2: Math.round(bboxAreaKm2(cell) * 1000) / 1000,
@@ -253,13 +291,49 @@ export async function buildDistrictReport(env: Env, bbox: BBox): Promise<Distric
 
   /* Сортировка: центр области первым, дальше по индексу внутри группы.
      Так список читается как «центр, около центра, окраины». */
+  const priority = (c: DistrictMetrics) =>
+    c.quarter || c.district ? 0 : cellPriority(c.label)
   cells.sort((a, b) => {
-    const p = cellPriority(a.label) - cellPriority(b.label)
+    const p = priority(a) - priority(b)
     return p !== 0 ? p : b.index - a.index
   })
 
   const best = cells[0]?.label || null
   const quietest = cells.length ? [...cells].sort((a, b) => a.index - b.index)[0].label : null
+
+  /* Какие районы города задевает область: берём те, чей центр или любая
+     вершина клетки попала внутрь. Для отчёта это ответ на вопрос «что это
+     за район» без ручного ввода. */
+  const touched = new Map<string, BoundaryKind>()
+  for (const cell of cells) {
+    const hit = labelFromBoundaries(bounds.items, cell.center.lat, cell.center.lon)
+    if (hit?.district) touched.set(hit.district, 'district')
+    if (hit?.quarter) touched.set(hit.quarter, 'quarter')
+  }
+
+  /* Соседние кварталы: границы, чьи центры рядом с областью, но внутрь не
+     попали. По ним считаем только то, что можно узнать из границ: площадь и
+     число мест из найденного, иначе показываем имя без цифр. */
+  const neighbors = bounds.items
+    .filter((b) => b.kind !== 'district')
+    .map((b) => {
+      const inside = places.filter(
+        (p) => p.lat >= b.center.lat - 0.02 && p.lat <= b.center.lat + 0.02 &&
+               p.lon >= b.center.lon - 0.02 && p.lon <= b.center.lon + 0.02,
+      )
+      return { name: b.name, kind: b.kind, index: 0, places: inside.length, area: b.area_km2 }
+    })
+    .filter((n) => n.places > 0 && !touched.has(n.name))
+    .sort((a, b) => b.places - a.places)
+    .slice(0, 6)
+    .map((n) => ({ name: n.name, kind: n.kind, index: n.index, places: n.places }))
+
+  base.boundaries = {
+    available: bounds.available,
+    source: bounds.source,
+    as_of: bounds.as_of,
+    note: bounds.note,
+  }
 
   base.cells = cells
   base.summary = {
@@ -267,6 +341,8 @@ export async function buildDistrictReport(env: Env, bbox: BBox): Promise<Distric
     quietest,
     count: cells.length,
     area_name: snap.city || '',
+    districts: [...touched.entries()].filter(([, k]) => k === 'district').map(([n]) => n),
+    neighbors,
   }
 
   base.hints = []
@@ -276,6 +352,11 @@ export async function buildDistrictReport(env: Env, bbox: BBox): Promise<Distric
         ? 'Область маленькая: чтобы увидеть соседние кварталы, выделите территорию пошире.'
         : 'Кварталы считаются по сетке около 250 м: это 2–3 городских квартала в клетке.',
     )
+    if (!bounds.available) {
+      base.hints.push('Границы районов OpenStreetMap не ответили, поэтому клетки подписаны положением в области. Повторите позже: имена подтянутся.')
+    } else if (cells.some((c) => c.district || c.quarter)) {
+      base.hints.push('Имена кварталов взяты из OpenStreetMap (ODbL). Внутри одного района может быть несколько клеток.')
+    }
     base.hints.push('Сравнить два квартала и получить паспорт района можно в отчёте.')
     if (cells.some((c) => c.closed_permanently > 0)) {
       base.hints.push('В клетках, где много закрытых точек, смотрите раздел «Что изменилось».')

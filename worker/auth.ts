@@ -124,6 +124,16 @@ export async function resolvePlan(env: Env, sub: string, email: string): Promise
   return 'free'
 }
 
+/** Токен сессии из HttpOnly cookie. Cookie ставит сервер после входа. */
+export function readSessionToken(req: Request): string | null {
+  const cookie = req.headers.get('cookie') || ''
+  for (const part of cookie.split(';')) {
+    const [name, ...rest] = part.trim().split('=')
+    if (name === 'qp_session') return rest.join('=') || null
+  }
+  return null
+}
+
 export async function planStatus(env: Env, req: Request): Promise<{
   user_id: string
   email: string
@@ -132,10 +142,14 @@ export async function planStatus(env: Env, req: Request): Promise<{
   is_vip: boolean
   auth: 'token' | 'supabase' | 'none'
 }> {
-  // 1) наш собственный токен
-  const auth = req.headers.get('authorization') || ''
-  if (auth.startsWith('Bearer ')) {
-    const claims = await verifyToken(env, auth.slice(7))
+  // 1) наш собственный токен: заголовок Authorization или cookie сессии.
+  // Cookie ставит сервер после входа, она HttpOnly и недоступна скриптам.
+  const header = req.headers.get('authorization') || ''
+  const fromHeader = header.startsWith('Bearer ') ? header.slice(7) : ''
+  const fromCookie = readSessionToken(req) || ''
+  const raw = fromHeader || fromCookie
+  if (raw) {
+    const claims = await verifyToken(env, raw)
     if (claims) {
       return {
         user_id: claims.sub,

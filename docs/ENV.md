@@ -161,3 +161,65 @@ curl https://<worker>.workers.dev/api/health
 
 Если `apify_configured: false` — не задан `APIFY_TOKEN`. Если `kv: false` —
 не вставлен `id` namespace'а в `wrangler.toml`.
+
+## Вход: Telegram, Яндекс, Mail.ru
+
+Три способа входа проверяются на сервере, аккаунт хранится в KV, а браузер
+получает HttpOnly cookie с подписанным токеном. Supabase для входа больше не
+обязателен: он остаётся только для старого входа по почте.
+
+### Telegram (самый быстрый, без пароля)
+
+1. В Telegram открыть **@BotFather**, команда `/newbot`, получить токен вида
+   `123456789:AA...`. Имя бота без `@` понадобится интерфейсу.
+2. Там же команда `/setdomain`, выбрать бота, ввести домен сайта
+   (`portrait.tgmg.workers.dev`). Без этого шага кнопка не появится.
+3. Задать в воркере:
+   - секрет `TELEGRAM_BOT_TOKEN` — токен из шага 1;
+   - переменную `TELEGRAM_BOT_NAME` — имя бота без `@`.
+4. Адрес возврата уже прописан в интерфейсе:
+   `/api/auth/telegram/callback`. Telegram принимает только https.
+
+### Яндекс
+
+1. Войти в https://oauth.yandex.ru/client/new, создать приложение.
+2. Платформа — «Веб-сервисы», Redirect URI:
+   `https://<домен>/api/auth/yandex/callback`.
+3. Доступы: «Яндекс ID» — почта и логин (достаточно `login:email login:info`).
+4. Задать `YANDEX_CLIENT_ID` (переменная) и `YANDEX_CLIENT_SECRET` (секрет).
+
+### Mail.ru
+
+1. https://o2.mail.ru/app, создать приложение, Redirect URI:
+   `https://<домен>/api/auth/mailru/callback`.
+2. Права: `userinfo` (почта, имя, аватар).
+3. Задать `MAILRU_CLIENT_ID` и секрет `MAILRU_CLIENT_SECRET`.
+   Старое имя `MAILRU_SECRET` тоже поддерживается.
+
+### Что происходит при входе
+
+- Сервер выдаёт одноразовый `state` на 10 минут и редиректит к провайдеру.
+- Возврат проверяется: `state` гасится, у Telegram сверяется подпись
+  `HMAC-SHA256(data-check-string, SHA256(токен_бота))` и свежесть `auth_date`
+  (сутки), у Яндекса и Mail.ru код меняется на профиль только на сервере.
+- Аккаунт сохраняется в KV как `acct:<провайдер>_<id>`, сессия — cookie
+  `qp_session` на 30 дней, `HttpOnly; SameSite=Lax; Secure`.
+- Выход (`POST /api/auth/logout`) гасит cookie: снять её иначе нельзя.
+
+### Проверка без провайдеров
+
+```bash
+npm run cf:test     # вход, границы районов и ссылки на ассеты
+```
+
+### Границы районов (OpenStreetMap)
+
+Кварталы подписываются именами из OSM: `boundary=administrative` уровня 8
+(район), 9 (микрорайон), 10 (квартал) и `place=suburb|neighbourhood|quarter`.
+Запрос идёт в Overpass и кешируется в KV на 30 дней. Другой сервер Overpass
+можно указать переменной `OVERPASS_URL`. Если Overpass недоступен, сетка
+кварталов считается как раньше, без имён, и об этом честно сказано в шторке.
+
+Почему не Wikimapia: открытого API нет, условия запрещают массовую выгрузку,
+часть данных закрыта. В OSM те же границы есть под лицензией ODbL, её
+достаточно, чтобы показывать имена в отчёте со ссылкой на источник.
