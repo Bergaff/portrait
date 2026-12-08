@@ -975,6 +975,13 @@ function drawMode(mode) {
 
 function startEditTool() {
     if (editMode) { addBotMessage("Правка уже включена"); return; }
+    /* Leaflet.Draw умеет тянуть вершины только у рамки и многоугольника.
+       Круг задаётся центром и радиусом, вершин у него нет, поэтому вместо
+       молчаливого «ничего не произошло» предлагаем перерисовать. */
+    if (state.areaShape === "circle") {
+        addBotMessage("Круг меняют так: нажмите кнопку круга и задайте центр с радиусом заново. Вершин для правки у него нет.");
+        return;
+    }
     const handler = drawMode("edit");
     if (!handler) return;
     try {
@@ -1069,7 +1076,10 @@ function startCircleTool() {
             status.innerHTML = '<span class="map-status-step">2</span> Второй клик задаёт радиус · <b>0 м</b>';
             map.on("mousemove", onMove);
         } else {
-            finishCircle();
+            /* Радиус берём по месту второго клика, а не по последнему
+               движению мыши: на тачпаде mousemove может не прийти вовсе,
+               и круг получался нулевым. */
+            finishCircle(e.latlng);
         }
     };
 
@@ -1086,9 +1096,10 @@ function startCircleTool() {
         if (e.key === "Escape") cancelCircleTool();
     };
 
-    const finishCircle = () => {
+    const finishCircle = (at) => {
         if (!circleState || !circleState.center) return;
-        const r = Math.max(30, Math.round(circleState.radius || map.distance(circleState.center, circleState.center)));
+        const target = at || circleState.center;
+        const r = Math.max(30, Math.round(map.distance(circleState.center, target) || circleState.radius));
         if (r < 50) {
             addBotMessage("Радиус вышел почти нулевой: второй клик должен стоять дальше от центра.");
             return;

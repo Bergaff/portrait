@@ -61,7 +61,7 @@ enabled = true
 binding = "AI"
 
 [vars]
-APP_VERSION = "2.7.0-cf"
+APP_VERSION = "2.8.0-cf"
 # Публичные ключи Supabase (те же, что были на фронте — это anon key)
 SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J"

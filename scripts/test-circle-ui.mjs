@@ -192,6 +192,14 @@ d.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape' }))
 check('Escape убирает подсказку', !d.getElementById('circle-status'))
 check('после отмены клики не обрабатываются', handlers.click.length === 0, 'обработчиков: ' + handlers.click.length)
 
+/* 9. Кнопка правки на круге не молчит, а объясняет, как менять круг. */
+window.__t.startCircleTool()
+mapStub.fire('click', { latlng: MINSK })
+mapStub.fire('click', { latlng: { lat: 53.9105, lng: 27.5615 } })
+window.eval('startEditTool()')
+const chat = d.getElementById('chat-messages') || d.body
+check('правка круга объясняет, как менять круг', /центр с радиусом|Вершин/i.test(chat.textContent), chat.textContent.slice(-120))
+
 console.log(report.join('\n'))
 const failed = report.filter((r) => r.startsWith('FAIL'))
 console.log('\nитог: ' + (report.length - failed.length) + '/' + report.length)
