@@ -870,6 +870,34 @@ function stopUIUpdater() {
     }
 }
 
+/* Кнопки инструментов на карте: держат подсветку, пока идёт рисование.
+   activeTool это id кнопки, которую человек нажал последней. */
+let activeTool = "";
+
+function startDrawTool(kind) {
+    const handler = drawControl._toolbars && drawControl._toolbars.draw && drawControl._toolbars.draw._modes
+        ? drawControl._toolbars.draw._modes[kind]
+        : null;
+    if (!handler || !handler.handler) {
+        addBotMessage("Инструмент не загрузился, обновите страницу");
+        return;
+    }
+    try {
+        handler.handler.enable();
+        setActiveTool(kind);
+    } catch (e) {
+        addBotMessage("Не удалось включить инструмент: " + e.message);
+    }
+}
+
+function setActiveTool(kind) {
+    activeTool = kind || "";
+    ["polygon", "rectangle"].forEach((k) => {
+        const btn = document.getElementById("tool-" + k);
+        if (btn) btn.classList.toggle("active", k === activeTool);
+    });
+}
+
 function createToolbar() {
     const mapSection = document.getElementById("map-section");
     if (!mapSection) return;
@@ -1323,6 +1351,7 @@ map.on('draw:drawvertex', function(e) {
 map.on('draw:drawstop', function(e) {
     console.log("DRAW:DRAWSTOP");
     killDrawing();
+    setActiveTool("");
 });
 
 map.on("draw:created", function(e) {
@@ -2105,7 +2134,7 @@ function showScores(s) {
 
     html += '<div class="combined-col">';
     html += '<div class="score-label">Индекс района</div>';
-    html += '<div class="score-big">' + s.overall + '/100</div>';
+    html += '<div class="score-big">' + s.overall + '<span class="score-of">/100</span></div>';
     html += '<div class="score-sub">' + s.total_places + ' мест · ' + s.area_km2 + ' км²</div>';
     html += '</div>';
 

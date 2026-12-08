@@ -13,16 +13,19 @@ import path from 'node:path'
 
 const root = process.cwd()
 const targets = [
-  { file: 'frontend/index.html', pattern: /(<span class="header-badge">v)(\d+\.\d+)(<\/span>)/g, group: 2 },
-  { file: 'frontend/index.html', pattern: /(<span class="version-badge">v)(\d+\.\d+)(<\/span>)/g, group: 2 },
+  { file: 'frontend/index.html', pattern: /(<span class="header-badge">v)(\d+\.\d+)(<\/span>)/g, group: 2, anyVersion: true },
+  { file: 'frontend/index.html', pattern: /(<span class="version-badge">v)(\d+\.\d+)(<\/span>)/g, group: 2, anyVersion: true },
   { file: 'wrangler.toml', pattern: /(APP_VERSION = ")(\d+\.\d+)(\.0-cf")/, group: 2 },
   { file: 'wrangler.local.toml', pattern: /(APP_VERSION = ")(\d+\.\d+)(\.0-local")/, group: 2 },
   { file: 'package.json', pattern: /("version": ")(\d+\.\d+)(\.0")/, group: 2 },
 ]
 
 function readVersion() {
-  const html = fs.readFileSync(path.join(root, 'frontend/index.html'), 'utf8')
-  const m = html.match(/<span class="header-badge">v(\d+\.\d+)<\/span>/)
+  /* Источник правды: APP_VERSION в wrangler.toml. Бейджи в html пишутся
+     вслед за ним, поэтому ручная правка одного числа не рассинхронизирует
+     остальные места. */
+  const conf = fs.readFileSync(path.join(root, 'wrangler.toml'), 'utf8')
+  const m = conf.match(/APP_VERSION = "(\d+\.\d+)\.0-cf"/)
   return m ? m[1] : null
 }
 
@@ -46,7 +49,7 @@ for (const t of targets) {
   const before = fs.readFileSync(file, 'utf8')
   let hits = 0
   const after = before.replace(t.pattern, (all, pre, ver, post) => {
-    if (ver !== current) return all
+    if (!t.anyVersion && ver !== current) return all
     hits++
     return pre + next + post
   })
@@ -55,6 +58,14 @@ for (const t of targets) {
     process.exit(1)
   }
   fs.writeFileSync(file, after)
+}
+
+/* Если бейджи в html отставали от конфига, сообщаем: значит, кто-то правил
+   файлы руками и рассинхронизация уже случилась. */
+const htmlNow = fs.readFileSync(path.join(root, 'frontend/index.html'), 'utf8')
+const badge = htmlNow.match(/<span class="header-badge">v(\d+\.\d+)<\/span>/)
+if (badge && badge[1] !== next) {
+  console.warn(`внимание: бейдж в шапке был v${badge[1]}, выставлен v${next}`)
 }
 
 console.log(`версия сайта: v${current} → v${next}`)
