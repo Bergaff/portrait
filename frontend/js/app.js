@@ -1001,7 +1001,7 @@ function startDeleteTool() {
 let activeTool = "";
 
 function startDrawTool(kind) {
-    if (circleState) cancelCircleTool();
+    if (circleState) cancelCircleTool(true);
     const handler = drawControl._toolbars && drawControl._toolbars.draw && drawControl._toolbars.draw._modes
         ? drawControl._toolbars.draw._modes[kind]
         : null;
@@ -1122,21 +1122,26 @@ function startCircleTool() {
         checkAreaShape({ withQuartals: true });
     };
 
-    function detach() {
+    circleState.detach = function () {
         map.off("click", onClick);
         map.off("mousemove", onMove);
         document.removeEventListener("keydown", onKey);
         if (map.dragging) map.dragging.enable();
         if (mapEl) mapEl.style.cursor = "";
-        if (status) status.remove();
+        const s = document.getElementById("circle-status");
+        if (s) s.remove();
+    };
+    const detach = () => {
+        if (!circleState) return;
+        circleState.detach();
         circleState = null;
         setActiveTool("");
-    }
+    };
 
-    window.__cancelCircleTool = function () {
+    window.__cancelCircleTool = function (quiet) {
         if (!circleState) return;
         detach();
-        addBotMessage("Круг отменён. Область не изменилась.");
+        if (!quiet) addBotMessage("Круг отменён. Область не изменилась.");
     };
 
     map.on("click", onClick);
@@ -1144,8 +1149,10 @@ function startCircleTool() {
     setActiveTool("circle");
 }
 
-function cancelCircleTool() {
-    if (typeof window.__cancelCircleTool === "function") window.__cancelCircleTool();
+function cancelCircleTool(quiet) {
+    /* Тихая отмена нужна, когда инструмент просто переключают: сообщение
+       «круг отменён» в этот момент было бы шумом. */
+    if (typeof window.__cancelCircleTool === "function" && circleState) window.__cancelCircleTool(quiet);
     const status = document.getElementById("circle-status");
     if (status) status.remove();
     circleState = null;
@@ -1177,7 +1184,7 @@ function formatRadius(m) {
    считалась вместе с новой. */
 function clearAreaLayers() {
     if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
-    if (typeof cancelCircleTool === "function" && circleState) cancelCircleTool();
+    if (circleState) cancelCircleTool(true);
     drawnItems.clearLayers();
     state.drawnLayer = null;
     state.areaShape = null;
