@@ -2738,7 +2738,19 @@ async function handleApi(req, env, ctx) {
   const method = req.method.toUpperCase();
   if (method === "OPTIONS") return new Response(null, { status: 204 });
   if (path === "/api/health") {
+    let schema = false;
+    if (env.LEDGER) {
+      try {
+        schema = !!await env.LEDGER.prepare(
+          "SELECT 1 AS ok FROM limits_config WHERE id=1 AND (SELECT questions FROM orders LIMIT 0) IS NULL AND (SELECT previews FROM traffic LIMIT 0) IS NULL"
+        ).first();
+      } catch {
+      }
+    }
     const checks = {
+      d1: Boolean(env.LEDGER),
+      d1_schema: schema,
+      deepseek: Boolean(env.DEEPSEEK_API_KEY),
       assets: Boolean(env.ASSETS),
       kv: Boolean(env.PORTRAIT_KV),
       apify: apifyConfigured(env),
@@ -2746,6 +2758,9 @@ async function handleApi(req, env, ctx) {
       ai: Boolean(env.AI)
     };
     const problems = [];
+    if (!checks.d1) problems.push("\u041F\u043E\u0434\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0431\u0430\u0437\u0443 D1 \u043F\u043E\u0434 \u0438\u043C\u0435\u043D\u0435\u043C LEDGER");
+    else if (!schema) problems.push("\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0434\u043E\u0441\u0442\u0443\u043F\u043D\u043E\u0441\u0442\u044C D1 \u0438 \u043E\u0431\u0435 \u043C\u0438\u0433\u0440\u0430\u0446\u0438\u0438 LEDGER");
+    if (!checks.deepseek) problems.push("DEEPSEEK_API_KEY \u043D\u0435 \u0437\u0430\u0434\u0430\u043D");
     if (!checks.assets) problems.push("ASSETS \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D: \u0432 \u0434\u0430\u0448\u0431\u043E\u0440\u0434\u0435, \u0441\u043A\u043E\u0440\u0435\u0435 \u0432\u0441\u0435\u0433\u043E, \u043E\u0441\u0442\u0430\u043B\u0441\u044F Hello world \u2014 \u0437\u0430\u0434\u0435\u043F\u043B\u043E\u0439\u0442\u0435 \u0438\u0437 \u043F\u0430\u043F\u043A\u0438 \u043F\u0440\u043E\u0435\u043A\u0442\u0430 (npm run cf:deploy)");
     if (!checks.kv) problems.push("PORTRAIT_KV \u043D\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u0430\u043D: \u0432\u0441\u0442\u0430\u0432\u044C\u0442\u0435 id namespace \u0432 wrangler.toml");
     if (!checks.apify) problems.push("APIFY_TOKEN \u043D\u0435 \u0437\u0430\u0434\u0430\u043D: \u0434\u0430\u043D\u043D\u044B\u0435 \u0431\u0443\u0434\u0443\u0442 \u0431\u0435\u0437 \u0440\u0435\u0439\u0442\u0438\u043D\u0433\u043E\u0432 \u0438 \u0441\u0442\u0430\u0442\u0443\u0441\u043E\u0432");

@@ -43,18 +43,9 @@ not_found_handling = "single-page-application"
 enabled = true
 
 # --- Хранилище: снапшоты, история изменений, подписки ---------------------
-# --- KV: раскомментируйте и вставьте НАСТОЯЩИЙ id ---------------
-# Где взять id: дашборд → Workers & Pages → KV → ваш namespace → «ID».
-# Вставить можно прямо на GitHub: откройте этот файл → карандаш (Edit) →
-# замените строку ниже → Commit changes.
-#
-# Пока блок закомментирован, воркер работает, но без снапшотов и «что
-# изменилось» (/diag покажет «KV — ✗»). Деплой при этом не падает — это
-# специально, чтобы заглушка в id не ломала сборку.
-#
-# [[kv_namespaces]]
-# binding = "PORTRAIT_KV"
-# id = "вставьте-id-сюда"
+[[kv_namespaces]]
+binding = "PORTRAIT_KV"
+id = "73aebe967af245819ebad74fa667539c"
 
 # --- Workers AI (бесплатный тир для чата и отчётов) -----------------------
 [ai]
@@ -92,8 +83,7 @@ APIFY_SYNC_WAIT_SEC = "55"
 [triggers]
 crons = ["0 22 * * SUN"]
 
-# Create with wrangler d1 create atlas-ledger, then enable and apply migrations.
-# [[d1_databases]]
-# binding = "LEDGER"
-# database_name = "atlas-ledger"
-# database_id = "<D1 database id>"
+[[d1_databases]]
+binding = "LEDGER"
+database_name = "atlas-ledger"
+database_id = "d11edb61-3f45-467d-a4b8-ee31d998a97f"

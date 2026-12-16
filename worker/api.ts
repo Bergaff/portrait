@@ -603,7 +603,20 @@ export async function handleApi(
 
   // --- health ---
   if (path === '/api/health') {
+    // Check both migrations with a read-only query. Never return records or SQL errors.
+    let schema = false
+    if (env.LEDGER) {
+      try {
+        schema = !!(await env.LEDGER.prepare(
+          'SELECT 1 AS ok FROM limits_config WHERE id=1 AND ' +
+          '(SELECT questions FROM orders LIMIT 0) IS NULL AND (SELECT previews FROM traffic LIMIT 0) IS NULL'
+        ).first())
+      } catch { /* missing migration or unavailable D1 */ }
+    }
     const checks: Record<string, boolean> = {
+      d1: Boolean(env.LEDGER),
+      d1_schema: schema,
+      deepseek: Boolean(env.DEEPSEEK_API_KEY),
       assets: Boolean(env.ASSETS),
       kv: Boolean(env.PORTRAIT_KV),
       apify: apifyConfigured(env),
@@ -611,6 +624,9 @@ export async function handleApi(
       ai: Boolean(env.AI),
     }
     const problems: string[] = []
+    if (!checks.d1) problems.push('Подключите базу D1 под именем LEDGER')
+    else if (!schema) problems.push('Проверьте доступность D1 и обе миграции LEDGER')
+    if (!checks.deepseek) problems.push('DEEPSEEK_API_KEY не задан')
     if (!checks.assets) problems.push('ASSETS не привязан: в дашборде, скорее всего, остался Hello world — задеплойте из папки проекта (npm run cf:deploy)')
     if (!checks.kv) problems.push('PORTRAIT_KV не привязан: вставьте id namespace в wrangler.toml')
     if (!checks.apify) problems.push('APIFY_TOKEN не задан: данные будут без рейтингов и статусов')

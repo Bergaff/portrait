@@ -128,3 +128,8 @@ assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,3)
 await post('chat',{question:'Транспорт?'},token)
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,3)
 console.log('Two paid questions only, no DeepSeek calls from free endpoints')
+const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
+assert.equal((await health()).d1_schema,true)
+db.exec('ALTER TABLE orders RENAME COLUMN questions TO unavailable')
+assert.equal((await health()).d1_schema,false)
+console.log('D1 health detects missing migration')
