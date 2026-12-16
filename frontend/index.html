@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Atlas. Портрет квартала</title>
+    <title>Atlas · Район перед арендой</title>
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=25">
-    <link rel="stylesheet" href="/css/theme-print.css?v=25">
+    <link rel="stylesheet" href="/css/style.css?v=29">
+    <link rel="stylesheet" href="/css/theme-print.css?v=29">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -26,7 +26,7 @@
             <div class="header-left">
                 <span class="brand-mark">A</span>
                 <h1 class="header-title">Atlas</h1>
-                <span class="header-badge">v2.8</span>
+
             </div>
 
             <nav class="header-nav" aria-label="Разделы">
@@ -43,7 +43,7 @@
                 </button>
                 <div class="search-box">
                     <span class="search-icon" data-icon="search"></span>
-                    <input type="text" id="search-input" placeholder="Поиск места" class="search-input" autocomplete="new-password" name="unique_search_id_8829" readonly onfocus="this.removeAttribute('readonly');">
+                    <input type="text" id="search-input" aria-label="Адрес квартиры" placeholder="Введите адрес квартиры" class="search-input" autocomplete="new-password" name="unique_search_id_8829">
                     <div id="search-results"></div>
                 </div>
                 <button id="theme-toggle" onclick="toggleTheme()" title="Тема" aria-label="Тема">
@@ -73,7 +73,7 @@
                      не дублировать разметку и держать подсветку режима. -->
                 <div class="map-controls" id="map-controls" role="toolbar" aria-label="Управление картой"></div>
                 <div id="map-legend">
-                    <p class="legend-title">Плотность POI</p>
+                    <p class="legend-title">Плотность мест</p>
                     <div class="legend-items">
                         <span><span class="legend-dot high"></span>Высокая</span>
                         <span><span class="legend-dot mid"></span>Средняя</span>
@@ -87,6 +87,22 @@
 
             <!-- Правая панель -->
             <aside id="sidebar">
+                <section id="rent" aria-label="Обзор для арендатора">
+                    <div class="rent-label">ПЕРЕД АРЕНДОЙ</div>
+                    <h2 id="rent-title">Как здесь живётся?</h2>
+                    <p id="rent-note" role="status">Введите адрес квартиры или выберите точку на карте. Посмотрите, что рядом и о чём спросить на просмотре.</p>
+                    <div id="rent-controls" hidden>
+                        <label>Радиус <select id="rent-radius"><option value="400">400 м</option><option value="800" selected>800 м</option><option value="1200">1,2 км</option></select></label>
+                        <button id="rent-save" disabled>Сравнить</button>
+                        <div id="rent-list"></div>
+                        <details id="sun"><summary>Положение солнца</summary>
+                            <input type="date" id="sun-date" aria-label="Дата">
+                            <input type="range" min="0" max="23" value="12" id="sun-hour" aria-label="Час UTC">
+                            <p id="sun-result"></p><small>Направление от дома. Без учёта соседних зданий, этажа и облачности.</small>
+                        </details>
+                    </div>
+                    <div id="rent-compare"></div>
+                </section>
                 <!-- Метрики -->
                 <div id="scores-panel" style="display:none;"></div>
 
@@ -119,8 +135,8 @@
 
                 <!-- Быстрые вопросы -->
                 <div id="quick-questions" style="display:none;">
-                    <button class="btn-chip" onclick="askQuick('Какой бизнес открыть?')">Бизнес?</button>
-                    <button class="btn-chip" onclick="askQuick('Безопасно ли тут?')">Безопасно?</button>
+                    <button class="btn-chip" onclick="askQuick('Что проверить на просмотре квартиры?')">На просмотре</button>
+                    <button class="btn-chip" onclick="askQuick('Какие есть возможные источники шума?')">Шум</button>
                     <button class="btn-chip" onclick="askQuick('Подходит для семьи?')">Для семьи?</button>
                     <button class="btn-chip" onclick="askQuick('Чего не хватает?')">Чего нет?</button>
                     <button class="btn-chip" onclick="openChanges()">Что изменилось?</button>
@@ -130,8 +146,8 @@
                 <div id="chat-section">
                     <div class="chat-section-header">
                         <span class="spark-icon" data-icon="chart"></span>
-                        <span>AI-урбанист</span>
-                        <span class="version-badge">v2.8</span>
+                        <span>Вопросы о районе</span>
+
                     </div>
                     <div id="chat-messages"></div>
                     <div class="chat-input-box">
@@ -301,15 +317,14 @@
     </div>
 
     <!-- Mobile chat handle -->
-    <div id="mobile-handle" title="AI-чат">
-        <span data-icon="help"></span>
+    <div id="mobile-handle" title="Обзор района" role="button" tabindex="0">Район
     </div>
 
     <!-- Mobile chat overlay -->
     <div id="mobile-overlay">
         <div id="mobile-content">
             <div id="mobile-header">
-                <span>AI-урбанист</span>
+                <span>Вопросы о районе</span>
                 <div id="mobile-close" style="cursor:pointer;font-size:14px;font-weight:600;">Назад к карте</div>
             </div>
             <div id="mobile-body" style="flex:1;overflow-y:auto;padding:0;display:flex;flex-direction:column;"></div>
@@ -322,7 +337,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=25"></script>
+<script src="/js/app.js?v=29"></script>
+<script src="/js/rent.js?v=29"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

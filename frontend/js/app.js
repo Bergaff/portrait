@@ -155,7 +155,7 @@ window.confirmCity = function() {
     map.setView([detectedLat, detectedLon], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: " + detectedCity + "\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
+    addBotMessage("Можно также выделить район кругом, прямоугольником или многоугольником.");
 };
 
 window.skipCity = function() {
@@ -165,7 +165,7 @@ window.skipCity = function() {
     map.setView([55.7558, 37.6173], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: Москва\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
+    addBotMessage("Можно также выделить район кругом, прямоугольником или многоугольником.");
 };
 
 window.searchAndGoCity = async function() {
@@ -1861,7 +1861,7 @@ function initCity() {
         map.setView([d.lat, d.lon], 13);
         markCityChosen();
         document.getElementById("city-modal").style.display = "none";
-        const msg = "Привет! Я AI-урбанист\n\nГород: " + d.name + "\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.";
+        const msg = "Можно также выделить район кругом, прямоугольником или многоугольником.";
         addBotMessage(msg);
         return;
     }
@@ -1905,7 +1905,7 @@ function skipToMoscow() {
     markCityChosen();
     map.setView([55.7558, 37.6173], 13);
     document.getElementById("city-modal").style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: Москва\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
+    addBotMessage("Можно также выделить район кругом, прямоугольником или многоугольником.");
 }
 
 function showCityConfirm(c, lat, lon) {
@@ -1935,6 +1935,7 @@ document.getElementById("search-input").addEventListener("input", e => {
             const d = await r.json();
 
             resultsContainer.innerHTML = "";
+            if (document.getElementById("search-input").value.trim() !== q) return;
             if (!d.results || !d.results.length) {
                 resultsContainer.innerHTML = '<div class="search-item">Не найдено</div>';
                 return;
@@ -1945,7 +1946,8 @@ document.getElementById("search-input").addEventListener("input", e => {
                 div.className = "search-item";
                 div.textContent = item.display_name.substring(0, 70);
                 div.onclick = () => {
-                    map.setView([item.lat, item.lon], 16);
+                    document.querySelector(".search-box").classList.remove("search-open");
+                    selectRental(+item.lat, +item.lon, item.display_name);
                     resultsContainer.innerHTML = "";
                     document.getElementById("search-input").value = item.display_name.substring(0, 50);
                 };
@@ -1974,7 +1976,6 @@ document.getElementById("search-input").addEventListener("input", e => {
                 if (!e.target.closest(".search-box")) {
                     searchBoxEl.classList.remove("search-open");
                     document.getElementById("search-results").innerHTML = "";
-                    if (!searchInputEl.value) searchInputEl.setAttribute("readonly", "readonly");
                 }
             }
         });
@@ -2045,9 +2046,9 @@ function renderApifyMarkers() {
         const isClosed = o.status === "CLOSED_PERMANENTLY" || o.status === "CLOSED_TEMPORARILY";
         if (isClosed) color = "#6f6a63";
         const radius = Math.min(11, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
-        let tt = "<b>" + o.name + "</b>";
+        let tt = "<b>" + atlasEscape(o.name) + "</b>";
         if (o.rating) tt += "<br>рейтинг " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
-        if (o.category_raw || o.category) tt += "<br><i>" + (o.category_raw || o.category) + "</i>";
+        if (o.category_raw || o.category) tt += "<br><i>" + atlasEscape(o.category_raw || o.category) + "</i>";
         if (o.status === "CLOSED_PERMANENTLY") tt += "<br>закрыто навсегда";
         else if (o.status === "CLOSED_TEMPORARILY") tt += "<br>временно закрыто";
         else if (o.open_now === true) tt += "<br>сейчас открыто";
@@ -2195,7 +2196,7 @@ function renderFilteredMarkers() {
             fillColor: color,
             fillOpacity: 0.9,
             weight: 1
-        }).bindTooltip("<b>" + (o.name || "Точка интереса") + "</b><br><span style='color:" + color + "'>точка</span> " + (poiCategory || "Другое"), { direction: "top" }).addTo(state.markersLayer);
+        }).bindTooltip("<b>" + atlasEscape(o.name || "Точка интереса") + "</b><br><span style='color:" + color + "'>точка</span> " + (poiCategory || "Другое"), { direction: "top" }).addTo(state.markersLayer);
     });
     state.markersLayer.addTo(map);
 }
@@ -2244,7 +2245,7 @@ const SOURCE_LABELS = {
     osm: "OpenStreetMap"
 };
 const SOURCE_HINTS = {
-    apify: "данные, которые видит человек в Яндекс/Google картах",
+    apify: "данные, которые видит человек в Google Maps",
     osm: "бесплатный OSM: без рейтингов и статусов",
     google: "резервный источник Places API"
 };
@@ -3351,7 +3352,7 @@ function openAnalyzeModal(mode) {
     h2.textContent = isPro ? "Премиум-анализ" : "Быстрый анализ";
     container.appendChild(h2);
     const p = document.createElement("p");
-    p.textContent = isPro ? "Свежие данные с Яндекс.Карт" : "Данные из OpenStreetMap (бесплатно)";
+    p.textContent = isPro ? "Google Maps · доступ PRO" : "Данные из OpenStreetMap (бесплатно)";
     container.appendChild(p);
     if (isPro) {
         const depthSection = document.createElement("div");
@@ -3362,12 +3363,12 @@ function openAnalyzeModal(mode) {
         const btnBasic = document.createElement("button");
         btnBasic.className = "opt-toggle-btn active";
         btnBasic.id = "depth-basic";
-        btnBasic.innerHTML = 'Обычный<span class="opt-desc">Названия + рейтинги (1-3 мин)</span>';
+        btnBasic.innerHTML = 'Обычный<span class="opt-desc">Названия + рейтинги</span>';
         btnBasic.onclick = function() { selectDepth("basic"); };
         const btnAi = document.createElement("button");
         btnAi.className = "opt-toggle-btn";
         btnAi.id = "depth-ai";
-        btnAi.innerHTML = 'AI-анализ отзывов<span class="opt-desc">Саммари отзывов (5-10 мин)</span>';
+        btnAi.innerHTML = 'Обзор отзывов<span class="opt-desc">До 3 отзывов на место</span>';
         btnAi.onclick = function() { selectDepth("ai"); };
         toggle.appendChild(btnBasic);
         toggle.appendChild(btnAi);
@@ -3433,6 +3434,7 @@ async function runAnalysis(mode) {
 }
 
 async function runFreeAnalysis(categories, opts) {
+    const requestedArea = state.bbox;
     const forceRefresh = !!(opts && opts.refresh);
     const btn = document.getElementById("analyze-btn");
     const runBtn = document.getElementById("analyze-pro-btn");
@@ -3455,6 +3457,7 @@ async function runFreeAnalysis(categories, opts) {
         try { data = await safeJson(r); }
         catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
         removeLoading();
+        if (requestedArea !== state.bbox) return;
         if (!r.ok) { addBotMessage((data.error || data.detail || ("Ошибка " + r.status))); return; }
         if (data.error) { addBotMessage(data.error); return; }
         state.organizations = data.organizations;
@@ -3465,6 +3468,7 @@ async function runFreeAnalysis(categories, opts) {
         applyFreshness(data);
         if (state.heatLayer) map.removeLayer(state.heatLayer);
         const filtered = data.organizations.filter(o => isInsideDrawn(o.lat, o.lon));
+        showRental(filtered, data);
         if (filtered.length > 0) {
             state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
                 radius: 22, blur: 18,
@@ -3503,16 +3507,13 @@ async function runFreeAnalysis(categories, opts) {
 }
 
 async function runProAnalysis(categories, enrichData) {
-    const isPro = currentUser && (localStorage.getItem("is_pro_" + currentUser.id) === "1");
-    if (!isPro && !currentUser) {
+    // Authorization is checked by the Worker.
+    if (!currentUser) {
         addBotMessage("Премиум-анализ доступен после входа.");
         toggleAuth();
         return;
     }
-    if (!isPro) {
-        const ok = confirm("Премиум-анализ (около $0.4-1 за запрос).\nНа этапе тестирования бесплатно.\nЗапустить?");
-        if (!ok) return;
-    }
+    const requestedArea = state.bbox;
     const btn = document.getElementById("analyze-pro-btn");
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
     btn.disabled = true;
@@ -3521,9 +3522,16 @@ async function runProAnalysis(categories, enrichData) {
     const msg = enrichData ? "Глубокий разбор рейтингов и отзывов..." : "Собираю живые данные заведений...";
     addBotMessage(msg);
     try {
+        const headers = {"Content-Type":"application/json"};
+        const session = (await supabaseClient?.auth.getSession())?.data?.session;
+        if (session?.access_token) {
+            const auth = await fetch("/api/auth/session", {method:"POST",headers,body:JSON.stringify({access_token:session.access_token})});
+            if (auth.ok) headers.Authorization = "Bearer " + (await auth.json()).token;
+        }
+        if (state.bbox !== requestedArea) return;
         const r = await fetch("/api/scrape/start", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers,
             body: JSON.stringify(Object.assign(areaBody(), {
                 categories: categories,
                 max_results: enrichData ? 60 : 100,
@@ -3533,7 +3541,15 @@ async function runProAnalysis(categories, enrichData) {
         let d;
         try { d = await safeJson(r); }
         catch (jsonErr) { addBotMessage("Ошибка: " + jsonErr.message); return; }
-        if (!d.run_id) { addBotMessage("Ошибка: " + (d.detail || "unknown")); return; }
+        if (state.bbox !== requestedArea) return;
+        if (isMobile()) openMobileChat();
+        if (!d.run_id) { addBotMessage(d.error || d.detail || "Не удалось получить данные"); return; }
+        if (Array.isArray(d.data)) {
+            processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
+            if (enrichData) addBotMessage(d.summary ? "По выборке из " + d.review_count + " отзывов: " + d.summary : "Недостаточно данных для обзора отзывов.");
+            if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
+            return;
+        }
         if (d.from_cache) addBotMessage("Из кеша (" + (d.cache_age_min || 0) + " мин)");
         applyFreshness(d);
         if (d.status === "SUCCEEDED" && d.freshness && d.freshness.age_label) addBotMessage("⏱ Данные: " + d.freshness.age_label);
@@ -3596,7 +3612,7 @@ function renderScrapedMarkers() {
         else if (o.rating >= 3.5) color = "#9d7050";
         else if (o.rating > 0) color = "#86604a";
         const radius = Math.min(12, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
-        let tt = "<b>" + o.name + "</b>";
+        let tt = "<b>" + atlasEscape(o.name) + "</b>";
         if (o.rating) tt += "<br>рейтинг " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
         L.circleMarker([o.lat, o.lon], { radius, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.85 })
             .bindTooltip(tt, { direction: "top" }).addTo(state.scrapedMarkersLayer);
@@ -3611,11 +3627,7 @@ function ensureChatIntro() {
     if (!box || box.querySelector(".chat-intro")) return;
     const intro = document.createElement("div");
     intro.className = "chat-intro";
-    intro.innerHTML =
-        '<div class="chat-intro-mark">Atlas</div>' +
-        '<p>Анализ городской инфраструктуры по выбранной области карты. ' +
-        'Данные о заведениях собираются скраперами карт и OpenStreetMap, ' +
-        'у каждой сводки указан возраст.</p>';
+    intro.hidden = true;
     box.insertBefore(intro, box.firstChild || null);
 }
 
@@ -3788,9 +3800,14 @@ function toggleHelp() {
 
 
 
+function atlasEscape(value) {
+    const d = document.createElement('span');
+    d.textContent = String(value);
+    return d.innerHTML;
+}
 function markdownToHtml(t) {
     if (!t) return "";
-    return t.replace(/^## (.+)$/gm, "<h2>$1</h2>")
+    return atlasEscape(t).replace(/^## (.+)$/gm, "<h2>$1</h2>")
             .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
             .replace(/\*(.*?)\*/g, "<em>$1</em>")
             .replace(/\n/g, "<br>");
@@ -3813,7 +3830,7 @@ function moveChatToMobile() {
 
     if (!mobileBody || !chat) return;
 
-    mobileBody.innerHTML = "";
+    mobileBody.prepend(document.getElementById("rent"));
 
     if (quick) {
         quick.style.display = quick.style.display === "none" ? "none" : "flex";
@@ -3830,6 +3847,7 @@ function moveChatBackToSidebar() {
 
     if (!sidebarEl || !chat) return;
 
+    sidebarEl.prepend(document.getElementById("rent"));
     if (quick && mobileBody && mobileBody.contains(quick)) {
         sidebarEl.appendChild(quick);
     }
@@ -3932,7 +3950,7 @@ document.addEventListener("keydown", function (e) {
 
 // Иконки в статической разметке (первая отрисовка)
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", paintSvgIcons);
+    document.addEventListener("DOMContentLoaded", () => paintSvgIcons());
 } else {
     paintSvgIcons();
 }
@@ -3940,7 +3958,8 @@ if (document.readyState === "loading") {
 // Запуск инициализации города
 setTimeout(() => {
     buildMapControls();
-    initCity();
+    if (localStorage.getItem("qp_city")) initCity();
+    else { markCityChosen(); document.getElementById("city-modal").style.display = "none"; }
     paintSvgIcons();
     closeOrphanModals();
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана

@@ -71,7 +71,7 @@ MAILRU_CLIENT_ID = "019e459104e27d97893914d68e0920e4"
 # CORS: * по умолчанию; в проде лучше список доменов через запятую
 ALLOWED_ORIGINS = "*"
 # true = /api/scrape/start требует PRO (включать вместе с релизом платного тарифа)
-PRO_REQUIRE_AUTH = "false"
+PRO_REQUIRE_AUTH = "true"
 # Сколько дней держим «слепок» местности. 30 дней = политика кеширования Google
 SNAPSHOT_TTL_DAYS = "30"
 # Хранить названия в снапшотах (false = только place_id + статус, строгий ToS)
@@ -81,10 +81,8 @@ AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # Необязательный внешний LLM (OpenAI-совместимый), если Workers AI не хватает
 AI_FALLBACK_MODEL = "meta-llama/llama-3.3-70b-instruct"
 
-# --- Apify: основной источник данных (скраперы карт) ----------------------
-# Актор по умолчанию — Yandex Maps Scraper v4 (тот же, что был в проекте).
-# Можно подставить любой другой: APIFY_ACTOR_ID = "compass/google-maps-scraper"
-APIFY_ACTOR_ID = "fRSgBvgbsRB4o7t30"
+# Google Maps Scraper (Compass), only for verified PRO/VIP sessions.
+APIFY_ACTOR_ID = "nwua9Gu5YrADL7ZDj"
 # Сколько мест просить у актора на один анализ (влияет на стоимость запуска)
 APIFY_MAX_PLACES = "120"
 # Сколько секунд максимум ждём синхронно, потом отдаём что есть / кеш

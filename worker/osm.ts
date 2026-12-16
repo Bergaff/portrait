@@ -37,6 +37,7 @@ function osmCategory(amenity: string): string {
 function overpassQuery(b: BBox): string {
   const box = `${b.south},${b.west},${b.north},${b.east}`
   let q = '[out:json][timeout:30];('
+  q += `node["highway"="bus_stop"](${box});node["railway"~"^(station|tram_stop|subway_entrance)$"](${box});`
   for (const k of ['amenity', 'shop', 'leisure', 'tourism', 'office']) {
     q += `node["${k}"](${box});`
     q += `way["${k}"](${box});`
@@ -47,6 +48,7 @@ function overpassQuery(b: BBox): string {
 
 export async function fetchOsmPlaces(bbox: BBox, limit = 1500): Promise<NormalizedPlace[]> {
   const q = overpassQuery(bbox)
+  let answered = false
   for (const server of OVERPASS_SERVERS) {
     try {
       const r = await fetch(server, {
@@ -61,6 +63,7 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500): Promise<Normaliz
       if (!r.ok) continue
       const d = (await r.json()) as { elements?: any[] }
       const elements = d.elements || []
+      if (d.elements) answered = true
       if (!elements.length) continue
       const out: NormalizedPlace[] = []
       for (const el of elements) {
@@ -68,7 +71,7 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500): Promise<Normaliz
         const lon = el.lon ?? el.center?.lon
         if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue
         const tags = el.tags || {}
-        const amenity = tags.amenity || tags.shop || tags.leisure || tags.tourism || tags.office || ''
+        const amenity = tags.amenity || tags.shop || tags.leisure || tags.tourism || tags.office || tags.railway || tags.highway || ''
         out.push({
           id: `osm:${el.type}:${el.id}`,
           name: tags['name:ru'] || tags.name || 'Без названия',
@@ -92,6 +95,7 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500): Promise<Normaliz
       continue
     }
   }
+  if (!answered) throw new Error("OpenStreetMap временно недоступен")
   return []
 }
 

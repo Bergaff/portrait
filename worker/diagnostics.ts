@@ -88,7 +88,7 @@ export async function diagnosticsPage(env: Env, url: URL): Promise<Response> {
     title: 'Apify (данные о заведениях)',
     status: apifyOk ? 'ok' : 'warn',
     detail: apifyOk
-      ? `Ключ задан, актор ${esc(env.APIFY_ACTOR_ID || 'fRSgBvgbsRB4o7t30')}.`
+      ? `Ключ задан, актор ${esc(env.APIFY_ACTOR_ID || 'nwua9Gu5YrADL7ZDj')}.`
       : 'Ключ не задан: рейтингов, отзывов и статусов «закрыто навсегда» не будет — останется OpenStreetMap.',
     fix: apifyOk
       ? undefined

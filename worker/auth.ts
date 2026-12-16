@@ -200,7 +200,7 @@ export async function handleStatus(env: Env, req: Request): Promise<Response> {
     })
   }
   const supa = await supabaseUser(env, body.access_token || '')
-  const email = (body.email || supa?.email || '').trim()
+  const email = (supa?.email || '').trim()
   const sub = supa?.id || ''
   const plan = await resolvePlan(env, sub, email)
   return json({

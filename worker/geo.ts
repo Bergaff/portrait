@@ -168,7 +168,7 @@ export async function geocodeSearch(
 
   try {
     const r = await fetch(
-      `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=7&lang=ru`,
+      `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=7`,
       { headers: { 'User-Agent': 'QuarterPortrait/2.0' }, signal: AbortSignal.timeout(8000) },
     )
     if (r.ok) {
@@ -176,7 +176,7 @@ export async function geocodeSearch(
       for (const f of d.features || []) {
         const p = f.properties || {}
         const c = f.geometry?.coordinates || [0, 0]
-        const parts = [p.name, p.street, p.city || p.county, p.country].filter(Boolean)
+        const parts = [p.name, [p.street, p.housenumber].filter(Boolean).join(" "), p.city || p.county, p.country].filter(Boolean)
         const display = parts.slice(0, 4).join(', ')
         if (display) results.push({ display_name: display.slice(0, 100), lat: Number(c[1]), lon: Number(c[0]) })
       }

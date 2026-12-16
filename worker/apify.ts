@@ -1,32 +1,11 @@
-/**
- * Apify — основной источник данных о заведениях.
- *
- * Логика:
- *  1. Проверяем наличие снапшота, который ещё «свежий» (см. analyzeCore).
- *  2. Запускаем выбранный актор (по умолчанию — Yandex Maps Scraper v4,
- *     тот же `fRSgBvgbsRB4o7t30`, что был в проекте) с координатами + span.
- *  3. Поллим `/actor-runs/:id` до SUCCEEDED (бюджет времени — ~50 c, чтобы
- *     уложиться в лимит воркера), затем забираем `/datasets/:id/items`.
- *  4. Нормализуем поля: у разных акторов они называются по-разному
- *     (categories/primaryCategory, reviewsCount/reviews/numReviews, ...).
- *  5. Пишем результат в KV (`apify:<hash>`), чтобы отдать повторно даже после
- *     завершения запроса, и чтобы дедуплицировать одновременные запуски.
- *
- * Почему Apify, а не Places API:
- *  - те же данные, что видит человек в Яндекс/Google картах (включая
- *    «закрыто навсегда», рейтинг, число отзывов, иногда часы);
- *  - не нужно вести биллинг Google и привязывать карту;
- *  - один и тот же воркер можно переключить на другой актор (р2/2GIS/Google)
- *    поменяв APIFY_ACTOR_ID в переменных.
- */
-
+// Google Maps Scraper via Apify. Public previews never call this module.
 import type { Env } from './env'
 import { type BBox, bboxAreaKm2 } from './geo'
 import type { NormalizedPlace } from './places'
 
-const DEFAULT_ACTOR = 'fRSgBvgbsRB4o7t30' // Yandex Maps Scraper v4 (как в исходном проекте)
+const DEFAULT_ACTOR = 'nwua9Gu5YrADL7ZDj'
 const RUN_TTL_SEC = 900 // результат запуска живёт 15 минут
-const MAX_WAIT_MS = 48_000
+
 const POLL_MS = 2_500
 
 /** Карта наших категорий в поисковые запросы актора. */
@@ -45,7 +24,7 @@ export const CATEGORY_QUERIES: Record<string, string[]> = {
 }
 
 export function apifyConfigured(env: Env): boolean {
-  return Boolean(env.APIFY_TOKEN)
+  return Boolean(env.APIFY_TOKEN && actorId(env) === DEFAULT_ACTOR)
 }
 
 function actorId(env: Env): string {
@@ -74,10 +53,10 @@ function runKey(bbox: BBox, categories: string[]): string {
 }
 
 async function apifyFetch(env: Env, path: string, init: RequestInit = {}): Promise<Response> {
-  const url = `https://api.apify.com/v2${path}${path.includes('?') ? '&' : '?'}token=${encodeURIComponent(env.APIFY_TOKEN || '')}`
+  const url = `https://api.apify.com/v2${path}`
   return fetch(url, {
     ...init,
-    headers: { accept: 'application/json', ...(init.headers as Record<string, string> | undefined) },
+    headers: { authorization: `Bearer ${env.APIFY_TOKEN}`, accept: 'application/json', ...(init.headers as Record<string, string> | undefined) },
     signal: AbortSignal.timeout(20_000),
   })
 }
@@ -95,30 +74,20 @@ async function startRun(
   env: Env,
   bbox: BBox,
   categories: string[],
+  reviews: boolean,
 ): Promise<{ run: ApifyRun; input: Record<string, unknown>; queries: string[] }> {
-  const spanLat = Math.abs(bbox.north - bbox.south)
-  const spanLon = Math.abs(bbox.east - bbox.west)
-  const centerLat = (bbox.north + bbox.south) / 2
-  const centerLon = (bbox.east + bbox.west) / 2
-
-  const queries = [...new Set(categories.flatMap((c) => CATEGORY_QUERIES[c] || []))].slice(0, 4)
-  if (!queries.length) throw new Error('Categories have no Apify queries')
-
-  // Город намеренно не передаём: ищем строго по координатам и span.
-  // Это важно для Бали — «Ubud» как текстовый запрос уводит актор в чужие точки.
-  const input: Record<string, unknown> = {
-    query: queries,
-    coordinates: `${centerLon.toFixed(6)},${centerLat.toFixed(6)}`,
-    viewportSpan: `${spanLon.toFixed(6)},${spanLat.toFixed(6)}`,
-    maxResults: maxPlaces(env),
-    language: 'ru',
-    includeReviews: false,
-    maxPhotos: 0,
-    maxPosts: 0,
-    enrichBusinessData: false,
+  const queries = categories.map(k => CATEGORY_QUERIES[k]?.[0]).filter(Boolean)
+  if (!queries.length) throw new Error('Empty search')
+  const {west:w,east:e,north:n,south:s} = bbox
+  const input = {
+    searchStringsArray:queries,
+    customGeolocation:{type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]},
+    maxCrawledPlacesPerSearch:Math.max(1,Math.floor(maxPlaces(env)/queries.length)),
+    language:'ru', maxReviews:reviews ? 3 : 0, scrapeReviewsPersonalData:false,
+    maxImages:0, scrapeContacts:false
   }
 
-  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs`, {
+  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=1&timeout=120`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
@@ -145,11 +114,11 @@ async function unstick(env: Env, runId: string): Promise<void> {
 
 async function waitRun(env: Env, initial: ApifyRun): Promise<ApifyRun> {
   let run = initial
-  const deadline = Date.now() + MAX_WAIT_MS
+  const deadline = Date.now() + syncWaitSec(env) * 1000
   while (run.status === 'READY' || run.status === 'RUNNING') {
     if (Date.now() > deadline) {
       await unstick(env, run.id)
-      throw new Error('Apify не успел за отведённое время (запуск отправлен, данные появятся в кеше позже)')
+      throw new Error('Apify не успел за отведённое время)')
     }
     await new Promise((res) => setTimeout(res, POLL_MS))
     const r = await apifyFetch(env, `/actor-runs/${run.id}`)
@@ -269,7 +238,7 @@ export function normalizeApifyItem(raw: unknown): NormalizedPlace | null {
   const categories = Array.isArray(categoriesRaw) ? categoriesRaw.map(String) : []
   const primary = categories[0] || String(categoriesRaw || 'другое')
 
-  const rating = num(pick(r, ['rating', 'score', 'avgRating', 'ratingValue', 'aggregateRating']))
+  const rating = num(pick(r, ['totalScore','rating', 'score', 'avgRating', 'ratingValue', 'aggregateRating']))
   const reviews = num(pick(r, ['reviewsCount', 'reviews', 'numReviews', 'reviewCount', 'reviewCountAll']))
 
   return {
@@ -303,6 +272,8 @@ export type ApifyResult = {
   duration_ms: number
   cached: boolean
   queries: string[]
+  asOf:number
+  excerpts: Record<string,string[]>
   items_rejected: number
 }
 
@@ -312,9 +283,9 @@ export async function fetchApifyPlaces(
   env: Env,
   bbox: BBox,
   categories: string[],
-  opts: { refresh?: boolean } = {},
+  opts: { refresh?: boolean; reviews?:boolean } = {},
 ): Promise<ApifyResult> {
-  const key = `apify:${runKey(bbox, categories)}`
+  const key = `google-v1:${!!opts.reviews}:${maxPlaces(env)}:${runKey(bbox, categories)}`
 
   // Кеш на 20 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
   if (!opts.refresh) {
@@ -322,7 +293,7 @@ export async function fetchApifyPlaces(
     if (cached) {
       try {
         const parsed = JSON.parse(cached) as CachedApify
-        if (Date.now() - parsed.at < 20 * 60_000) {
+        if (Date.now() - parsed.at < RUN_TTL_SEC * 1000) {
           return { ...parsed.result, cached: true }
         }
       } catch {
@@ -332,7 +303,7 @@ export async function fetchApifyPlaces(
   }
 
   const started = Date.now()
-  const { run, queries } = await startRun(env, bbox, categories)
+  const { run, queries } = await startRun(env, bbox, categories, !!opts.reviews)
   const done = await waitRun(env, run)
 
   if (done.status !== 'SUCCEEDED') {
@@ -353,7 +324,15 @@ export async function fetchApifyPlaces(
     places.push(p)
   }
 
+  const excerpts:Record<string,string[]> = {}
+  if (opts.reviews) for (const raw of items) {
+    const p = normalizeApifyItem(raw)
+    const reviews = (raw as {reviews?:{text?:string}[]})?.reviews
+    if (p && seen.has(p.id) && Array.isArray(reviews))
+      excerpts[p.id] = reviews.slice(0,3).map(r=>String(r?.text||'').slice(0,240)).filter(Boolean)
+  }
   const result: ApifyResult = {
+    excerpts, asOf:Date.now(),
     places,
     run_id: done.id,
     actor_id: actorId(env),

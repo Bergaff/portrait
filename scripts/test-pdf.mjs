@@ -30,6 +30,7 @@ const dom = new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g, ''), {
   runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://atlas.test/', virtualConsole: vc,
 })
 const { window } = dom
+window.TextEncoder = TextEncoder
 const d = window.document
 
 const bounds = () => ({ getNorth: () => 1, getSouth: () => 0, getEast: () => 1, getWest: () => 0, isValid: () => true })
