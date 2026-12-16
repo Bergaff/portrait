@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Atlas · Район перед арендой</title>
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=29">
-    <link rel="stylesheet" href="/css/theme-print.css?v=29">
+    <link rel="stylesheet" href="/css/style.css?v=33">
+    <link rel="stylesheet" href="/css/theme-print.css?v=33">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -43,7 +43,7 @@
                 </button>
                 <div class="search-box">
                     <span class="search-icon" data-icon="search"></span>
-                    <input type="text" id="search-input" aria-label="Адрес квартиры" placeholder="Введите адрес квартиры" class="search-input" autocomplete="new-password" name="unique_search_id_8829">
+                    <input type="text" id="search-input" aria-label="Адрес квартиры" placeholder="Найти адрес дома или работы" class="search-input" autocomplete="new-password" name="unique_search_id_8829">
                     <div id="search-results"></div>
                 </div>
                 <button id="theme-toggle" onclick="toggleTheme()" title="Тема" aria-label="Тема">
@@ -71,7 +71,10 @@
                 <!-- Один блок на всё управление картой: зум, область, правка,
                      удаление. Кнопки собираются в buildMapControls(), чтобы
                      не дублировать разметку и держать подсветку режима. -->
-                <div class="map-controls" id="map-controls" role="toolbar" aria-label="Управление картой"></div>
+                <details class="map-controls" id="map-tools">
+                    <summary title="Инструменты карты" aria-label="Инструменты карты"><span data-icon="layers"></span></summary>
+                    <div id="map-controls" role="toolbar" aria-label="Управление картой"></div>
+                </details>
                 <div id="map-legend">
                     <p class="legend-title">Плотность мест</p>
                     <div class="legend-items">
@@ -90,7 +93,8 @@
                 <section id="rent" aria-label="Обзор для арендатора">
                     <div class="rent-label">ПЕРЕД АРЕНДОЙ</div>
                     <h2 id="rent-title">Как здесь живётся?</h2>
-                    <p id="rent-note" role="status">Введите адрес квартиры или выберите точку на карте. Посмотрите, что рядом и о чём спросить на просмотре.</p>
+                    <p id="rent-note" role="status">Нажмите на карту или найдите адрес. Выберите «Дом» для обзора района или «Работа» для сравнения расстояний.</p>
+                    <div id="work-info"></div>
                     <div id="rent-controls" hidden>
                         <label>Радиус <select id="rent-radius"><option value="400">400 м</option><option value="800" selected>800 м</option><option value="1200">1,2 км</option></select></label>
                         <button id="rent-save" disabled>Сравнить</button>
@@ -200,14 +204,16 @@
                 <button class="btn-social" id="auth-telegram" onclick="loginTelegram()">
                     <span class="social-mark">TG</span>
                     <span class="social-text">Telegram</span>
-                    <span class="social-note" id="auth-telegram-note">бот не настроен</span>
+                    <span class="social-note" id="auth-telegram-note">Вход через бота</span>
                 </button>
-                <button class="btn-social" id="auth-yandex" onclick="loginOAuth('yandex')">
-                    <span class="social-mark">Я</span>
-                    <span class="social-text">Яндекс</span>
-                    <span class="social-note" id="auth-yandex-note">почта на Яндексе</span>
+                <button class="btn-social" id="auth-google" onclick="socialLogin('google')">
+                    <span class="social-mark">G</span><span class="social-text">Google</span>
+                    <span class="social-note">Gmail</span>
                 </button>
-                <button class="btn-social" id="auth-mailru" onclick="loginOAuth('mailru')">
+                <button class="btn-social" id="auth-x" onclick="socialLogin('x')">
+                    <span class="social-mark">X</span><span class="social-text">X (Twitter)</span>
+                </button>
+                <button class="btn-social" id="auth-mailru" style="display:none" onclick="loginOAuth('mailru')">
                     <span class="social-mark">@</span>
                     <span class="social-text">Mail.ru</span>
                     <span class="social-note" id="auth-mailru-note">почта на Mail.ru</span>
@@ -309,9 +315,9 @@
             <button class="modal-close" onclick="toggleHelp()">×</button>
             <h2>Как пользоваться</h2>
             <p style="text-align:left;line-height:1.6;">
-                Выберите область на карте: многоугольником или прямоугольником<br>
-                в левом нижнем углу карты. Затем нажмите <b>Анализ</b>.<br><br>
-                Вы можете изменить точки области или удалить неудачную через меню редактирования.
+                Введите адрес или нажмите на карту. Выберите «Дом» для обзора или «Работа» для расчёта расстояния по прямой.
+                Радиус можно изменить в панели района.<br><br>
+                Для ручного выделения откройте «Инструменты карты» в левом верхнем углу.
             </p>
         </div>
     </div>
@@ -337,8 +343,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=31"></script>
-<script src="/js/rent.js?v=29"></script>
+<script src="/js/app.js?v=33"></script>
+<script src="/js/rent.js?v=33"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

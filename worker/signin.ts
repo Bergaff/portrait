@@ -1,5 +1,5 @@
 /**
- * Вход в три шага: Telegram, Яндекс и Mail.ru.
+ * Вход в три шага: Telegram и Mail.ru.
  *
  * Почему отдельный модуль, а не Supabase OAuth: провайдеры здесь проверяются
  * на сервере, а аккаунт живёт в нашем KV. Supabase нужен был только как
@@ -17,7 +17,6 @@
  * Секреты живут только на сервере:
  *   TELEGRAM_BOT_TOKEN    — токен бота из @BotFather
  *   TELEGRAM_BOT_NAME     — имя бота без @, для виджета
- *   YANDEX_CLIENT_ID / YANDEX_CLIENT_SECRET
  *   MAILRU_CLIENT_ID / MAILRU_CLIENT_SECRET
  */
 
@@ -25,12 +24,12 @@ import type { Env } from './env'
 import { readSessionToken, signToken } from './auth'
 import { fail, json } from './http'
 
-export type Provider = 'telegram' | 'yandex' | 'mailru'
+export type Provider = 'telegram' | 'mailru'
 
 export type Account = {
   id: string
   provider: Provider
-  /** Стабильный идентификатор у провайдера: telegram id, id Яндекса и т.д. */
+  /** Стабильный идентификатор у провайдера: например Telegram ID. */
   external_id: string
   email: string
   name: string
@@ -156,11 +155,7 @@ export async function signinConfig(env: Env, origin: string): Promise<Response> 
       telegram: {
         bot: env.TELEGRAM_BOT_NAME || '',
         callback: `${origin}/api/auth/telegram/callback`,
-        ready: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_NAME),
-      },
-      yandex: {
-        authorize: `${origin}/api/auth/yandex/start`,
-        ready: Boolean(env.YANDEX_CLIENT_ID && env.YANDEX_CLIENT_SECRET),
+        ready: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_NAME && env.SUPABASE_SERVICE_KEY && env.PORTRAIT_KV),
       },
       mailru: {
         authorize: `${origin}/api/auth/mailru/start`,
@@ -230,27 +225,12 @@ export async function verifyTelegram(env: Env, params: URLSearchParams): Promise
 }
 
 /* -------------------------------------------------------------------------
-   Яндекс и Mail.ru: обычный OAuth с кодом обмена
+   Mail.ru: обычный OAuth с кодом обмена
    ------------------------------------------------------------------------- */
 
 export async function startOAuth(env: Env, provider: Provider, origin: string): Promise<Response> {
   const state = await putState(env, provider)
   const redirect = `${origin}/api/auth/${provider}/callback`
-
-  if (provider === 'yandex') {
-    if (!env.YANDEX_CLIENT_ID) return fail(503, 'YANDEX_CLIENT_ID не задан')
-    const url =
-      'https://oauth.yandex.ru/authorize?' +
-      new URLSearchParams({
-        response_type: 'code',
-        client_id: env.YANDEX_CLIENT_ID,
-        redirect_uri: redirect,
-        state,
-        // Почта нужна для отчёта и связи, без неё вход бессмысленен.
-        scope: 'login:email login:info',
-      }).toString()
-    return redirectTo(url)
-  }
 
   if (!env.MAILRU_CLIENT_ID) return fail(503, 'MAILRU_CLIENT_ID не задан')
   const url =
@@ -270,49 +250,6 @@ function redirectTo(url: string): Response {
 }
 
 type Profile = { externalId: string; email: string; name: string; username?: string; avatar?: string }
-
-async function yandexProfile(env: Env, code: string, redirect: string): Promise<Profile | null> {
-  if (!env.YANDEX_CLIENT_ID || !env.YANDEX_CLIENT_SECRET) return null
-  const tokenRes = await fetch('https://oauth.yandex.ru/token', {
-    method: 'POST',
-    headers: { 'content-type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code,
-      client_id: env.YANDEX_CLIENT_ID,
-      client_secret: env.YANDEX_CLIENT_SECRET,
-      redirect_uri: redirect,
-    }).toString(),
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!tokenRes.ok) return null
-  const token = (await tokenRes.json()) as { access_token?: string }
-  if (!token.access_token) return null
-
-  const infoRes = await fetch('https://login.yandex.ru/info?format=json', {
-    headers: { authorization: `OAuth ${token.access_token}` },
-    signal: AbortSignal.timeout(8000),
-  })
-  if (!infoRes.ok) return null
-  const info = (await infoRes.json()) as {
-    id?: string
-    login?: string
-    display_name?: string
-    real_name?: string
-    default_email?: string
-    emails?: string[]
-    default_avatar_id?: string
-  }
-  if (!info.id) return null
-  const email = info.default_email || info.emails?.[0] || ''
-  return {
-    externalId: info.id,
-    email,
-    name: info.display_name || info.real_name || info.login || '',
-    username: info.login,
-    avatar: info.default_avatar_id ? `https://avatars.yandex.net/get-yapic/${info.default_avatar_id}/islands-200` : '',
-  }
-}
 
 async function mailruProfile(env: Env, code: string, redirect: string): Promise<Profile | null> {
   if (!env.MAILRU_CLIENT_ID || !env.MAILRU_CLIENT_SECRET) return null
@@ -367,7 +304,7 @@ export async function oauthCallback(env: Env, provider: Provider, url: URL): Pro
   const redirect = `${origin}/api/auth/${provider}/callback`
   let profile: Profile | null = null
   try {
-    profile = provider === 'yandex' ? await yandexProfile(env, code, redirect) : await mailruProfile(env, code, redirect)
+    profile = await mailruProfile(env, code, redirect)
   } catch {
     /* Провайдер недоступен: это не ошибка сайта, поэтому возвращаем человека
        на главную с понятным текстом, а не показываем 500. */
@@ -394,6 +331,7 @@ export async function oauthCallback(env: Env, provider: Provider, url: URL): Pro
 }
 
 export async function telegramCallback(env: Env, url: URL): Promise<Response> {
+  if (!env.SUPABASE_SERVICE_KEY || !env.PORTRAIT_KV) return back(url.origin,'Вход Telegram пока не настроен')
   const account = await verifyTelegram(env, url.searchParams)
   if (!account) return back(url.origin, 'подпись Telegram не совпала, попробуйте ещё раз')
   return finish(env, account, url.origin)
@@ -421,6 +359,7 @@ export async function signinMe(env: Env, req: Request): Promise<Response> {
   if (!account) return json({ signed_in: false })
   return json({
     signed_in: true,
+    id: account.id,
     provider: account.provider,
     name: account.name,
     email: account.email,

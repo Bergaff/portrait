@@ -155,7 +155,7 @@ window.confirmCity = function() {
     map.setView([detectedLat, detectedLon], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("Можно также выделить район кругом, прямоугольником или многоугольником.");
+    addBotMessage("Выберите точку на карте и назначьте её домом или работой.");
 };
 
 window.skipCity = function() {
@@ -165,7 +165,7 @@ window.skipCity = function() {
     map.setView([55.7558, 37.6173], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("Можно также выделить район кругом, прямоугольником или многоугольником.");
+    addBotMessage("Выберите точку на карте и назначьте её домом или работой.");
 };
 
 window.searchAndGoCity = async function() {
@@ -216,13 +216,14 @@ const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { detectSessionInUrl: true, flowType: 'pkce', persistSession: true, autoRefreshToken: true }
 });
 let currentUser = null;
+let telegramAccount = null;
 let userStats = { requests: 0 };
 
 async function initAuth() {
     try {
         const { data: { session } } = await supabaseClient.auth.getSession();
         if (session) { currentUser = session.user; updateAuthUI(); loadUserStats(); }
-        else { updateAuthUILoggedOut(); }
+        else if (!currentUser) { updateAuthUILoggedOut(); }
     } catch (e) {
         console.warn("Supabase недоступен:", e);
         updateAuthUILoggedOut();
@@ -237,7 +238,7 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
         currentUser = session.user; updateAuthUI();
         document.getElementById("auth-modal").style.display = "none";
         loadUserStats();
-    } else { currentUser = null; updateAuthUILoggedOut(); }
+    } else if (!currentUser?.serverSession) { currentUser = null; updateAuthUILoggedOut(); }
 });
 initAuth();
 
@@ -246,6 +247,9 @@ function isUserPro() {
 }
 
 function updateAuthUI() {
+    const label = document.getElementById("user-provider");
+    const provider = currentUser.app_metadata?.provider;
+    if (label) label.textContent = currentUser.name || ({google:"Google",x:"X",telegram:"Telegram",mailru:"Mail.ru"})[provider] || "Профиль";
     document.getElementById("auth-btn").style.display = "none";
     document.getElementById("user-info").style.display = "flex";
     updateChatInputState();
@@ -275,19 +279,19 @@ function updateChatInputState() {
 }
 async function socialLogin(provider) {
     showAuthError("Открываем " + provider + "...");
+    if (!["google","x"].includes(provider)) return;
     const { error } = await supabaseClient.auth.signInWithOAuth({
-        provider, options: { redirectTo: window.location.origin }
+        provider, options: { redirectTo: window.location.origin + "/" }
     });
     if (error) showAuthError(error.message);
 }
 
-// ========== ВХОД: TELEGRAM, ЯНДЕКС, MAIL.RU ==========
+// ========== ВХОД: TELEGRAM, GOOGLE, X ==========
 /* Секреты провайдеров лежат только на сервере, поэтому браузер не собирает
    адреса авторизации сам: он спрашивает конфиг у /api/auth/config и уходит
    на серверный адрес. После возврата сервер ставит HttpOnly cookie, а
    страница получает профиль через /api/auth/me. */
 let authConfig = null;
-let telegramAccount = null;
 
 async function loadAuthConfig() {
     if (authConfig) return authConfig;
@@ -295,7 +299,7 @@ async function loadAuthConfig() {
         const r = await fetch("/api/auth/config");
         authConfig = await r.json();
     } catch (e) {
-        authConfig = { telegram: { ready: false }, yandex: { ready: false }, mailru: { ready: false } };
+        authConfig = { telegram: { ready: false }, mailru: { ready: false } };
     }
     return authConfig;
 }
@@ -324,7 +328,7 @@ function loginTelegram() {
     script.setAttribute("data-size", "medium");
     script.setAttribute("data-userpic", "false");
     script.setAttribute("data-auth-url", window.location.origin + "/api/auth/telegram/callback");
-    script.setAttribute("data-request-access", "write");
+
     slot.appendChild(script);
     showAuthError("Подтвердите вход в Telegram");
 }
@@ -334,15 +338,15 @@ async function renderAuthProviders() {
     const cfg = await loadAuthConfig();
     const notes = {
         telegram: document.getElementById("auth-telegram-note"),
-        yandex: document.getElementById("auth-yandex-note"),
         mailru: document.getElementById("auth-mailru-note"),
     };
-    ["telegram", "yandex", "mailru"].forEach((key) => {
+    ["telegram", "mailru"].forEach((key) => {
         const btn = document.getElementById("auth-" + key);
         const ready = cfg[key] && cfg[key].ready;
         if (btn) {
             btn.classList.toggle("is-off", !ready);
             btn.disabled = !ready;
+            if (key === "mailru") btn.style.display = ready ? "" : "none";
         }
         if (notes[key] && !ready) notes[key].textContent = "не настроен";
     });
@@ -355,6 +359,12 @@ async function loadServerAccount() {
         const d = await r.json();
         if (!d || !d.signed_in) { telegramAccount = null; return null; }
         telegramAccount = d;
+        if (d.id && (!currentUser || currentUser.serverSession)) {
+            const changed = currentUser?.id !== d.id;
+            currentUser = {...d, serverSession:true, app_metadata:{provider:d.provider}};
+            updateAuthUI();
+            if (changed) loadUserStats();
+        }
         return d;
     } catch (e) {
         return null;
@@ -391,16 +401,18 @@ function processOAuthCallback() {
     }
 
     if (error) {
+        document.getElementById("auth-modal").style.display = "flex";
         showAuthError("Ошибка: " + error);
         window.history.replaceState({}, document.title, window.location.pathname);
         return;
     }
 
-    /* Вход через Яндекс, Mail.ru и Telegram завершает сервер: он проверяет
+    /* Вход через Mail.ru и Telegram завершает сервер: он проверяет
        подпись и ставит cookie, а сюда возвращает только результат в адресе.
        Поэтому клиенту остаётся показать сообщение или приветствие. */
     var authError = sp.get("auth_error");
     if (authError) {
+        document.getElementById("auth-modal").style.display = "flex";
         showAuthError("Вход не удался: " + authError);
         window.history.replaceState({}, document.title, window.location.pathname);
         return;
@@ -411,8 +423,8 @@ function processOAuthCallback() {
         loadServerAccount().then(function (acc) {
             if (!acc) return;
             addBotMessage((acc.name ? acc.name + ", " : "") + "вход выполнен через " +
-                (acc.provider === "telegram" ? "Telegram" : acc.provider === "yandex" ? "Яндекс" : "Mail.ru") +
-                ". История анализов и зоны теперь сохраняются в аккаунте.");
+                (acc.provider === "telegram" ? "Telegram" : "Mail.ru") +
+                ". История анализов доступна в этом браузере.");
         });
     }
 }
@@ -937,6 +949,10 @@ function buildMapControls() {
     const exportBtn = document.getElementById("export-png")
         ? '<button class="map-tool-btn" id="tool-export" title="Скачать карту картинкой" aria-label="Скачать карту" data-icon="download" onclick="exportMapPng()"></button>'
         : '';
+    const tools = document.getElementById("map-tools");
+    if (tools) tools.addEventListener("keydown", event => {
+        if (event.key === "Escape") { tools.open = false; tools.querySelector("summary").focus(); }
+    });
     host.innerHTML =
         '<div class="mc-group">' +
             '<button class="map-tool-btn" id="tool-zoom-in" title="Приблизить" aria-label="Приблизить" onclick="mapZoom(1)">+</button>' +
@@ -1860,7 +1876,7 @@ function initCity() {
         map.setView([d.lat, d.lon], 13);
         markCityChosen();
         document.getElementById("city-modal").style.display = "none";
-        const msg = "Можно также выделить район кругом, прямоугольником или многоугольником.";
+        const msg = "Выберите точку на карте и назначьте её домом или работой.";
         addBotMessage(msg);
         return;
     }
@@ -1904,7 +1920,7 @@ function skipToMoscow() {
     markCityChosen();
     map.setView([55.7558, 37.6173], 13);
     document.getElementById("city-modal").style.display = "none";
-    addBotMessage("Можно также выделить район кругом, прямоугольником или многоугольником.");
+    addBotMessage("Выберите точку на карте и назначьте её домом или работой.");
 }
 
 function showCityConfirm(c, lat, lon) {
@@ -1946,7 +1962,7 @@ document.getElementById("search-input").addEventListener("input", e => {
                 div.textContent = item.display_name.substring(0, 70);
                 div.onclick = () => {
                     document.querySelector(".search-box").classList.remove("search-open");
-                    selectRental(+item.lat, +item.lon, item.display_name);
+                    choosePoint(+item.lat, +item.lon, item.display_name, true);
                     resultsContainer.innerHTML = "";
                     document.getElementById("search-input").value = item.display_name.substring(0, 50);
                 };
@@ -3526,6 +3542,7 @@ function currentPaidRun() {
 }
 async function atlasAuthHeaders() {
         const headers = {"Content-Type":"application/json"};
+        if (currentUser?.serverSession) return headers;
         const session = (await supabaseClient?.auth.getSession())?.data?.session;
         if (session?.access_token) {
             const auth = await fetch("/api/auth/session", {method:"POST",headers,body:JSON.stringify({access_token:session.access_token})});
@@ -4000,18 +4017,7 @@ setTimeout(() => {
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана
     try { processOAuthCallback(); } catch(e) { console.warn(e); }
     renderAuthProviders();
-    loadServerAccount().then(function (acc) {
-        if (!acc) return;
-        // Вход через нашего провайдера: показываем профиль вместо кнопки «Войти».
-        const btn = document.getElementById("auth-btn");
-        const info = document.getElementById("user-info");
-        if (btn) btn.style.display = "none";
-        if (info) {
-            info.style.display = "flex";
-            const label = document.getElementById("user-provider");
-            if (label) label.textContent = (acc.name || acc.email || acc.provider);
-        }
-    });
+    loadServerAccount();
 }, 100);
 
 

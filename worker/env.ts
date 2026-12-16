@@ -44,8 +44,6 @@ export interface Env {
   MAILRU_SECRET?: string
   /** Секрет Mail.ru для обмена кода; MAILRU_SECRET остаётся для старого пути */
   MAILRU_CLIENT_SECRET?: string
-  YANDEX_CLIENT_ID?: string
-  YANDEX_CLIENT_SECRET?: string
   /** Токен бота из @BotFather: только им проверяется подпись Telegram */
   TELEGRAM_BOT_TOKEN?: string
   /** Адрес Overpass для границ районов; по умолчанию публичный overpass-api.de */

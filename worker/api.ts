@@ -736,7 +736,7 @@ export async function handleApi(
   if (path === '/api/auth/session' && method === 'POST') return handleSession(env, req)
   if (path === '/api/auth/trial' && method === 'POST') return handleTrial(env, req)
 
-  // --- вход через Telegram, Яндекс и Mail.ru ---
+  // --- вход через Telegram и Mail.ru ---
   /* Адреса возврата от провайдеров должны существовать, поэтому они отдаются
      здесь, а не уходят в статику: у SPA-фолбэка они вернули бы index.html. */
   if (path === '/api/auth/config') return signinConfig(env, url.origin)
@@ -747,9 +747,7 @@ export async function handleApi(
       headers: { 'set-cookie': clearSessionCookie(), 'cache-control': 'no-store' },
     })
   }
-  if (path === '/api/auth/yandex/start') return startOAuth(env, 'yandex', url.origin)
   if (path === '/api/auth/mailru/start') return startOAuth(env, 'mailru', url.origin)
-  if (path === '/api/auth/yandex/callback') return oauthCallback(env, 'yandex', url)
   if (path === '/api/auth/mailru/callback') return oauthCallback(env, 'mailru', url)
   if (path === '/api/auth/telegram/callback') return telegramCallback(env, url)
 

@@ -1919,3 +1919,19 @@ body[data-theme="light"] .modal-bg { background: rgba(36, 35, 33, 0.45); }
 .neighbor-row:last-child { border-bottom: none; }
 .neighbor-name { color: var(--foreground); }
 .neighbor-meta { color: var(--muted-fg); font-size: 10px; white-space: nowrap; }
+
+/* Only the tool switch is visible when choosing an address. */
+#map-tools { display:block; max-height:calc(100% - 32px); overflow:auto; }
+#map-tools summary { display:grid; place-items:center; width:40px; height:40px;
+  cursor:pointer; background:var(--background); border:1px solid var(--border); list-style:none; }
+#map-tools summary::-webkit-details-marker { display:none }
+#map-tools[open] summary { color:var(--primary) }
+#map-tools:not([open]) #map-controls { display:none }
+#map-controls { display:grid; gap:6px; margin-top:6px }
+#map-controls .map-tool-btn { width:38px; height:38px }
+.point-choice { display:grid; grid-template-columns:1fr 1fr; gap:8px; min-width:182px }
+.point-choice strong { grid-column:1/-1; overflow-wrap:anywhere; padding-right:8px }
+.point-choice button { background:var(--card); color:var(--foreground); padding:12px; font:15px system-ui; border:1px solid var(--primary); cursor:pointer }
+.point-choice button:first-of-type { background:var(--primary); color:var(--primary-foreground) }
+#work-info:not(:empty) { padding:10px 0; margin-bottom:12px; border-block:1px solid var(--border); overflow-wrap:anywhere }
+#work-info button { margin-top:6px }

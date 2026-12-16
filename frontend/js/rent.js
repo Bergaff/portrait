@@ -1,6 +1,6 @@
 // Address selection shares the existing circle, report and district workflows.
 const rentEl = key => document.getElementById(key);
-let rental, sunRay, housePin;
+let rental, sunRay, housePin, workplace, workPin, commuteLine;
 const comparisons = [];
 const needs = {
     "Продукты": ["supermarket","convenience","greengrocer"],
@@ -13,6 +13,7 @@ const needs = {
 
 function resetRental() {
     rental = null;
+    updateCommute();
     [housePin,sunRay].forEach(layer => { if (layer) map.removeLayer(layer); });
     rentEl("rent-controls").hidden = true;
     rentEl("rent-title").textContent = "Как здесь живётся?";
@@ -24,7 +25,7 @@ function selectRental(lat,lon,name) {
     clearAreaLayers();
     const radius = Number(rentEl("rent-radius").value);
     const center = L.latLng(lat,lon);
-    const layer = L.circle(center,{radius,color:"#cd815d",weight:2,fillOpacity:.07});
+    const layer = L.circle(center,{radius,color:"#cd815d",weight:2,interactive:false,fillOpacity:.07});
     drawnItems.addLayer(layer);
     const b = layer.getBounds();
     Object.assign(state,{drawnLayer:layer,areaShape:"circle",circle:{lat,lon,radius},
@@ -34,6 +35,8 @@ function selectRental(lat,lon,name) {
     for (const id of ["scores-panel","report-btn","quick-questions"]) rentEl(id).style.display="none";
     rental = {lat,lon,name,radius,center,bbox:state.bbox};
     housePin = L.circleMarker(center,{radius:7,color:"#fff",fillColor:"#b75532",fillOpacity:1}).addTo(map);
+    housePin.bindTooltip("Дом",{permanent:true,direction:"top"});
+    updateCommute();
     map.fitBounds(b,{padding:[22,22]});
     rentEl("rent-title").textContent = name.split(",").slice(0,2).join(",");
     rentEl("rent-note").textContent = "Ищем места рядом с домом…";
@@ -98,6 +101,11 @@ function drawComparison() {
         row.insertCell().textContent = key;
         comparisons.forEach(p=>row.insertCell().textContent=p.rows[key]);
     }
+    if (workplace) {
+        const row = table.insertRow();
+        row.insertCell().textContent="До работы по прямой";
+        comparisons.forEach(p=>row.insertCell().textContent=distanceToWork(p));
+    }
     box.append(table);
 }
 rentEl("rent-radius").onchange = () => {
@@ -105,10 +113,71 @@ rentEl("rent-radius").onchange = () => {
 };
 drawnItems.on("layerremove",e=>{ if (rental && e.layer === state.drawnLayer) resetRental(); });
 map.on("draw:edited",resetRental);
+function distanceToWork(home) {
+    const meters = home.center.distanceTo(workplace.center);
+    return meters < 1000 ? Math.round(meters)+" м" : (meters/1000).toLocaleString("ru",{maximumFractionDigits:1})+" км";
+}
+
+function updateCommute() {
+    if (commuteLine) map.removeLayer(commuteLine);
+    const info = rentEl("work-info");
+    info.replaceChildren();
+    if (workplace) {
+        const clear = document.createElement("button");
+        clear.textContent = "Убрать работу";
+        clear.onclick = () => {
+            map.removeLayer(workPin);
+            workplace = null;
+            updateCommute();
+        };
+        info.append("Работа · "+workplace.name, document.createElement("br"));
+        if (rental) {
+            commuteLine = L.polyline([rental.center,workplace.center],{
+                color:"#94bcb2",weight:2,dashArray:"5 7",interactive:false
+            }).addTo(map);
+            info.append("До работы по прямой · "+distanceToWork(rental),document.createElement("br"));
+        } else info.append("Теперь выберите дом.", document.createElement("br"));
+        info.append(clear);
+    }
+    drawComparison();
+}
+
+function choosePoint(lat,lon,name,search=false) {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const center = L.latLng(lat,lon);
+    if (search) map.setView(center,16,{animate:false});
+    const box = document.createElement("div");
+    box.className = "point-choice";
+    const title = document.createElement("strong");
+    title.textContent = name;
+    box.append(title);
+    for(const role of ["Дом","Работа"]) {
+        const button = document.createElement("button");
+        button.textContent = role;
+        button.onclick = () => {
+            map.closePopup();
+            if (role==="Дом") {
+                rentEl("search-input").value=name;
+                selectRental(lat,lon,name);
+            } else {
+                if (workPin) map.removeLayer(workPin);
+                workplace = {name,center};
+                workPin = L.circleMarker(center,{radius:7,color:"#fff",fillColor:"#39786c",fillOpacity:1})
+                    .bindTooltip("Работа",{permanent:true,direction:"top"}).addTo(map);
+                rentEl("search-input").value=rental?.name || "";
+                updateCommute();
+                if (rental) map.fitBounds(L.latLngBounds([rental.center,center]),{padding:[50,96],maxZoom:16});
+                if (isMobile()) openMobileChat();
+            }
+        };
+        box.append(button);
+    }
+    L.popup({maxWidth:245,autoPanPaddingTopLeft:[32,110]}).setLatLng(center).setContent(box).openOn(map);
+}
 map.on("click",e=>{
-    if (activeTool || circleState || state.drawnLayer || e.originalEvent?.target !== map.getContainer()) return;
+    if (activeTool || circleState || (state.drawnLayer && !rental) || e.originalEvent?.target !== map.getContainer()) return;
     const {lat,lng} = e.latlng;
-    selectRental(lat,lng,lat.toFixed(5)+" / "+lng.toFixed(5));
+    choosePoint(lat,lng,lat.toFixed(5)+" / "+lng.toFixed(5));
 });
 rentEl("mobile-handle").onkeydown = e=>{ if (e.key==="Enter") openMobileChat(); };
 
