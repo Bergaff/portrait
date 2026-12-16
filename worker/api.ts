@@ -180,7 +180,7 @@ async function analyzeCore(
   }
   if (!places.length) {
     source = 'osm'
-    places = await fetchOsmPlaces(bbox)
+    places = await fetchOsmPlaces(bbox, 1500, env.OVERPASS_URL)
     coverage = `OpenStreetMap (бесплатно). ${places.length} объектов; рейтинги и статусы недоступны — для них нужен ключ Google Places.`
   }
 

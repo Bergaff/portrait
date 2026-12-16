@@ -1935,3 +1935,34 @@ body[data-theme="light"] .modal-bg { background: rgba(36, 35, 33, 0.45); }
 .point-choice button:first-of-type { background:var(--primary); color:var(--primary-foreground) }
 #work-info:not(:empty) { padding:10px 0; margin-bottom:12px; border-block:1px solid var(--border); overflow-wrap:anywhere }
 #work-info button { margin-top:6px }
+
+#map-tools:not(.tools-enabled) { display:none }
+#mobile-body { flex-basis:auto !important; min-height:0 }
+#mobile-body > *, #sidebar > * { flex-shrink:0 }
+#sidebar > #chat-section { flex:1 0 320px; min-height:320px }
+#chat-messages > .message { flex-shrink:0 }
+
+.score-overall.combined-card {
+    background:#e99a75 !important;
+    color:#24150f !important;
+}
+body[data-theme="light"] .score-overall.combined-card { background:#ffc29f !important }
+.combined-card .combined-col :is(.score-big,.score-label,.score-of,.score-sub,.btn-density-details) {
+    color:#24150f;
+    opacity:1;
+    font-weight:600;
+}
+.combined-card .score-sub, .combined-card .score-label { font-size:12px; line-height:17px }
+.combined-card .combined-divider { background:#24150f55 }
+.combined-card .btn-density-details { font-size:11px; text-decoration:underline; text-underline-offset:3px }
+#rent-note button { color:inherit; text-decoration:underline; cursor:pointer; padding:4px; background:none; border:none }
+.loading-dots i { display:inline-block; font-weight:bold }
+@media (prefers-reduced-motion:no-preference) {
+    .loading-dots i { animation:loading-dot 1.2s ease-in-out infinite }
+    .loading-dots i:nth-child(2) { animation-delay:.15s }
+    .loading-dots i:nth-child(3) { animation-delay:.3s }
+    @keyframes loading-dot {
+        0%,60%,100% { opacity:.4; transform:translateY(0) }
+        30% { opacity:1; transform:translateY(-3px) }
+    }
+}

@@ -46,6 +46,7 @@ global.fetch = async (target,init) => {
       {center:{lat:52.203,lon:21},tags:{name:'ЖК Тест',landuse:'residential'}},
       {lat:53,lon:21,tags:{name:'Too far',place:'quarter'}}
     ]})
+    if (url.includes('overpass-api.de')) return Response.json({remark:'runtime error: timeout',elements:[]})
     if (query.includes(']();')) return new Response(null,{status:400})
     return Response.json({elements:[{id:1,type:'node',lat:52.2,lon:21,tags:{highway:'bus_stop'}}]})
   }
@@ -73,6 +74,7 @@ for (let i=0;i<2;i++) {
   assert.equal(preview.source,'osm')
   assert.deepEqual(preview.organizations[0].types,['bus_stop'])
 }
+assert(requests.some(url=>url.includes('overpass.kumi.systems')))
 assert(!requests.some(url=>/apify.com|places.googleapis/.test(url)))
 const {token} = await (await post('auth/session',{access_token:'test'})).json()
 assert(token)

@@ -3461,7 +3461,10 @@ async function runAnalysis(mode) {
     await runFreeAnalysis(checked);
 }
 
+let previewRequest;
 async function runFreeAnalysis(categories, opts) {
+    previewRequest?.abort();
+    const request = previewRequest = new AbortController();
     const requestedArea = state.bbox;
     const forceRefresh = !!(opts && opts.refresh);
     const btn = document.getElementById("analyze-btn");
@@ -3473,19 +3476,17 @@ async function runFreeAnalysis(categories, opts) {
         paintSvgIcons();
     }
     if (runBtn) runBtn.disabled = true;
-    addBotMessage(forceRefresh ? "Запрашиваю свежие данные..." : "Загружаю данные о заведениях...");
-    addLoading();
+    const loading = addLoading(forceRefresh ? "Запрашиваю свежие данные" : "Загружаю данные о заведениях");
     try {
         const r = await fetch("/api/analyze" + (forceRefresh ? "?refresh=1" : ""), {
+            signal: request.signal,
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(Object.assign(areaBody(), { categories: state.lastCategories || [] }))
         });
-        let data;
-        try { data = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
-        removeLoading();
-        if (requestedArea !== state.bbox) return;
+        const data = await safeJson(r);
+        if (request !== previewRequest || requestedArea !== state.bbox) return;
+        loading.remove();
         if (!r.ok) { addBotMessage((data.error || data.detail || ("Ошибка " + r.status))); return; }
         if (data.error) { addBotMessage(data.error); return; }
         state.reportCache = null;
@@ -3524,9 +3525,12 @@ async function runFreeAnalysis(categories, opts) {
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
         document.getElementById("quick-questions").style.display = "flex";
-    } catch (e) { removeLoading(); addBotMessage("Ошибка: " + e.message); }
-    finally {
-        removeLoading();
+    } catch (e) {
+        if (request === previewRequest && requestedArea === state.bbox) addBotMessage("Ошибка: " + e.message);
+    } finally {
+        loading.remove();
+        if (request !== previewRequest) return;
+        previewRequest = null;
         if (btn) {
             btn.disabled = false;
             btn.innerHTML = '<span data-icon="activity"></span> Обзор района <span class="btn-tag tag-free">FREE</span>';
@@ -3700,13 +3704,23 @@ function addUserMessage(t) {
     c.scrollTop = c.scrollHeight;
 }
 
-function addLoading() {
+function loadingText(el, label) {
+    const dots = document.createElement("span");
+    dots.className = "loading-dots";
+    dots.setAttribute("aria-hidden", "true");
+    dots.innerHTML = "<i>.</i><i>.</i><i>.</i>";
+    el.replaceChildren(label, dots);
+}
+
+function addLoading(label = "Собираю данные") {
     removeLoading();
     const c = document.getElementById("chat-messages");
     const d = document.createElement("div");
     d.className = "message msg-loading"; d.id = "loading-msg";
-    d.textContent = "Собираю данные";
+    d.setAttribute("role", "status");
+    loadingText(d, label);
     c.appendChild(d); c.scrollTop = c.scrollHeight;
+    return d;
 }
 
 function removeLoading() { const el = document.getElementById("loading-msg"); if (el) el.remove(); }

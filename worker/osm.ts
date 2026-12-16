@@ -36,20 +36,20 @@ function osmCategory(amenity: string): string {
 /** Overpass QL для bbox. */
 function overpassQuery(b: BBox): string {
   const box = `${b.south},${b.west},${b.north},${b.east}`
-  let q = '[out:json][timeout:30];('
+  let q = '[out:json][timeout:12];('
   q += `node["highway"="bus_stop"](${box});node["railway"~"^(station|tram_stop|subway_entrance)$"](${box});`
   for (const k of ['amenity', 'shop', 'leisure', 'tourism', 'office']) {
     q += `node["${k}"](${box});`
     q += `way["${k}"](${box});`
   }
-  q += ');out center tags;'
+  q += ');out body center;'
   return q
 }
 
-export async function fetchOsmPlaces(bbox: BBox, limit = 1500): Promise<NormalizedPlace[]> {
+export async function fetchOsmPlaces(bbox: BBox, limit = 1500, endpoint?: string): Promise<NormalizedPlace[]> {
   const q = overpassQuery(bbox)
-  let answered = false
-  for (const server of OVERPASS_SERVERS) {
+  const servers = endpoint?.trim() ? [endpoint.trim(), ...OVERPASS_SERVERS] : OVERPASS_SERVERS
+  for (const server of new Set(servers)) {
     try {
       const r = await fetch(server, {
         method: 'POST',
@@ -58,13 +58,13 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500): Promise<Normaliz
           'User-Agent': 'QuarterPortrait/2.0 (cloudflare workers)',
         },
         body: `data=${encodeURIComponent(q)}`,
-        signal: AbortSignal.timeout(35000),
+        signal: AbortSignal.timeout(15000),
       })
       if (!r.ok) continue
-      const d = (await r.json()) as { elements?: any[] }
-      const elements = d.elements || []
-      if (d.elements) answered = true
-      if (!elements.length) continue
+      const d = (await r.json()) as { elements?: any[], remark?: string }
+      if (d.remark || !Array.isArray(d.elements)) continue
+      const elements = d.elements
+      if (!elements.length) return []
       const out: NormalizedPlace[] = []
       for (const el of elements) {
         const lat = el.lat ?? el.center?.lat
@@ -95,8 +95,7 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500): Promise<Normaliz
       continue
     }
   }
-  if (!answered) throw new Error("OpenStreetMap временно недоступен")
-  return []
+  throw new Error("OpenStreetMap временно недоступен")
 }
 
 /** Плотность/жизнь в зоне по данным OSM — заменяет проверку «пусто → океан». */

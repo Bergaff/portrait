@@ -1,5 +1,6 @@
 // Address selection shares the existing circle, report and district workflows.
 const rentEl = key => document.getElementById(key);
+if (new URLSearchParams(location.search).get("tools") === "1") rentEl("map-tools").classList.add("tools-enabled");
 let rental, sunRay, housePin, workplace, workPin, commuteLine;
 const comparisons = [];
 const initialNote = rentEl("rent-note").innerHTML;
@@ -40,7 +41,6 @@ function selectRental(lat,lon,name) {
     updateCommute();
     map.fitBounds(b,{padding:[22,22]});
     rentEl("rent-title").textContent = name.split(",").slice(0,2).join(",");
-    rentEl("rent-note").textContent = "Ищем ближайшие магазины, аптеки и остановки…";
     rentEl("rent-list").replaceChildren();
     rentEl("rent-controls").hidden = false;
     rentEl("rent-save").disabled = true;
@@ -48,10 +48,18 @@ function selectRental(lat,lon,name) {
     updateSun();
     if (isMobile()) { showAnalyzeToolbar(); openMobileChat(); }
     else rentEl("sidebar").scrollTop = 0;
-    const target = rental;
-    runFreeAnalysis([]).finally(()=>{
-        if (target === rental && !target.rows) rentEl("rent-note").textContent = "Данные недоступны. Повторите анализ позже.";
-    });
+    loadRentalPreview(rental);
+}
+
+async function loadRentalPreview(target) {
+    const note = rentEl("rent-note");
+    loadingText(note, "Ищем ближайшие магазины, аптеки и остановки");
+    await runFreeAnalysis([]);
+    if (target !== rental || target.rows || previewRequest) return;
+    const retry = document.createElement("button");
+    retry.textContent = "Повторить";
+    retry.onclick = () => loadRentalPreview(target);
+    note.replaceChildren("Не удалось загрузить данные. ", retry);
 }
 
 function showRental(places,data) {
