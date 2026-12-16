@@ -2,6 +2,7 @@
 const rentEl = key => document.getElementById(key);
 let rental, sunRay, housePin, workplace, workPin, commuteLine;
 const comparisons = [];
+const initialNote = rentEl("rent-note").innerHTML;
 const needs = {
     "Продукты": ["supermarket","convenience","greengrocer"],
     "Транспорт": ["bus_stop","station","subway_entrance","tram_stop"],
@@ -16,8 +17,8 @@ function resetRental() {
     updateCommute();
     [housePin,sunRay].forEach(layer => { if (layer) map.removeLayer(layer); });
     rentEl("rent-controls").hidden = true;
-    rentEl("rent-title").textContent = "Как здесь живётся?";
-    rentEl("rent-note").textContent = "Введите адрес квартиры или выберите точку на карте.";
+    rentEl("rent-title").textContent = "Что рядом с домом?";
+    rentEl("rent-note").innerHTML = initialNote;
 }
 
 function selectRental(lat,lon,name) {
@@ -39,7 +40,7 @@ function selectRental(lat,lon,name) {
     updateCommute();
     map.fitBounds(b,{padding:[22,22]});
     rentEl("rent-title").textContent = name.split(",").slice(0,2).join(",");
-    rentEl("rent-note").textContent = "Ищем места рядом с домом…";
+    rentEl("rent-note").textContent = "Ищем ближайшие магазины, аптеки и остановки…";
     rentEl("rent-list").replaceChildren();
     rentEl("rent-controls").hidden = false;
     rentEl("rent-save").disabled = true;
@@ -71,7 +72,7 @@ function showRental(places,data) {
     rentEl("rent-note").textContent = (nightlife < 250 ?
         "Рядом есть ночные заведения. Проверьте шум вечером и уточните, куда выходят окна. " : "") +
         (data.demo ? "Демонстрационные данные. " : "OpenStreetMap. ") +
-        "Количество и расстояние по прямой до ближайшей точки. Прочерк означает, что данных нет.";
+        "В каждой строке — число мест и расстояние по прямой до ближайшего. Прочерк означает, что данных нет.";
     rental.rows = rows;
     rentEl("rent-save").disabled = !places.length;
 }

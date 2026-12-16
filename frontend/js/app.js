@@ -155,7 +155,7 @@ window.confirmCity = function() {
     map.setView([detectedLat, detectedLon], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("Выберите точку на карте и назначьте её домом или работой.");
+    addBotMessage("Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».");
 };
 
 window.skipCity = function() {
@@ -165,7 +165,7 @@ window.skipCity = function() {
     map.setView([55.7558, 37.6173], 13);
     const modal = document.getElementById("city-modal");
     if (modal) modal.style.display = "none";
-    addBotMessage("Выберите точку на карте и назначьте её домом или работой.");
+    addBotMessage("Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».");
 };
 
 window.searchAndGoCity = async function() {
@@ -589,8 +589,8 @@ function openProfile() {
         history.forEach((item, idx) => {
             const dt = new Date(item.date);
             const dtStr = dt.toLocaleDateString("ru-RU") + " " + dt.toLocaleTimeString("ru-RU", {hour:'2-digit', minute:'2-digit'});
-            const modeLabel = item.mode === "free" ? "быстрый" : item.mode === "pro+ai" ? "премиум и AI" : "премиум";
-            const shapeLabel = (item.shape && item.shape.type === "polygon") ? "полигон" : "прямоугольник";
+            const modeLabel = item.mode === "free" ? "обзор" : item.mode === "pro+ai" ? "с отзывами" : "премиум";
+            const shapeLabel = item.circle?.radius ? "радиус " + formatRadius(Number(item.circle.radius)) : "свой участок карты";
             const histItem = document.createElement("div");
             histItem.className = "history-item";
             const itemContent = document.createElement("div");
@@ -1473,13 +1473,13 @@ function showAnalyzeToolbar() {
     analyzeToolbar.innerHTML = `
         <button class="btn-primary" onclick="openAnalyzeModal('free')">
             <span data-icon="activity"></span>
-            Анализ
+            Обзор
             <span class="btn-tag tag-free">FREE</span>
         </button>
 
         <button class="btn-outline" onclick="openAnalyzeModal('pro')">
             <span data-icon="chart"></span>
-            Премиум
+            Разбор
             <span class="btn-tag tag-pro">PRO</span>
         </button>
 
@@ -1876,7 +1876,7 @@ function initCity() {
         map.setView([d.lat, d.lon], 13);
         markCityChosen();
         document.getElementById("city-modal").style.display = "none";
-        const msg = "Выберите точку на карте и назначьте её домом или работой.";
+        const msg = "Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».";
         addBotMessage(msg);
         return;
     }
@@ -1920,7 +1920,7 @@ function skipToMoscow() {
     markCityChosen();
     map.setView([55.7558, 37.6173], 13);
     document.getElementById("city-modal").style.display = "none";
-    addBotMessage("Выберите точку на карте и назначьте её домом или работой.");
+    addBotMessage("Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».");
 }
 
 function showCityConfirm(c, lat, lon) {
@@ -2003,7 +2003,7 @@ document.getElementById("search-input").addEventListener("input", e => {
 function processApifyResults(items, fromCache, freshness, changes, alerts) {
     const filtered = items.filter(o => o.lat && o.lon && isInsideDrawn(o.lat, o.lon));
     if (filtered.length === 0) {
-        addBotMessage("В выделенной области ничего не найдено");
+        addBotMessage("Для этого места пока нет данных.");
         return;
     }
     state.organizations = filtered.map(x => ({
@@ -2311,7 +2311,7 @@ function renderFreshnessChip() {
 }
 
 function refreshAnalysis() {
-    if (!state.bbox) { addBotMessage("Сначала выделите область на карте"); return; }
+    if (!state.bbox) { addBotMessage("Нажмите на карту и выберите «Дом»."); return; }
     runFreeAnalysis(state.lastCategories || [], { refresh: true });
 }
 
@@ -2357,7 +2357,7 @@ function renderChangesBlock() {
         block.innerHTML = html ? '<div class="changes-card">' + html + '</div>' : "";
     }
     const panel = document.getElementById("changes-modal-body");
-    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">Пока нет данных. сделайте анализ области.</div>';
+    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">Выберите дом, чтобы увидеть изменения рядом с ним.</div>';
     if (Array.isArray(state.alerts) && state.alerts.length) {
         const alertsEl = document.getElementById("changes-modal-alerts");
         if (alertsEl) alertsEl.innerHTML = alertsHtml(state.alerts);
@@ -2411,12 +2411,12 @@ function openChanges() {
 
 async function openDistricts() {
     if (!state.bbox) {
-        addBotMessage("Сначала выделите область на карте, потом откройте кварталы.");
+        addBotMessage("Выберите «Дом» на карте, дождитесь обзора и откройте «Кварталы».");
         return;
     }
-    openDrawer("districts-modal", "Кварталы в области",
+    openDrawer("districts-modal", "Кварталы рядом",
         '<div id="districts-body"><div class="changes-empty">Считаю кварталы по уже собранным данным.</div></div>' +
-        '<div class="drawer-hint">Клетка около 250 м, это два-три городских квартала. Новый запуск скрапера не нужен, используется последний слепок области.</div>');
+        '<div class="drawer-hint">Сравните участки размером около 250 м по данным последнего обзора.</div>');
 
     try {
         const r = await fetch("/api/districts?" + areaQuery());
@@ -3356,7 +3356,7 @@ async function exportPDF() {
 // ========== ЕДИНОЕ ОКНО НАСТРОЕК АНАЛИЗА ==========
 function openAnalyzeModal(mode) {
     if (!state.bbox) {
-        addBotMessage("Сначала выделите область на карте");
+        addBotMessage("Нажмите на карту и выберите «Дом».");
         return;
     }
     const isPro = mode === 'pro';
@@ -3369,7 +3369,7 @@ function openAnalyzeModal(mode) {
     closeBtn.onclick = closeAnalyzeModal;
     container.appendChild(closeBtn);
     const h2 = document.createElement("h2");
-    h2.textContent = isPro ? "Премиум-анализ" : "Быстрый анализ";
+    h2.textContent = isPro ? "Разбор района" : "Обзор района";
     container.appendChild(h2);
     const p = document.createElement("p");
     p.textContent = isPro ? "Google Maps · доступ PRO" : "Данные из OpenStreetMap (бесплатно)";
@@ -3424,7 +3424,7 @@ function openAnalyzeModal(mode) {
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
-    runBtn.textContent = "Запустить анализ";
+    runBtn.textContent = "Получить результаты";
     runBtn.onclick = function() { runAnalysis(mode); };
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
@@ -3519,7 +3519,7 @@ async function runFreeAnalysis(categories, opts) {
         if (state.changes && state.changes.available) msg += "\n" + state.changes.headline;
     if (state.brief && state.brief.recommendation) msg += "\n" + state.brief.recommendation;
     else if (state.gaps && state.gaps.length) msg += "\nНе хватает: " + state.gaps.slice(0, 3).map(g => g.category.toLowerCase()).join(", ");
-        msg += "\n\nКликайте по метрикам слева для фильтра";
+        msg += "\n\nЧтобы сравнить несколько домов, нажмите «Сравнить» для каждого адреса.";
         addBotMessage(msg);
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
@@ -3529,7 +3529,7 @@ async function runFreeAnalysis(categories, opts) {
         removeLoading();
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<span data-icon="activity"></span> Анализ <span class="btn-tag tag-free">FREE</span>';
+            btn.innerHTML = '<span data-icon="activity"></span> Обзор района <span class="btn-tag tag-free">FREE</span>';
         }
         if (runBtn) runBtn.disabled = false;
         paintSvgIcons();
@@ -3554,7 +3554,7 @@ async function atlasAuthHeaders() {
 async function runProAnalysis(categories, enrichData, code) {
     // Authorization is checked by the Worker.
     if (!currentUser) {
-        addBotMessage("Премиум-анализ доступен после входа.");
+        addBotMessage("Разбор района доступен после входа.");
         toggleAuth();
         return;
     }
@@ -3607,7 +3607,7 @@ async function runProAnalysis(categories, enrichData, code) {
     finally {
         setTimeout(() => {
             btn.disabled = false;
-            btn.innerHTML = '<span data-icon="chart"></span> Премиум-анализ <span class="btn-tag tag-pro">PRO</span>';
+            btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">PRO</span>';
             paintSvgIcons();
         }, 2000);
     }

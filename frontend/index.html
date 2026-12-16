@@ -3,10 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Atlas · Район перед арендой</title>
+    <title>Atlas · Проверьте район перед арендой</title>
+    <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до трёх адресов по расстоянию до работы.">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=33">
-    <link rel="stylesheet" href="/css/theme-print.css?v=33">
+    <link rel="stylesheet" href="/css/style.css?v=34">
+    <link rel="stylesheet" href="/css/theme-print.css?v=34">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -32,7 +33,7 @@
             <nav class="header-nav" aria-label="Разделы">
                 <!-- Только то, что реально работает: разделы подписаны текстом,
                      иконка помогает узнать их с одного взгляда. -->
-                <button class="nav-btn" id="rail-districts" data-label="Кварталы" data-icon="layers" title="Кварталы в области" aria-label="Кварталы в области" onclick="openDistricts()"></button>
+                <button class="nav-btn" id="rail-districts" data-label="Кварталы" data-icon="layers" title="Кварталы рядом" aria-label="Кварталы рядом" onclick="openDistricts()"></button>
                 <button class="nav-btn" id="rail-changes" data-label="Изменения" data-icon="clock" title="Что изменилось в районе" aria-label="Что изменилось" onclick="openChanges()"></button>
                 <button class="nav-btn" id="rail-watch" data-label="Мои зоны" data-icon="bell" title="Мои зоны и дайджест" aria-label="Мои зоны и дайджест" onclick="openWatchlist()"></button>
             </nav>
@@ -92,8 +93,8 @@
             <aside id="sidebar">
                 <section id="rent" aria-label="Обзор для арендатора">
                     <div class="rent-label">ПЕРЕД АРЕНДОЙ</div>
-                    <h2 id="rent-title">Как здесь живётся?</h2>
-                    <p id="rent-note" role="status">Нажмите на карту или найдите адрес. Выберите «Дом» для обзора района или «Работа» для сравнения расстояний.</p>
+                    <h2 id="rent-title">Что рядом с домом?</h2>
+                    <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — покажем магазины, остановки, аптеки и парки в радиусе 800 м. Радиус можно изменить.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой. Можно сравнить до трёх адресов.</p>
                     <div id="work-info"></div>
                     <div id="rent-controls" hidden>
                         <label>Радиус <select id="rent-radius"><option value="400">400 м</option><option value="800" selected>800 м</option><option value="1200">1,2 км</option></select></label>
@@ -114,20 +115,20 @@
                 <div id="actions-panel" style="display:none;">
                     <div class="btn-with-info">
                         <button id="analyze-btn" class="btn-primary" onclick="openAnalyzeModal('free')">
-                            <span data-icon="activity"></span> Анализ
+                            <span data-icon="activity"></span> Обзор района
                             <span class="btn-tag tag-free">FREE</span>
                         </button>
-                        <div class="info-tooltip-trigger" data-tooltip="Экспресс-анализ квартала: инфраструктура, метрики, индекс и «чего не хватает». Данные помечены возрастом, видно, насколько им можно верить.">
+                        <div class="info-tooltip-trigger" data-tooltip="Бесплатный обзор по OpenStreetMap. Узнайте, сколько мест рядом и как далеко до ближайшего.">
                             <span data-icon="help"></span>
                         </div>
                     </div>
 
                     <div class="btn-with-info">
                         <button id="analyze-pro-btn" class="btn-outline" onclick="openAnalyzeModal('pro')">
-                            <span data-icon="plus"></span> Премиум-анализ
+                            <span data-icon="plus"></span> Разбор района
                             <span class="btn-tag tag-pro">PRO</span>
                         </button>
-                        <div class="info-tooltip-trigger" data-tooltip="Живые данные карт: рейтинги, отзывы, статусы «открыто/закрыто навсегда», часы работы и сравнение с прошлым слепком района.">
+                        <div class="info-tooltip-trigger" data-tooltip="Дополните обзор рейтингами Google Maps. В режиме с отзывами увидите, что упоминают посетители и что проверить при просмотре квартиры.">
                             <span data-icon="help"></span>
                         </div>
                     </div>
@@ -174,8 +175,8 @@
         <div class="modal-bg" onclick="closeCityModal()"></div>
         <div class="modal-box">
             <div class="modal-icon" data-icon="compass"></div>
-            <h2>Atlas Urban Analytics</h2>
-            <p class="modal-sub">AI-анализ городской инфраструктуры</p>
+            <h2>Atlas · Район перед арендой</h2>
+            <p class="modal-sub">Сравните адреса и узнайте, что есть рядом с каждым домом.</p>
             <div id="city-detecting">Определяем ваш город...</div>
             <div id="city-confirm" style="display:none;">
                 <p>Ваш город: <b id="city-name-show"></b>?</p>
@@ -315,9 +316,10 @@
             <button class="modal-close" onclick="toggleHelp()">×</button>
             <h2>Как пользоваться</h2>
             <p style="text-align:left;line-height:1.6;">
-                Введите адрес или нажмите на карту. Выберите «Дом» для обзора или «Работа» для расчёта расстояния по прямой.
-                Радиус можно изменить в панели района.<br><br>
-                Для ручного выделения откройте «Инструменты карты» в левом верхнем углу.
+                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Бесплатный обзор откроется сразу. В нём можно выбрать радиус 400 м, 800 м или 1,2 км.<br><br>
+                <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
+                <b>3. Сравните варианты.</b> Нажмите «Сравнить» для каждого дома. В таблице поместятся три адреса.<br><br>
+                <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
             </p>
         </div>
     </div>
@@ -343,8 +345,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=33"></script>
-<script src="/js/rent.js?v=33"></script>
+<script src="/js/app.js?v=34"></script>
+<script src="/js/rent.js?v=34"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>
