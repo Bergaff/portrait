@@ -1,3 +1,4 @@
+import {claim,metric,deepReport,followUp} from './budget'
 import { nearbyReport, reviewReport, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -360,25 +361,34 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
 
 async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   const status = await planStatus(env, req)
-  if (!env.SUPABASE_SERVICE_KEY || !status.user_id || !['vip','pro'].includes(status.plan))
-    return fail(402, 'Глубокий анализ доступен с активным PRO. Оплата пока не подключена.')
+  if (!env.SUPABASE_SERVICE_KEY || !status.user_id)
+    return fail(402, 'Сначала войдите в аккаунт.')
   if (!env.PORTRAIT_KV) return fail(503, "Для глубокого анализа требуется KV")
   if (!apifyConfigured(env)) return fail(503, 'Сбор Google Maps пока не подключён')
   if (!req.headers.get('content-type')?.includes('application/json')) return fail(415, 'Ожидается JSON')
   const body = await req.json().catch(() => null) as {
-    bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
+    code?: string; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
   } | null
   if (!body || typeof body.bbox !== 'string') return fail(400, 'Укажите область')
   const c = body.circle
   const area = parseArea({bbox: body.bbox, shape: c ? 'circle' : 'bbox',
     circle: c ? [c.lat,c.lon,c.radius].join(',') : null})
-  if (!area || shapeAreaKm2(area,bboxAreaKm2)>60) return fail(400,'Проверьте границы области (до 60 км²)')
+  if (!area || (area.kind==='circle' && area.radius>1200)) return fail(400,'Выберите радиус до 1200 м')
   const bbox = shapeBBox(area)
+  const width=(bbox.east-bbox.west)*111.32*Math.max(0.2,Math.cos((bbox.south+bbox.north)*Math.PI/360))
+  if (width>2.41 || (bbox.north-bbox.south)*111.32>2.41 || bbox.west < -180 || bbox.east>180 ||
+      bbox.north>90 || bbox.south < -90 || (area.kind==='bbox' && bboxAreaKm2(bbox)>4.53))
+    return fail(400,'Слишком большая область. Выберите один адрес или уменьшите выделение до 4,53 км² и 2,4 км по каждой стороне.')
+  if(!env.LEDGER) return fail(503,'Учёт расходов не подключён. Платный сбор заблокирован.')
   const categories = Array.isArray(body.categories) && body.categories.length
     ? DEFAULT_CATEGORIES.concat(['Авто','Финансы','Услуги','Госучреждения']).filter(k=>body.categories!.includes(k))
     : DEFAULT_CATEGORIES
   if (!categories.length) return fail(400,'Выберите категорию')
   if (!(await rateLimit(env,req,'pro:'+status.user_id,6,3600))) return fail(429,'Лимит глубоких проверок исчерпан')
+  const selection=JSON.stringify([area,categories,body.enrich_data===true])
+  const ticket=await claim(env,body.code||'',status.user_id,selection)
+  if(!ticket) return fail(409,'Код недействителен, уже использован или достигнут лимит. Повторный запуск не выполнен.')
+  if(ticket.replay) return handleScrapeStatus(env,req,ticket.run)
   try {
     const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true})
     const places = res.places.filter(p=>pointInShape(area,p.lat,p.lon))
@@ -387,29 +397,40 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     }))
     const summary = reviewReport(data)
     const review_count = data.reduce((n,p)=>n+(p.reviewStats?.count||0),0)
-    const runId = crypto.randomUUID()
+    if(!places.length) throw Error('Empty dataset')
+    const runId = ticket.run
+    const ai = await deepReport(env, AI_SYSTEM_RULES+
+      '\nСоставь короткую памятку арендатору: доступные услуги, ограничения выборки и три конкретных вопроса при осмотре. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
+      '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(places)))
+    const report = summary + await nearbyReport(env,bbox) + (ai.text ||
+      '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
+      '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
-      run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
+      report, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
     await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:3600})
+    await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=?,tokens_in=?,tokens_out=? WHERE digest=?")
+      .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ai.input,ai.output,ticket.key).run()
     return json(payload)
   } catch {
-    return fail(502,'Google Maps не вернул результат. Бесплатный обзор остаётся доступен.')
+    await env.LEDGER.prepare("UPDATE orders SET status='failed' WHERE digest=? AND status='running'").bind(ticket.key).run()
+    return fail(502,'Сбор прерван. Повторное списание заблокировано. Обратитесь в поддержку с номером заказа.')
   }
 }
 
 async function handleScrapeStatus(env: Env, req: Request, runId: string): Promise<Response> {
   const status = await planStatus(env,req)
-  if (!env.SUPABASE_SERVICE_KEY || !status.user_id || !['vip','pro'].includes(status.plan)) return fail(403,'PRO')
+  if (!env.SUPABASE_SERVICE_KEY || !status.user_id) return fail(403,'PRO')
   const raw = await env.PORTRAIT_KV.get('run:'+status.user_id+':'+runId)
-  if (!raw) return json({ status: 'FAILED', detail: 'run not found or expired' }, { status: 404 })
+  if (!raw) return json({ status: 'FAILED', detail: 'Срок хранения отчёта истёк или результат ещё недоступен.' }, { status: 404 })
   return new Response(raw, { headers: { 'content-type': 'application/json; charset=utf-8' } })
 }
 
 async function handleChat(env: Env, req: Request): Promise<Response> {
   const body = (await req.json().catch(() => ({}))) as {
+    run_id?: string
     question?: string
     message?: string
     org_text?: string
@@ -426,6 +447,16 @@ async function handleChat(env: Env, req: Request): Promise<Response> {
     return json({ answer: m, response: m }, { status: 429 })
   }
 
+  if (env.DEEPSEEK_API_KEY) {
+    if (typeof body.run_id==='string' && /^[a-f0-9-]{36}$/.test(body.run_id)){
+      const account=await planStatus(env,req)
+      const answer=await followUp(env,body.run_id,account.user_id,question) ||
+        'Вопрос недоступен. Проверьте вход, срок отчёта и лимит в два вопроса.'
+      return json({answer,response:answer})
+    }
+    const answer='Вопросы DeepSeek доступны в течение часа после получения платного отчёта. В бесплатном обзоре доступны расстояния, инфраструктура и сравнение адресов.'
+    return json({answer,response:answer})
+  }
   const history = (body.history || []).slice(-6)
   const historyText = history
     .map((m) => `${m.role === 'user' ? 'Пользователь' : 'Ассистент'}: ${String(m.content || '').slice(0, 500)}`)
@@ -439,7 +470,7 @@ async function handleChat(env: Env, req: Request): Promise<Response> {
   if (historyText) prompt += `История:\n${historyText}\n`
   prompt += `Вопрос: ${question}\nОтвет (до 180 слов, 3-6 предложений или короткий список):`
 
-  const { text, ok } = await askAI(env, prompt, { maxTokens: 700 })
+  const { text, ok } = env.PUBLIC_AI === 'true' ? await askAI(env, prompt, { maxTokens: 700 }) : {text:'',ok:false}
   if (ok) return json({ answer: text, response: text, model: 'workers-ai' })
 
   const answer =
@@ -490,7 +521,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
 
   prompt += `\nНе выдумывай отзывы, имена людей и названия районов. Напиши КРАТКО (3-4 предложения на раздел):\n## Характер квартала\n## Куда стоит сходить\n## Куда лучше не ходить\n## Плюсы\n## Минусы\n## Что проверить перед арендой\n## Что изменилось\n`
 
-  const { text, ok } = await askAI(env, prompt, { maxTokens: 1400 })
+  const { text, ok } = env.DEEPSEEK_API_KEY || env.PUBLIC_AI !== 'true' ? {text:'',ok:false} : await askAI(env, prompt, { maxTokens: 1400 })
   const context = reviews + await nearby
   if (ok) return json({ report: context + text, model: 'workers-ai' })
   const fallback = reportFallbackMarkdown(
@@ -680,13 +711,25 @@ export async function handleApi(
   }
 
   // --- analysis ---
-  if (path === '/api/analyze' && method === 'POST') return handleAnalyze(env, req, url)
-  if (path === '/api/scrape/start' && method === 'POST') return handleScrapeStart(env, req)
+  if (path === '/api/analyze' && method === 'POST') {
+    const response=await handleAnalyze(env, req, url)
+    if(response.ok) await metric(env,'previews')
+    return response
+  }
+  if (path === '/api/scrape/start' && method === 'POST') {
+    const response=await handleScrapeStart(env,req)
+    if(response.status>=400 && response.status<500) await metric(env,'blocked')
+    return response
+  }
   if (path.startsWith('/api/scrape/status/')) return handleScrapeStatus(env, req, path.split('/').pop() || '')
 
   // --- AI ---
   if (path === '/api/chat' && method === 'POST') return handleChat(env, req)
-  if (path === '/api/report' && method === 'POST') return handleReport(env, req)
+  if (path === '/api/report' && method === 'POST') {
+    const response=await handleReport(env, req)
+    if(response.ok) await metric(env,'reports')
+    return response
+  }
 
   // --- auth / plans ---
   if (path === '/api/auth/status') return handleStatus(env, req)

@@ -262,8 +262,7 @@ function updateChatInputState() {
     const sendBtn = document.getElementById("send-btn");
     if (!chatInput) return;
 
-    // Ввод разрешен ТОЛЬКО если есть юзер И он PRO
-    if (isUserPro()) {
+    if (isUserPro() || (currentUser && currentPaidRun())) {
         chatInput.disabled = false;
         chatInput.placeholder = "Спросите про район...";
         if (sendBtn) sendBtn.disabled = false;
@@ -3360,6 +3359,15 @@ function openAnalyzeModal(mode) {
     p.textContent = isPro ? "Google Maps · доступ PRO" : "Данные из OpenStreetMap (бесплатно)";
     container.appendChild(p);
     if (isPro) {
+        const voucher = document.createElement('input');
+        voucher.id='report-code';
+        voucher.placeholder='Одноразовый код отчёта';
+        voucher.className='search-input';
+        voucher.type='password';
+        voucher.autocomplete='off';
+        voucher.setAttribute('aria-label', voucher.placeholder);
+        container.appendChild(voucher);
+        p.textContent='Один отчёт · $5. После подтверждения оплаты введите код. Радиус до 1,2 км.';
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
         depthSection.innerHTML = '<h3>Глубина анализа</h3>';
@@ -3422,7 +3430,10 @@ function selectDepth(d) {
 async function runAnalysis(mode) {
     const checked = Array.from(document.querySelectorAll('input[name="cat-opt"]:checked')).map(x => x.value);
     if (checked.length === 0) { alert("Выберите хотя бы одну категорию"); return; }
+    const code = document.getElementById("report-code")?.value.trim();
+    if (mode==='pro' && !code) { alert('Введите код отчёта'); return; }
     closeAnalyzeModal();
+    if (mode==='pro') return runProAnalysis(checked, window._analyzeDepth==='ai', code);
     state.reportCache = null;
     state.scrapedData = [];
     state.scrapeRunId = null;
@@ -3431,11 +3442,7 @@ async function runAnalysis(mode) {
     if (state.markersLayer) { map.removeLayer(state.markersLayer); state.markersLayer = null; }
     if (state.scrapedMarkersLayer) { map.removeLayer(state.scrapedMarkersLayer); state.scrapedMarkersLayer = null; }
     trackRequest();
-    if (mode === 'free') {
-        await runFreeAnalysis(checked);
-    } else {
-        await runProAnalysis(checked, window._analyzeDepth === 'ai');
-    }
+    await runFreeAnalysis(checked);
 }
 
 async function runFreeAnalysis(categories, opts) {
@@ -3513,7 +3520,21 @@ async function runFreeAnalysis(categories, opts) {
     }
 }
 
-async function runProAnalysis(categories, enrichData) {
+function currentPaidRun() {
+    const p = typeof state !== "undefined" && state.paidReport;
+    return p && p.area === state.bbox && p.report === state.reportCache && p.user === currentUser?.id ? p.id : null;
+}
+async function atlasAuthHeaders() {
+        const headers = {"Content-Type":"application/json"};
+        const session = (await supabaseClient?.auth.getSession())?.data?.session;
+        if (session?.access_token) {
+            const auth = await fetch("/api/auth/session", {method:"POST",headers,body:JSON.stringify({access_token:session.access_token})});
+            if (auth.ok) headers.Authorization = "Bearer " + (await auth.json()).token;
+        }
+        return headers;
+}
+
+async function runProAnalysis(categories, enrichData, code) {
     // Authorization is checked by the Worker.
     if (!currentUser) {
         addBotMessage("Премиум-анализ доступен после входа.");
@@ -3529,18 +3550,14 @@ async function runProAnalysis(categories, enrichData) {
     const msg = enrichData ? "Глубокий разбор рейтингов и отзывов..." : "Собираю живые данные заведений...";
     addBotMessage(msg);
     try {
-        const headers = {"Content-Type":"application/json"};
-        const session = (await supabaseClient?.auth.getSession())?.data?.session;
-        if (session?.access_token) {
-            const auth = await fetch("/api/auth/session", {method:"POST",headers,body:JSON.stringify({access_token:session.access_token})});
-            if (auth.ok) headers.Authorization = "Bearer " + (await auth.json()).token;
-        }
+        const headers = await atlasAuthHeaders();
         if (state.bbox !== requestedArea) return;
         const r = await fetch("/api/scrape/start", {
             method: "POST",
             headers,
             body: JSON.stringify(Object.assign(areaBody(), {
                 categories: categories,
+                code,
                 max_results: enrichData ? 60 : 100,
                 enrich_data: enrichData
             }))
@@ -3553,6 +3570,12 @@ async function runProAnalysis(categories, enrichData) {
         if (!d.run_id) { addBotMessage(d.error || d.detail || "Не удалось получить данные"); return; }
         if (Array.isArray(d.data)) {
             processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
+            if (d.report) {
+                state.reportCache = d.report;
+                state.paidReport = {id:d.run_id, area:state.bbox, report:d.report, user:currentUser.id};
+                updateChatInputState();
+                addBotMessage("Полный отчёт готов. Скачайте PDF. При подключённом DeepSeek доступны два вопроса в течение часа.");
+            }
             if (enrichData) addBotMessage(d.summary ? "Обзор отзывов добавлен в полный отчёт." : "Недостаточно данных для обзора отзывов.");
             if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
             return;
@@ -3730,7 +3753,7 @@ async function sendMessage() {
 
     if (!currentUser && !checkGuestActionAllowed()) return;
 
-    if (currentUser && !isUserPro()) {
+    if (currentUser && !isUserPro() && !currentPaidRun()) {
         addBotMessage("Свободный ввод вопросов доступен в PRO. Можно нажимать быстрые кнопки выше!");
         return;
     }
@@ -3742,9 +3765,11 @@ async function sendMessage() {
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 75000);
+        const paidRun = currentPaidRun();
         const r = await fetch("/api/chat", {
-            method: "POST", headers: { "Content-Type": "application/json" },
+            method: "POST", headers: paidRun ? await atlasAuthHeaders() : { "Content-Type": "application/json" },
             body: JSON.stringify({
+                run_id: paidRun,
                 question: t,
                 org_text: state.orgText || "",
                 scores: state.scores || {},
@@ -3773,9 +3798,11 @@ async function askQuick(q) {
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 75000);
+        const paidRun = currentPaidRun();
         const r = await fetch("/api/chat", {
-            method: "POST", headers: { "Content-Type": "application/json" },
+            method: "POST", headers: paidRun ? await atlasAuthHeaders() : { "Content-Type": "application/json" },
             body: JSON.stringify({
+                run_id: paidRun,
                 question: q,
                 org_text: state.orgText || "",
                 scores: state.scores || {},

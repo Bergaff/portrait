@@ -3,6 +3,10 @@
  * Секреты задаются через `wrangler secret put ...` — в репозитории их нет.
  */
 export interface Env {
+  LEDGER?: import("./budget").Ledger
+  PUBLIC_AI?: string
+  ADMIN_TOKEN?: string
+  DEEPSEEK_API_KEY?: string
   // --- bindings ---
   ASSETS: { fetch(request: Request): Promise<Response> }
   PORTRAIT_KV: KVNamespaceLike

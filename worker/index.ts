@@ -1,3 +1,4 @@
+import {admin} from './budget'
 /**
  * Точка входа Cloudflare Worker.
  *
@@ -74,6 +75,14 @@ export default {
   async fetch(request: Request, env: Env, ctx: WorkerContext): Promise<Response> {
     const url = new URL(request.url)
     const path = url.pathname.replace(/\/+$/, '') || '/'
+
+    if(path==='/api/admin'){
+      try {
+        const response=await admin(request,env)
+        response.headers.set('cache-control','no-store')
+        return response
+      } catch { return new Response('{"error":"Проверьте D1 и миграции"}',{status:503}) }
+    }
 
     // Страница самодиагностики для случая «есть только адресная строка».
     // Оба адреса ведут в одно место: длинный технический и короткий /diag.

@@ -1,3 +1,4 @@
+import { APIFY_CENTS } from "./budget"
 import { countTopics } from './rental-report'
 // Google Maps Scraper via Apify. Public previews never call this module.
 import type { Env } from './env'
@@ -39,7 +40,7 @@ function syncWaitSec(env: Env): number {
 
 function maxPlaces(env: Env): number {
   const n = Number(env.APIFY_MAX_PLACES || '120')
-  return Math.min(Math.max(Number.isFinite(n) ? n : 120, 10), 500)
+  return Math.min(Math.max(Number.isFinite(n) ? n : 120, 10), 120)
 }
 
 /** Ключ-хеш для дедупликации одновременных запросов по одной зоне. */
@@ -63,6 +64,7 @@ async function apifyFetch(env: Env, path: string, init: RequestInit = {}): Promi
 }
 
 type ApifyRun = {
+  usageTotalUsd?: number
   id: string
   status: 'READY' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'ABORTED' | 'TIMED-OUT'
   defaultDatasetId?: string
@@ -88,7 +90,7 @@ async function startRun(
     maxImages:0, scrapeContacts:false
   }
 
-  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=1&timeout=120`, {
+  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=${APIFY_CENTS/100}&timeout=120`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
@@ -265,6 +267,7 @@ export function normalizeApifyItem(raw: unknown): NormalizedPlace | null {
 /* ------------------------------------------------------------------ */
 
 export type ApifyResult = {
+  usageTotalUsd?: number
   places: NormalizedPlace[]
   run_id: string
   actor_id: string
@@ -312,7 +315,7 @@ export async function fetchApifyPlaces(
   }
   if (!done.defaultDatasetId) throw new Error('Apify: dataset id missing after SUCCEEDED')
 
-  const items = await fetchItems(env, done.defaultDatasetId)
+  const items = (await fetchItems(env, done.defaultDatasetId)).slice(0,maxPlaces(env))
   const normalized = items.map(normalizeApifyItem).filter((x): x is NormalizedPlace => x !== null)
   const places: NormalizedPlace[] = []
   const seen = new Set<string>()
@@ -334,6 +337,7 @@ export async function fetchApifyPlaces(
   }
   const result: ApifyResult = {
     reviewStats, asOf:Date.now(),
+    usageTotalUsd:done.usageTotalUsd,
     places,
     run_id: done.id,
     actor_id: actorId(env),

@@ -1,8 +1,26 @@
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync } from 'node:fs'
+const db = new DatabaseSync(':memory:')
+db.exec(readFileSync('migrations/0001_budget.sql','utf8'))
+db.exec(readFileSync('migrations/0002_questions.sql','utf8'))
+const ledger = {
+  prepare(sql) {
+    const s = db.prepare(sql)
+    let args=[]
+    return {
+      bind(...values){args=values;return this},
+      async run(){return {meta:s.run(...args)}},
+      async all(){return {results:s.all(...args)}},
+      async first(){return s.get(...args)}
+    }
+  }
+}
 import assert from 'node:assert/strict'
 import worker from '../worker/standalone.js'
 
 const store = new Map()
 const env = {
+  LEDGER:ledger, ADMIN_TOKEN:crypto.randomUUID(), DEEPSEEK_API_KEY:'fake',
   PORTRAIT_KV:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,v)},
   SUPABASE_URL:'https://test.supabase.co', SUPABASE_SERVICE_KEY:'test',
   VIP_EMAILS:'owner@example.org', APIFY_TOKEN:'mock', GOOGLE_PLACES_API_KEY:'mock',
@@ -12,6 +30,13 @@ const requests = []
 global.fetch = async (target,init) => {
   const url = String(target)
   requests.push(url)
+  if(url.includes('api.deepseek.com')) {
+    const prompt=JSON.parse(init.body)
+    assert.equal(prompt.model,'deepseek-flash')
+    assert.equal(prompt.max_tokens,1400)
+    assert(!init.body.includes('Private'))
+    return Response.json({choices:[{message:{content:'Памятка'}}],usage:{prompt_tokens:160,completion_tokens:65}})
+  }
   if (url.includes('/auth/v1/user')) return Response.json({id:'owner',email:'owner@example.org'})
   if (url.includes('/interpreter')) {
     const query = new URLSearchParams(init.body).get('data')
@@ -51,13 +76,37 @@ for (let i=0;i<2;i++) {
 assert(!requests.some(url=>/apify.com|places.googleapis/.test(url)))
 const {token} = await (await post('auth/session',{access_token:'test'})).json()
 assert(token)
-const pro = await (await post('scrape/start',area,token)).json()
+const config={action:'config',enabled:1,daily:1,fee:60,other:135}
+const confirmed={action:'issue',ref:'op-001',confirmed:true}
+const admin=body=>post('admin',body,env.ADMIN_TOKEN)
+assert.equal((await post('admin',config,token)).status,401)
+assert.equal((await admin(confirmed)).status,409)
+assert.equal((await admin({...config,fee:61})).status,400)
+assert.equal((await admin(config)).status,200)
+area.code=(await (await admin(confirmed)).json()).code
+assert(area.code)
+assert.equal((await admin(confirmed)).status,409)
+assert.equal((await post('scrape/start',{...area,circle:null,bbox:'55.3,36.8,56.1,38.2'},token)).status,400)
+assert.equal((await post('scrape/start',{...area,circle:{lat:55.75,lon:37.62,radius:1201}},token)).status,400)
+assert.equal((await post('scrape/start',{...area,code:''},token)).status,409)
+const both=await Promise.all([post('scrape/start',area,token),post('scrape/start',area,token)])
+const pro=await both.find(r=>r.ok).json()
+assert(pro.report.includes('Памятка'))
+assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
 assert.equal(pro.status,'SUCCEEDED',JSON.stringify(pro))
 assert.equal(pro.data.length,1)
 assert.equal(pro.data[0].rating,4.7)
 assert.equal(pro.review_count,1)
 assert(pro.summary && !JSON.stringify(pro).includes('Private'))
-assert.equal((await (await post('scrape/start',area,token)).json()).from_cache,true)
+assert.equal((await (await post('scrape/start',area,token)).json()).run_id,pro.run_id)
+const next=(await (await admin({...confirmed,ref:'op-002'})).json()).code
+assert.equal((await post('scrape/start',{...area,code:next},token)).status,409)
+const stats=await (await worker.fetch(new Request('https://atlas.test/api/admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}}),env,{})).json()
+assert.equal(stats.days[0].done,1)
+assert.equal(stats.days[0].sales,2)
+assert.equal(stats.days[0].tin,160)
+assert(!JSON.stringify(stats).includes(area.code))
+assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
 assert.equal((await (await post('analyze',area)).json()).source,'osm')
 console.log('Rental preview, access control, Google actor, review summary, circle and cache OK')
@@ -72,3 +121,10 @@ for(const ai of [env.AI,undefined]){
 }
 assert.doesNotMatch(JSON.stringify([...store.values()]),/Private|private.jpg/)
 console.log('Report with and without AI, nearby areas and privacy OK')
+
+const follow={run_id:pro.run_id,question:'Транспорт?'}
+for(let i=0;i<3;i++) await post('chat',follow,token)
+assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,3)
+await post('chat',{question:'Транспорт?'},token)
+assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,3)
+console.log('Two paid questions only, no DeepSeek calls from free endpoints')

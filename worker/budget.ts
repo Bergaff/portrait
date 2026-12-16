@@ -1,0 +1,120 @@
+import type {Env} from './env'
+import {json, fail} from './http'
+
+interface Statement {
+  bind(...values:(number|string|null)[]):Statement
+  run():Promise<{meta:{changes:number}}>
+  first<T>():Promise<T|null>
+  all():Promise<{results:unknown[]}>
+}
+export interface Ledger { prepare(sql:string):Statement }
+type Settings = {enabled:number;daily:number;fee:number;other:number}
+export const APIFY_CENTS=100
+const AI_CENTS=5, PRICE=500, TARGET=200
+const remaining=PRICE-APIFY_CENTS-AI_CENTS-TARGET
+
+async function digest(text:string) {
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+  return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
+}
+export async function metric(env:Env, field:'previews'|'blocked'|'reports') {
+  try {
+    await env.LEDGER?.prepare(`INSERT INTO traffic(day,${field}) VALUES(date('now'),1)
+      ON CONFLICT(day) DO UPDATE SET ${field}=${field}+1`).run()
+  } catch { /* telemetry must not break public maps */ }
+}
+
+export async function admin(req:Request,env:Env) {
+  if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length<32 ||
+      req.headers.get('authorization')!=='Bearer '+env.ADMIN_TOKEN) return fail(401,'Нет доступа')
+  const db=env.LEDGER
+  if(!db) return fail(503,'Подключите D1 LEDGER и примените миграции')
+  const config=await db.prepare('SELECT * FROM limits_config WHERE id=1').first<Settings>()
+  if(!config) return fail(503,'Не найдены настройки бюджета')
+  if(req.method==='GET'){
+    const days=await db.prepare(`WITH dates AS (
+      SELECT day FROM traffic UNION SELECT date(started) FROM orders WHERE started IS NOT NULL
+      UNION SELECT date(issued) FROM orders UNION SELECT date('now')
+    ), sales AS (SELECT date(issued) day,count(*) sales,sum(price) revenue,sum(fee+other) expenses
+      FROM orders GROUP BY 1), work AS (
+      SELECT date(started) day,count(*) attempts,sum(status='done') done,sum(status='failed') failed,
+      sum(status='running') running,sum(cached) hits,sum(places) places,sum(reviews) reviews,
+      sum(questions) questions,sum(ai='deepseek') ai,sum(tokens_in) tin,sum(tokens_out) tout,
+      sum(COALESCE(actor_usd,0)) actual,sum(actor_usd IS NOT NULL AND cached=0) known
+      FROM orders WHERE started IS NOT NULL GROUP BY 1)
+      SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
+      WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all()
+    const recent=await db.prepare('SELECT ref,issued,started,status,cached,places,reviews,actor_usd,ai FROM orders ORDER BY rowid DESC LIMIT 25').all()
+    return json({config,days:days.results,recent:recent.results,price:PRICE,target:TARGET,actor:APIFY_CENTS,ai:AI_CENTS,
+      ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
+  }
+  if(req.method!=='POST') return fail(405,'Метод недоступен')
+  const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean})|null
+  if(b?.action==='config'){
+    if(![0,1].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
+       b.daily<1||b.daily>100||b.fee<0||b.other<0||b.fee+b.other>remaining)
+      return fail(400,'Проверьте лимиты. Остаток должен быть не меньше $2.')
+    await db.prepare('UPDATE limits_config SET enabled=?,daily=?,fee=?,other=? WHERE id=1')
+      .bind(b.enabled,b.daily,b.fee,b.other).run()
+    return json({ok:true})
+  }
+  if(b?.action==='issue' && b.confirmed===true && typeof b.ref==='string' && /^[a-zA-Z0-9._-]{3,80}$/.test(b.ref)){
+    const code=crypto.randomUUID()
+    const res=await db.prepare(`INSERT OR IGNORE INTO orders(ref,digest,price,fee,other)
+      SELECT ?,?,?,fee,other FROM limits_config WHERE enabled=1 AND fee+other<=?`)
+      .bind(b.ref,await digest(code),PRICE,remaining).run()
+    return res.meta.changes ? json({code}) : fail(409,'Заказ уже существует или выдача выключена')
+  }
+  return fail(400,'Нужны номер операции и подтверждение получения $5')
+}
+
+// Atomic compare-and-set on the D1 primary. A timeout is not proof of zero cost.
+export async function claim(env:Env,code:string,user:string,area:string) {
+  if(!env.LEDGER || typeof code!=='string' || !/^[a-f0-9-]{36}$/.test(code)) return null
+  const key=await digest(code), run=crypto.randomUUID(), owner=await digest(user)
+  area=await digest(area)
+  const db=env.LEDGER
+  const result=await db.prepare(`UPDATE orders SET status='running',started=CURRENT_TIMESTAMP,owner=?,area=?,run=?
+    WHERE digest=? AND status='ready' AND price=? AND fee+other<=?
+    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
+      AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily)`)
+    .bind(owner,area,run,key,PRICE,remaining,remaining).run()
+  if(result.meta.changes===1) return {run,key,replay:false}
+  const prior=await db.prepare("SELECT run FROM orders WHERE digest=? AND owner=? AND area=? AND status='done'")
+    .bind(key,owner,area).first<{run:string}>()
+  return prior ? {run:prior.run,key,replay:true} : null
+}
+
+export async function deepReport(env:Env,prompt:string){
+  const fallback={text:'',model:'template',input:0,output:0}
+  if(!env.DEEPSEEK_API_KEY) return fallback
+  try {
+    const response=await fetch('https://api.deepseek.com/chat/completions',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
+      headers:{authorization:'Bearer '+env.DEEPSEEK_API_KEY,'content-type':'application/json'},
+      body:JSON.stringify({model:'deepseek-flash',thinking:{type:'disabled'},max_tokens:1400,
+        messages:[{role:'user',content:prompt.slice(0,6000)}]})
+    })
+    if(!response.ok) return fallback
+    const d=await response.json() as {choices?:{message:{content:string}}[];usage?:{prompt_tokens:number;completion_tokens:number}}
+    const text=d.choices?.[0]?.message.content.trim()
+    return text ? {text,model:'deepseek',input:d.usage?.prompt_tokens||0,output:d.usage?.completion_tokens||0} : fallback
+  } catch {return fallback}
+}
+
+// A paid report gives its owner two short follow-ups within an hour.
+export async function followUp(env:Env,run:string,owner:string,question:string) {
+  const db=env.LEDGER
+  if(!db || !env.DEEPSEEK_API_KEY || !owner || !env.SUPABASE_SERVICE_KEY) return ''
+  const raw=await env.PORTRAIT_KV.get('run:'+owner+':'+run)
+  if(!raw) return ''
+  const report=JSON.parse(raw).report
+  const result=await db.prepare(`UPDATE orders SET questions=questions+1 WHERE run=? AND owner=?
+    AND status='done' AND started>=datetime('now','-1 hour') AND questions<2
+    AND EXISTS(SELECT 1 FROM limits_config WHERE enabled=1)`).bind(run,await digest(owner)).run()
+  if(!result.meta.changes) return ''
+  const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'\nОтчёт:\n'+report)
+  await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
+    .bind(reply.input,reply.output,run).run()
+  return reply.text
+}

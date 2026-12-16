@@ -34,3 +34,8 @@ APIFY_MAX_PLACES = "120"
 APIFY_SYNC_WAIT_SEC = "55"
 # локально без APIFY_TOKEN показываем фикстуру Убуда (worker/demo.ts)
 DEPLOY_MODE = "local"
+
+[[d1_databases]]
+binding = "LEDGER"
+database_name = "atlas-local"
+database_id = "00000000-0000-0000-0000-000000000001"

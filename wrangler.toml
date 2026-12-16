@@ -91,3 +91,9 @@ APIFY_SYNC_WAIT_SEC = "55"
 # --- Ночное обновление «наблюдаемых» зон (раз в неделю, вс 22:00 UTC) -----
 [triggers]
 crons = ["0 22 * * SUN"]
+
+# Create with wrangler d1 create atlas-ledger, then enable and apply migrations.
+# [[d1_databases]]
+# binding = "LEDGER"
+# database_name = "atlas-ledger"
+# database_id = "<D1 database id>"
