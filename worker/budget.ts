@@ -10,8 +10,15 @@ interface Statement {
 export interface Ledger { prepare(sql:string):Statement }
 type Settings = {enabled:number;daily:number;fee:number;other:number}
 export const APIFY_CENTS=100
-const AI_CENTS=5, PRICE=500, TARGET=200
-const remaining=PRICE-APIFY_CENTS-AI_CENTS-TARGET
+const AI_CENTS=5, remaining=195
+// Existing orders store 500 USD cents. New purchases store EUR cents on the
+// first credit and zero on subsequent credits. No additional D1 columns.
+const FX=101 // minimum USD cents received per euro, checked at manual issue
+const plans = [
+  {name:'Single',count:1,eur:499,target:200},
+  {name:'Compare',count:3,eur:999,target:150},
+  {name:'Relocation',count:7,eur:1999,target:175}
+].map(plan=>({...plan,price:Math.floor(plan.eur*FX/100)}))
 
 async function digest(text:string) {
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
@@ -35,7 +42,8 @@ export async function admin(req:Request,env:Env) {
     const days=await db.prepare(`WITH dates AS (
       SELECT day FROM traffic UNION SELECT date(started) FROM orders WHERE started IS NOT NULL
       UNION SELECT date(issued) FROM orders UNION SELECT date('now')
-    ), sales AS (SELECT date(issued) day,count(*) sales,sum(price) revenue,sum(fee+other) expenses
+    ), sales AS (SELECT date(issued) day,sum(price>0) sales,count(*) credits,
+      sum(CASE WHEN price=500 THEN price ELSE price*${FX}/100 END) revenue,sum(fee+other) expenses
       FROM orders GROUP BY 1), work AS (
       SELECT date(started) day,count(*) attempts,sum(status='done') done,sum(status='failed') failed,
       sum(status='running') running,sum(cached) hits,sum(places) places,sum(reviews) reviews,
@@ -45,44 +53,62 @@ export async function admin(req:Request,env:Env) {
       SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
       WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all()
     const recent=await db.prepare('SELECT ref,issued,started,status,cached,places,reviews,actor_usd,ai FROM orders ORDER BY rowid DESC LIMIT 25').all()
-    return json({config,days:days.results,recent:recent.results,price:PRICE,target:TARGET,actor:APIFY_CENTS,ai:AI_CENTS,
+    return json({config,days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
   }
   if(req.method!=='POST') return fail(405,'Метод недоступен')
-  const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean})|null
+  const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean;plan?:string})|null
   if(b?.action==='config'){
     if(![0,1].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
        b.daily<1||b.daily>100||b.fee<0||b.other<0||b.fee+b.other>remaining)
-      return fail(400,'Проверьте лимиты. Остаток должен быть не меньше $2.')
+      return fail(400,'Проверьте лимиты. Комиссия и прочие расходы вместе не должны превышать $1,95.')
     await db.prepare('UPDATE limits_config SET enabled=?,daily=?,fee=?,other=? WHERE id=1')
       .bind(b.enabled,b.daily,b.fee,b.other).run()
     return json({ok:true})
   }
   if(b?.action==='issue' && b.confirmed===true && typeof b.ref==='string' && /^[a-zA-Z0-9._-]{3,80}$/.test(b.ref)){
+    const plan=plans.find(p=>p.name===(b.plan??'Single'))
+    if(!plan) return fail(400,'Неизвестный тариф')
     const code=crypto.randomUUID()
-    const res=await db.prepare(`INSERT OR IGNORE INTO orders(ref,digest,price,fee,other)
-      SELECT ?,?,?,fee,other FROM limits_config WHERE enabled=1 AND fee+other<=?`)
-      .bind(b.ref,await digest(code),PRICE,remaining).run()
-    return res.meta.changes ? json({code}) : fail(409,'Заказ уже существует или выдача выключена')
+    // One atomic statement, including the duplicate payment check. Colons
+    // are reserved for child credits and cannot occur in a payment reference.
+    const rows=await Promise.all(Array.from({length:plan.count},async(_,i)=>[
+      i ? b.ref+':'+(i+1) : b.ref, await digest(i ? code+':'+i : code), i ? 0 : plan.eur
+    ]))
+    const res=await db.prepare(`WITH credits(ref,digest,price) AS (VALUES ${rows.map(()=>'(?,?,?)').join(',')})
+      INSERT INTO orders(ref,digest,price,fee,other)
+      SELECT ref,digest,price,CASE WHEN price>0 THEN fee ELSE 0 END,other
+      FROM credits CROSS JOIN limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
+      AND fee+(other+?)*?<=? AND NOT EXISTS(SELECT 1 FROM orders WHERE ref=?)`)
+      .bind(...rows.flat(),remaining,APIFY_CENTS+AI_CENTS,plan.count,plan.price-plan.target,b.ref).run()
+    return res.meta.changes===plan.count ? json({code,plan:plan.name,credits:plan.count}) : fail(409,'Заказ уже существует или выдача выключена')
   }
-  return fail(400,'Нужны номер операции и подтверждение получения $5')
+  return fail(400,'Проверьте номер операции и подтверждение оплаты')
 }
 
-// Atomic compare-and-set on the D1 primary. A timeout is not proof of zero cost.
 export async function claim(env:Env,code:string,user:string,area:string) {
-  if(!env.LEDGER || typeof code!=='string' || !/^[a-f0-9-]{36}$/.test(code)) return null
-  const key=await digest(code), run=crypto.randomUUID(), owner=await digest(user)
-  area=await digest(area)
   const db=env.LEDGER
-  const result=await db.prepare(`UPDATE orders SET status='running',started=CURRENT_TIMESTAMP,owner=?,area=?,run=?
-    WHERE digest=? AND status='ready' AND price=? AND fee+other<=?
+  if(!db || typeof code!=='string' || !/^[a-f0-9-]{36}$/.test(code)) return null
+  const root=await db.prepare('SELECT ref,price FROM orders WHERE digest=?')
+    .bind(await digest(code)).first<{ref:string;price:number}>()
+  if(!root) return null
+  const plan=root.price===500 ? plans[0] : plans.find(p=>p.eur===root.price)
+  if(!plan) return null
+  const refs=Array.from({length:plan.count},(_,i)=>i ? root.ref+':'+(i+1) : root.ref)
+  const group='ref IN ('+refs.map(()=>'?').join(',')+')'
+  const run=crypto.randomUUID(),owner=await digest(user)
+  area=await digest(area)
+  // Check ownership, duplicate requests and daily cap in the same write.
+  const credit=await db.prepare(`UPDATE orders SET status='running',started=CURRENT_TIMESTAMP,owner=?,area=?,run=?
+    WHERE ref=(SELECT ref FROM orders WHERE ${group} AND status='ready' ORDER BY ref LIMIT 1)
+    AND NOT EXISTS(SELECT 1 FROM orders WHERE ${group} AND (owner<>? OR area=?))
     AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
-      AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily)`)
-    .bind(owner,area,run,key,PRICE,remaining,remaining).run()
-  if(result.meta.changes===1) return {run,key,replay:false}
-  const prior=await db.prepare("SELECT run FROM orders WHERE digest=? AND owner=? AND area=? AND status='done'")
-    .bind(key,owner,area).first<{run:string}>()
-  return prior ? {run:prior.run,key,replay:true} : null
+      AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily)
+    RETURNING digest`).bind(owner,area,run,...refs,...refs,owner,area,remaining).first<{digest:string}>()
+  if(credit) return {run,key:credit.digest,replay:false,plan:plan.name,capacity:plan.count}
+  const prior=await db.prepare(`SELECT run FROM orders WHERE ${group} AND owner=? AND area=? AND status='done'`)
+    .bind(...refs,owner,area).first<{run:string}>()
+  return prior ? {run:prior.run,key:'',replay:true,plan:plan.name,capacity:plan.count} : null
 }
 
 export async function deepReport(env:Env,prompt:string){

@@ -6,8 +6,8 @@
     <title>Atlas · Проверьте район перед арендой</title>
     <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до трёх адресов по расстоянию до работы.">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=36">
-    <link rel="stylesheet" href="/css/theme-print.css?v=36">
+    <link rel="stylesheet" href="/css/style.css?v=37">
+    <link rel="stylesheet" href="/css/theme-print.css?v=37">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -33,6 +33,7 @@
             <nav class="header-nav" aria-label="Разделы">
                 <!-- Только то, что реально работает: разделы подписаны текстом,
                      иконка помогает узнать их с одного взгляда. -->
+                <button class="nav-btn" id="rail-prices" data-label="Тарифы" title="Тарифы" aria-label="Тарифы" onclick="showPlans()"><span aria-hidden="true">€</span></button>
                 <button class="nav-btn" id="rail-districts" data-label="Кварталы" data-icon="layers" title="Кварталы рядом" aria-label="Кварталы рядом" onclick="openDistricts()"></button>
                 <button class="nav-btn" id="rail-changes" data-label="Изменения" data-icon="clock" title="Что изменилось в районе" aria-label="Что изменилось" onclick="openChanges()"></button>
                 <button class="nav-btn" id="rail-watch" data-label="Мои зоны" data-icon="bell" title="Мои зоны и дайджест" aria-label="Мои зоны и дайджест" onclick="openWatchlist()"></button>
@@ -100,11 +101,12 @@
                 <section id="rent" aria-label="Обзор для арендатора">
                     <div class="rent-label">ПЕРЕД АРЕНДОЙ</div>
                     <h2 id="rent-title">Что рядом с домом?</h2>
-                    <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — покажем магазины, остановки, аптеки и парки в радиусе 800 м. Радиус можно изменить.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой. Можно сравнить до трёх адресов.<br><br><b>Обзор — бесплатно.</b> Разбор с рейтингами и сводкой доступных отзывов — <b>$5 за адрес.</b></p>
+                    <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — покажем магазины, остановки, аптеки и парки в радиусе 800 м. Радиус можно изменить.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой.<br><br><b>Обзор — бесплатно.</b> Разбор с рейтингами и сводкой доступных отзывов — <b>от €4,99 за один разбор.</b></p>
+                    <button class="plans-link" onclick="showPlans()">Все тарифы и сравнение цен ↗</button>
                     <div id="work-info"></div>
                     <div id="rent-controls" hidden>
                         <label>Радиус <select id="rent-radius"><option value="400">400 м</option><option value="800" selected>800 м</option><option value="1200">1,2 км</option></select></label>
-                        <button id="rent-save" disabled>Сравнить</button>
+                        <button id="rent-save" hidden disabled>Сравнить</button>
                         <div id="rent-list"></div>
                         <details id="sun"><summary>Положение солнца</summary>
                             <input type="date" id="sun-date" aria-label="Дата">
@@ -133,13 +135,13 @@
                     <div class="btn-with-info">
                         <button id="analyze-pro-btn" class="btn-outline" onclick="openAnalyzeModal('pro')">
                             <span data-icon="plus"></span> Разбор района
-                            <span class="btn-tag tag-pro">$5</span>
+                            <span class="btn-tag tag-pro">от €4,99</span>
                         </button>
                         <button class="info-tooltip-trigger" aria-label="Что входит в «Разбор района»" aria-expanded="false" aria-controls="details-pro">
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-pro" class="plan-details" hidden>$5 за один адрес. В разбор входят рейтинги мест на Google Maps и два вопроса по отчёту в течение часа. В режиме «Обзор отзывов» добавим сводку без имён и фото, если отзывы доступны. Для запуска нужны вход и код заказа.</p>
+                    <p id="details-pro" class="plan-details" hidden>Single — €4,99 за адрес. Compare — €9,99 за три, Relocation — €19,99 за семь. В разбор входят рейтинги мест на Google Maps и два вопроса по отчёту в течение часа. В режиме «Обзор отзывов» добавим сводку без имён и фото, если отзывы доступны. Для запуска нужны вход и код заказа.</p>
 
                     <button id="report-btn" class="btn-outline" style="display:none;" onclick="generateReport()">
                         <span data-icon="pdf" id="report-icon"></span> Полный отчёт
@@ -178,6 +180,28 @@
         </div>
     </div>
 
+    <dialog id="plans" aria-labelledby="plans-heading">
+        <form method="dialog"><button aria-label="Закрыть тарифы">×</button></form>
+        <h2 id="plans-heading">Тарифы</h2>
+        <p>Разовая оплата без подписки. Один анализ охватывает один адрес в радиусе до 1,2 км.</p>
+        <div class="plans-scroll" tabindex="0">
+            <table>
+                <thead><tr><th scope="col">Тариф</th><th>Explorer</th><th>Single</th><th>Compare</th><th>Relocation</th></tr></thead>
+                <tbody>
+                    <tr><th>Цена</th><td>Бесплатно</td><td>€4,99</td><td><strong>€9,99</strong></td><td>€19,99</td></tr>
+                    <tr><th>Анализов</th><td>Базовые</td><td>1</td><td>3</td><td>7</td></tr>
+                    <tr><th>Цена за анализ</th><td>—</td><td>€4,99</td><td>€3,33</td><td>€2,86</td></tr>
+                    <tr><th>Анализ отзывов</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+                    <tr><th>Сравнение квартир</th><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
+                    <tr><th>Вопросов AI</th><td>—</td><td>2</td><td>6</td><td>14</td></tr>
+                    <tr><th>PDF</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+                </tbody>
+            </table>
+        </div>
+        <p>В каждом платном отчёте доступны два вопроса в течение часа. Сводка отзывов зависит от наличия данных.</p>
+        <p>Для платного разбора войдите и введите код заказа. Один код действует для всех адресов пакета в одном аккаунте. Оплата пока подтверждается вручную.</p>
+        <button class="btn-primary" id="plan-next"></button>
+    </dialog>
     <!-- Auth Modal: три входа через сервер, почта остаётся отдельной вкладкой -->
     <div id="auth-modal" style="display:none;">
         <div class="modal-bg" onclick="toggleAuth()"></div>
@@ -188,16 +212,16 @@
 
             <div class="auth-providers" id="auth-providers">
                 <button class="btn-social" id="auth-telegram" onclick="loginTelegram()">
-                    <span class="social-mark">TG</span>
+                    <svg class="social-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#229ED9"/><path fill="white" d="M5 11.6 18.1 6c.7-.3 1.1.1 1 .8l-2 10.7c-.1.8-.6 1-1.3.6l-5-3.6c-.5-.4-.4-.7 0-1.1l5-4.6c.3-.3.1-.5-.3-.2l-6.7 4.3c-.4.3-.9.3-1.4.2l-2.5-.8c-.5-.2-.5-.5.1-.7Z"/></svg>
                     <span class="social-text">Telegram</span>
                     <span class="social-note" id="auth-telegram-note">Вход через бота</span>
                 </button>
                 <button class="btn-social" id="auth-google" onclick="socialLogin('google')">
-                    <span class="social-mark">G</span><span class="social-text">Google</span>
+                    <svg class="social-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5 5 0 0 1-2.2 3.3v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.07Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.68l-3.57-2.76c-.98.66-2.23 1.04-3.71 1.04-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.07a6.6 6.6 0 0 1 0-4.14V7.09H2.16a11 11 0 0 0 0 9.82z"/><path fill="#EA4335" d="M12 5.4c1.62 0 3.07.56 4.22 1.65l3.15-3.15A10.58 10.58 0 0 0 12 1a11 11 0 0 0-9.84 6.09l3.68 2.84C6.71 7.33 9.14 5.4 12 5.4Z"/></svg><span class="social-text">Google</span>
                     <span class="social-note">Gmail</span>
                 </button>
                 <button class="btn-social" id="auth-x" onclick="socialLogin('x')">
-                    <span class="social-mark">X</span><span class="social-text">X (Twitter)</span>
+                    <svg class="social-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 2h3.4l-7.5 8.6L23.6 22h-6.9l-5.4-7-6.2 7H1.7l8-9.2L1.3 2h7.1l4.9 6.4zM17.7 20h1.9L7.4 3.9H5.3z"/></svg><span class="social-text">X (Twitter)</span>
                 </button>
                 <button class="btn-social" id="auth-mailru" style="display:none" onclick="loginOAuth('mailru')">
                     <span class="social-mark">@</span>
@@ -303,8 +327,8 @@
             <p style="text-align:left;line-height:1.6;">
                 <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Бесплатный обзор откроется сразу. В нём можно выбрать радиус 400 м, 800 м или 1,2 км.<br><br>
                 <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
-                <b>3. Сравните варианты.</b> Нажмите «Сравнить» для каждого дома. В таблице поместятся три адреса.<br><br>
-                <b>Перед просмотром.</b> За $5 в разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
+                <b>3. Сравните варианты.</b> После разбора нажмите «Сравнить». Compare позволяет сопоставить три квартиры, Relocation — семь.<br><br>
+                <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
             </p>
         </div>
     </div>
@@ -330,8 +354,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=36"></script>
-<script src="/js/rent.js?v=36"></script>
+<script src="/js/app.js?v=37"></script>
+<script src="/js/rent.js?v=37"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

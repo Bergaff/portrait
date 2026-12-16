@@ -2,7 +2,7 @@
 <html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Atlas · Управление</title>
 <style>
-*{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:3vw;background:#232220;color:#f5eee4;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header,.row{flex-wrap:wrap}header{color:#ee996d;font:24px Georgia}small,p{color:#c6beb2;font-size:14px}h1,h2{font:normal 30px Georgia;margin:20px 0}h1{font-size:clamp(29px,4vw,47px)}section{padding:20px;margin-bottom:16px;background:#2c2a27;border:1px solid #49443f;overflow:auto}button,input{font:inherit;background:#211f1d;color:inherit;padding:9px;border:1px solid #655b51;max-width:100%}button{background:#ee996d;color:#221c18;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#ede2d7;background:transparent}label{margin:10px 0}input[type=number]{width:100px}input[type=checkbox]{accent-color:#ed9469;width:18px;height:18px}#cards,.split{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.split{grid-template-columns:1fr 1fr}#cards b,output{font:30px Georgia;color:#ffb08a;display:block;margin:6px 0}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}th,td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #46423c}th{font-weight:500;color:#c7baac}td:first-child,th:first-child{text-align:left}#notice{color:#ffa87a}#login{max-width:460px;margin:12vh auto}#login input,#order input[type=text]{width:100%;margin-bottom:14px}#code{font:16px monospace;overflow-wrap:anywhere;user-select:all}form{margin:0}#budget{display:flex;height:10px;margin:14px 0}#budget i{min-width:0}#budget i:last-child{background:#a6c89e}#margin{color:#b9dfa8}#notice:empty{display:none}
+*{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:3vw;background:#232220;color:#f5eee4;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header,.row{flex-wrap:wrap}header{color:#ee996d;font:24px Georgia}small,p{color:#c6beb2;font-size:14px}h1,h2{font:normal 30px Georgia;margin:20px 0}h1{font-size:clamp(29px,4vw,47px)}section{padding:20px;margin-bottom:16px;background:#2c2a27;border:1px solid #49443f;overflow:auto}button,input,select{font:inherit;background:#211f1d;color:inherit;padding:9px;border:1px solid #655b51;max-width:100%}button{background:#ee996d;color:#221c18;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#ede2d7;background:transparent}label{margin:10px 0}input[type=number]{width:100px}input[type=checkbox]{accent-color:#ed9469;width:18px;height:18px}#cards,.split{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.split{grid-template-columns:1fr 1fr}#cards b,output{font:30px Georgia;color:#ffb08a;display:block;margin:6px 0}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}th,td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #46423c}th{font-weight:500;color:#c7baac}td:first-child,th:first-child{text-align:left}#notice{color:#ffa87a}#login{max-width:460px;margin:12vh auto}#login input,#order input[type=text]{width:100%;margin-bottom:14px}#code{font:16px monospace;overflow-wrap:anywhere;user-select:all}form{margin:0}#budget{display:flex;height:10px;margin:14px 0}#budget i{min-width:0}#budget i:last-child{background:#a6c89e}#margin{color:#b9dfa8}#notice:empty{display:none}
 @media(max-width:800px){#cards{grid-template-columns:repeat(2,1fr)}.split{display:block}section{padding:13px}#cards{gap:7px}#cards b{font-size:24px}}
 </style>
 <header>ATLAS <small>Управление · USD · UTC</small></header>
@@ -13,22 +13,24 @@
 <div id="cards"></div>
 <p id="detail"></p>
 <div class="split">
-<section><h2>Экономика отчёта · $5</h2>
+<section><h2>Экономика пакета</h2>
 <form id="settings">
 <label>Разрешить выдачу и запуск <input type="checkbox" id="enabled"></label>
 <label>Проверок в сутки <input id="daily" type="number" min="1" max="100" required></label>
 <label>Комиссия за оплату, $ <input id="fee" type="number" step=".01" min="0" required></label>
-<label>Прочие расходы на заказ, $ <input id="other" type="number" step=".01" min="0" required></label>
-<p>Резерв на Apify $1 и DeepSeek $0,05. В прочие расходы включите привлечение, налоги, бесплатные проверки, хостинг и возвраты.</p>
+<label>Прочие расходы на один анализ, $ <input id="other" type="number" step=".01" min="0" required></label>
+<p>Комиссия учитывается один раз за пакет. На каждый анализ резерв на Apify $1 и DeepSeek $0,05. В прочие расходы включите привлечение, налоги, бесплатные проверки, хостинг и возвраты.</p>
 <div id="budget"></div><output id="margin"></output><p id="limit"></p>
 <button id="save">Сохранить лимиты</button>
 </form></section>
-<section><h2>Выдать отчёт</h2>
+<section><h2>Выдать пакет</h2>
 <p id="health"></p>
-<p>Сверьте платёж вручную. Один уникальный номер операции даёт один код. Код показывается один раз. Передайте его только покупателю.</p>
+<p>Сверьте платёж вручную. Один уникальный номер операции даёт один код. Код показывается один раз и привязывается к первому аккаунту. Суффикс после двоеточия обозначает номер анализа в пакете. Передайте его только покупателю.</p>
 <form id="order">
 <input id="ref" type="text" autocomplete="off" placeholder="Номер платёжной операции" aria-label="Номер операции" required pattern="[A-Za-z0-9._\-]{3,80}">
-<label>Подтверждаю получение $5 <input id="paid" type="checkbox" required></label>
+<label>Тариф <select id="plan"></select></label>
+<p id="payment"></p>
+<label>Сумма и курс проверены <input id="paid" type="checkbox" required></label>
 <button id="issue">Выдать код</button>
 </form>
 <output id="code"></output>
@@ -37,7 +39,7 @@
 </div>
 <section><h2>Активность по дням</h2><div id="days"></div>
 <p>Дни без активности пропущены. Продажа учитывается при выдаче кода. Запуски включают ошибки и попадания в кеш. Сумма Apify включает только известные расходы по завершённым запускам.</p></section>
-<section><h2>Последние 25 заказов</h2><div id="recent"></div></section>
+<section><h2>Последние 25 анализов</h2><div id="recent"></div></section>
 </main>
 <script>
 const el=id=>document.getElementById(id)
@@ -63,12 +65,14 @@ function table(id,head,rows){
 }
 const cents=id=>Math.round(Number(el(id).value)*100)
 function calculate(){
- const parts=[stats.actor,stats.ai,cents('fee'),cents('other')]
- const left=stats.price-parts.reduce((a,b)=>a+b,0)
- el('margin').textContent=usd(left)+' · '+(100*left/stats.price).toFixed(1)+'% остатка'
- el('margin').style.color=left<stats.target?'#ff9b88':''
- el('save').disabled=left<stats.target
- el('limit').textContent='Минимум '+usd(stats.target)+'. Дневной резерв API до '+usd(el('daily').value*(stats.actor+stats.ai))+'.'
+ const plan=stats.plans[el('plan').selectedIndex]
+ const parts=[stats.actor*plan.count,stats.ai*plan.count,cents('fee'),cents('other')*plan.count]
+ el('payment').textContent='Расчётный минимум при получении оплаты — '+usd(stats.fx)+' за €1. При меньшем курсе не выдавайте пакет.'
+ const left=plan.price-parts.reduce((a,b)=>a+b,0)
+ el('margin').textContent=usd(left)+' · '+(100*left/plan.price).toFixed(1)+'% остатка'
+ el('margin').style.color=left<plan.target?'#ff9b88':''
+ el('save').disabled=cents('fee')+cents('other')>stats.maxCosts
+ el('limit').textContent='Минимум '+usd(plan.target)+'. Дневной резерв API до '+usd(el('daily').value*(stats.actor+stats.ai))+'.'
  el('budget').replaceChildren(...parts.concat(left).map((v,i)=>{
   const bar=document.createElement('i');bar.style.flex=Math.max(0,v);bar.style.backgroundColor=['#ce865e','#e9c398','#a58c77','#716258','#a6c89e'][i];return bar
  }))
@@ -77,10 +81,11 @@ async function refresh(){
  stats=await request()
  const {config:c,days,recent}=stats
  const sum=k=>days.reduce((a,d)=>a+Number(d[k]||0),0)
- const reserve=sum('sales')*(stats.actor+stats.ai)
+ el('plan').replaceChildren(...stats.plans.map(p=>new Option(p.name+' · €'+(p.eur/100).toFixed(2)+' · '+p.count,p.name)))
+ const reserve=sum('credits')*(stats.actor+stats.ai)
  const residual=sum('revenue')-sum('expenses')-reserve
  el('cards').replaceChildren()
- for(const [name,value] of [['Обзоры',sum('previews')],['Подтверждено вручную',usd(sum('revenue'))],['Готовые заказы',sum('done')],['Плановый остаток',usd(residual)]]){
+ for(const [name,value] of [['Обзоры',sum('previews')],['Продажи по расчётному курсу',usd(sum('revenue'))],['Готовые заказы',sum('done')],['Плановый остаток',usd(residual)]]){
    const section=document.createElement('section')
    section.append(name,Object.assign(document.createElement('b'),{textContent:value}));el('cards').append(section)
  }
@@ -109,12 +114,13 @@ bind('auth','submit',async()=>{secret=el('key').value;el('key').value='';await r
 bind('refresh','click',refresh)
 el('logout').onclick=()=>location.reload()
 el('settings').oninput=calculate
+el('plan').onchange=()=>{el('paid').checked=false;calculate()}
 bind('settings','submit',async()=>{
  await request({action:'config',enabled:+el('enabled').checked,daily:+el('daily').value,fee:cents('fee'),other:cents('other')})
  await refresh();el('notice').textContent='Лимиты сохранены'
 })
 bind('order','submit',async()=>{
- const issued=await request({action:'issue',ref:el('ref').value.trim(),confirmed:el('paid').checked})
+ const issued=await request({action:'issue',plan:el('plan').value,ref:el('ref').value.trim(),confirmed:el('paid').checked})
  el('code').textContent=issued.code;el('order').reset();await refresh()
 })
 </script></html>

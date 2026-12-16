@@ -1992,3 +1992,34 @@ body[data-theme="light"] .score-overall.combined-card { background:#ffc29f !impo
     .analyze-toolbar [data-icon]:not([data-icon=close]) { display:none }
 }
 #geo-notice:not([hidden]) ~ #map-legend { display:none }
+
+.auth-providers .btn-social svg.social-mark { border:none; color:var(--foreground); flex:none }
+#rail-prices span { font-size:16px; font-family:Georgia,serif }
+#rent .plans-link { background:transparent; color:var(--foreground); padding:4px 0; border:0; text-decoration:underline; text-underline-offset:4px; font-size:13px }
+#rent-save[hidden] { display:none }
+#rent-compare td { min-width:106px }
+#plans {
+    box-sizing:border-box; margin:auto; padding:24px;
+    width:min(780px,94vw); max-height:90dvh; overflow:auto;
+    border:1px solid var(--border); background:var(--background); color:var(--foreground);
+    font:14px/1.5 system-ui,sans-serif;
+}
+#plans::backdrop { background:#18120ecc }
+#plans h2 { font:32px Georgia,serif; margin:0 }
+#plans p { margin:12px 0 }
+#plans form button { float:right; border:0; background:none; color:inherit; font-size:24px; cursor:pointer; padding:0 6px }
+.plans-scroll { overflow-x:auto; margin:18px 0 }
+#plans table { border-spacing:0; width:100%; font-variant-numeric:tabular-nums }
+#plans :is(td,th) { padding:10px; text-align:center; border-bottom:1px solid var(--border); white-space:nowrap }
+#plans th:first-child { position:sticky; left:0; text-align:left; background:var(--background); font-weight:500; padding-left:0 }
+#plans tr > :nth-child(4) { background:color-mix(in srgb,var(--primary) 17%,transparent) }
+#plans thead th:nth-child(4) { box-shadow:inset 0 3px var(--primary) }
+#plans tbody tr:first-child td { font-size:17px }
+@media(max-width:680px) {
+    #plans { padding:16px; font-size:13px }
+    #plans :is(td,th) { padding:9px 7px }
+    #plans th:first-child { white-space:normal; min-width:88px }
+    #plans tbody tr:first-child td { font-size:14px }
+    #plans .plans-scroll::before { content:"Листайте таблицу вправо →"; display:block; font-size:12px; margin-bottom:8px }
+    .analyze-toolbar .btn-tag { letter-spacing:0; font-size:9px; padding:1px 3px }
+}

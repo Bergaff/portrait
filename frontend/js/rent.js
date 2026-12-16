@@ -43,7 +43,8 @@ function selectRental(lat,lon,name) {
     rentEl("rent-title").textContent = name.split(",").slice(0,2).join(",");
     rentEl("rent-list").replaceChildren();
     rentEl("rent-controls").hidden = false;
-    rentEl("rent-save").disabled = true;
+    rentEl("rent-save").hidden = true;
+    updateChatInputState();
     rentEl("actions-panel").style.display = "flex";
     updateSun();
     if (isMobile()) { showAnalyzeToolbar(); openMobileChat(); }
@@ -79,25 +80,29 @@ function showRental(places,data) {
     }
     rentEl("rent-note").textContent = (nightlife < 250 ?
         "Рядом есть ночные заведения. Проверьте шум вечером и уточните, куда выходят окна. " : "") +
-        (data.demo ? "Демонстрационные данные. " : "OpenStreetMap. ") +
+        (data.demo ? "Демонстрационные данные. " : data.source==="apify" ? "Google Maps. " : "OpenStreetMap. ") +
         "В каждой строке — число мест и расстояние по прямой до ближайшего. Прочерк означает, что данных нет.";
     rental.rows = rows;
-    rentEl("rent-save").disabled = !places.length;
+    rentEl("rent-save").hidden = !currentPaidRun() || !(state.paidReport.capacity > 1);
 }
 
 rentEl("rent-save").onclick = () => {
-    if (!rental?.rows || comparisons.includes(rental)) return;
-    if (comparisons.length === 3) comparisons.shift();
+    if (!rental?.rows || !currentPaidRun() || !(state.paidReport.capacity > 1) || comparisons.includes(rental)) return;
+    if (comparisons.length >= state.paidReport.capacity) {
+        addBotMessage("Уберите один адрес из сравнения, чтобы добавить новый.");
+        return;
+    }
+    rental.owner = currentUser.id;
     comparisons.push(rental);
     drawComparison();
 };
 function drawComparison() {
     const box = rentEl("rent-compare");
     box.replaceChildren();
-    if (!comparisons.length) return;
+    if (!comparisons.length || comparisons[0].owner !== currentUser?.id) return;
     const table = document.createElement("table");
     const header = table.insertRow();
-    header.insertCell().textContent = "До 3 адресов";
+    header.insertCell().textContent = "Адреса";
     comparisons.forEach((p,i)=>{
         const btn = document.createElement("button");
         btn.textContent = p.name.split(",").slice(0,2).join(",")+" · "+p.radius+" м ×";
@@ -105,7 +110,7 @@ function drawComparison() {
         btn.onclick = () => { comparisons.splice(i,1); drawComparison(); };
         header.insertCell().append(btn);
     });
-    for (const key of Object.keys(needs)) {
+    for (const key of ["Рейтинг мест","Мест в разборе",...Object.keys(needs)]) {
         const row = table.insertRow();
         row.insertCell().textContent = key;
         comparisons.forEach(p=>row.insertCell().textContent=p.rows[key]);

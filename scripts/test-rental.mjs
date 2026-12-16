@@ -130,6 +130,39 @@ assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,3)
 await post('chat',{question:'Транспорт?'},token)
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,3)
 console.log('Two paid questions only, no DeepSeek calls from free endpoints')
+assert.equal((await admin({...config,daily:30})).status,200)
+assert.equal((await admin({...confirmed,ref:'bad',plan:'Free'})).status,400)
+for(const [plan,count] of [['Compare',3],['Relocation',7]]) {
+  const purchase={...confirmed,ref:plan,plan}
+  const {code,credits}=await (await admin(purchase)).json()
+  assert.equal(credits,count)
+  assert.equal((await admin({...purchase,plan:'Relocation'})).status,409)
+  for(const key of store.keys()) if(key.startsWith('rl:pro:')) store.delete(key)
+  const use=(n,auth=token)=>post('scrape/start',{...area,code,circle:{...area.circle,radius:800+n}},auth)
+  const results=await Promise.all([use(0),use(0)])
+  assert(results.some(r=>r.ok))
+  assert.equal(db.prepare('SELECT count(*) n FROM orders WHERE ref LIKE ? AND started IS NOT NULL').get(plan+'%').n,1)
+  const original=global.fetch
+  global.fetch=async (url,init)=>String(url).includes('/auth/v1/user')?Response.json({id:'other',email:'other@example.org'}):original(url,init)
+  const second=await (await post('auth/session',{access_token:'other'})).json()
+  global.fetch=original
+  assert(second.token)
+  assert.equal((await use(1,second.token)).status,409)
+  for(let n=0;n<count;n++){
+    const report=await (await use(n)).json()
+    assert.equal(report.plan,plan,JSON.stringify(report).slice(0,120))
+    assert.equal(report.capacity,count)
+    for(let i=0;i<3;i++) await post('chat',{...follow,run_id:report.run_id},token)
+  }
+  assert.equal((await use(count)).status,409)
+  assert.equal(db.prepare('SELECT sum(questions) n FROM orders WHERE ref LIKE ?').get(plan+'%').n,2*count)
+}
+const totals=(await (await worker.fetch(new Request('https://atlas.test/api/admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}}),env,{})).json()).days[0]
+assert.equal(totals.sales,4)
+assert.equal(totals.credits,12)
+assert.equal(totals.expenses,4*60+12*135)
+assert.equal(totals.revenue,503*2+1008+2018)
+console.log('Package ownership, concurrent retries, 3/7 credits, 6/14 questions and revenue OK')
 const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
 assert.equal((await health()).d1_schema,true)
 db.exec('ALTER TABLE orders RENAME COLUMN questions TO unavailable')

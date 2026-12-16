@@ -384,7 +384,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     ? DEFAULT_CATEGORIES.concat(['Авто','Финансы','Услуги','Госучреждения']).filter(k=>body.categories!.includes(k))
     : DEFAULT_CATEGORIES
   if (!categories.length) return fail(400,'Выберите категорию')
-  if (!(await rateLimit(env,req,'pro:'+status.user_id,6,3600))) return fail(429,'Лимит глубоких проверок исчерпан')
+  if (!(await rateLimit(env,req,'pro:'+status.user_id,14,3600))) return fail(429,'Лимит глубоких проверок исчерпан')
   const selection=JSON.stringify([area,categories,body.enrich_data===true])
   const ticket=await claim(env,body.code||'',status.user_id,selection)
   if(!ticket) return fail(409,'Код недействителен, уже использован или достигнут лимит. Повторный запуск не выполнен.')
@@ -406,7 +406,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
-      report, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
+      report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
@@ -454,7 +454,7 @@ async function handleChat(env: Env, req: Request): Promise<Response> {
         'Вопрос недоступен. Проверьте вход, срок отчёта и лимит в два вопроса.'
       return json({answer,response:answer})
     }
-    const answer='Вопросы DeepSeek доступны в течение часа после получения платного отчёта. В бесплатном обзоре доступны расстояния, инфраструктура и сравнение адресов.'
+    const answer='Вопросы DeepSeek доступны в течение часа после получения платного отчёта. В бесплатном обзоре доступны расстояния и инфраструктура.'
     return json({answer,response:answer})
   }
   const history = (body.history || []).slice(-6)

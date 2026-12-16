@@ -221,7 +221,7 @@ function updateChatInputState() {
     } else {
         // Для всех остальных (неавторизованных и Free) поле заблокировано
         chatInput.disabled = true;
-        chatInput.placeholder = "Свои вопросы — после разбора за $5";
+        chatInput.placeholder = "Свои вопросы — после платного разбора";
         if (sendBtn) sendBtn.disabled = true;
     }
 }
@@ -502,8 +502,9 @@ function openProfile() {
     container.innerHTML = "";
     const info = document.createElement("div");
     const plan = localStorage.getItem("plan_" + currentUser.id) || "free";
-    let planBadge = '<span style="color:var(--muted-fg)">Free</span>';
-    if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
+    let planBadge = '<span style="color:var(--muted-fg)">Explorer</span>';
+    if (currentPaidRun()) planBadge = atlasEscape(state.paidReport.plan);
+    else if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
     else if (plan === "pro") planBadge = '<span class="plan-badge plan-pro">PRO</span>';
 
     info.innerHTML =
@@ -1419,7 +1420,7 @@ function showAnalyzeToolbar() {
         <button class="btn-outline" onclick="openAnalyzeModal('pro')">
             <span data-icon="chart"></span>
             Разбор
-            <span class="btn-tag tag-pro">$5</span>
+            <span class="btn-tag tag-pro">от €4,99</span>
         </button>
 
         <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()" aria-label="Закрыть"><span data-icon="close"></span></button>
@@ -2663,6 +2664,7 @@ document.addEventListener("click", (e) => {
 
 // ========== REPORT ==========
 async function generateReport() {
+    document.getElementById("pdf-btn").style.display = currentPaidRun() ? "inline-flex" : "none";
     const snapshot = state.organizations;
     const area = state.bbox;
     const btn = document.getElementById("report-btn");
@@ -3232,6 +3234,7 @@ function inspectPage(canvas) {
 }
 
 async function exportPDF() {
+    if (!currentPaidRun()) return showPlans();
     const btn = document.getElementById("pdf-btn");
     if (btn) { btn.disabled = true; btn.innerHTML = "Готовлю файл"; }
     try {
@@ -3269,6 +3272,21 @@ async function exportPDF() {
 }
 
 // ========== ЕДИНОЕ ОКНО НАСТРОЕК АНАЛИЗА ==========
+function showPlans() {
+    const dialog = document.getElementById("plans");
+    const next = document.getElementById("plan-next");
+    next.textContent = !state.bbox ? "Выбрать адрес" : currentUser ? "Ввести код заказа" : "Войти для разбора";
+    next.onclick = () => {
+        dialog.close();
+        if (!state.bbox) {
+            if (isMobile()) closeMobileChat();
+            document.getElementById("search-input").focus();
+        } else if (currentUser) openAnalyzeModal("pro");
+        else toggleAuth();
+    };
+    dialog.showModal();
+}
+
 function openAnalyzeModal(mode) {
     if (!state.bbox) {
         addBotMessage("Нажмите на карту и выберите «Дом».");
@@ -3287,18 +3305,18 @@ function openAnalyzeModal(mode) {
     h2.textContent = isPro ? "Разбор района" : "Обзор района";
     container.appendChild(h2);
     const p = document.createElement("p");
-    p.textContent = isPro ? "Google Maps · $5 за один адрес" : "Данные из OpenStreetMap (бесплатно)";
+    p.textContent = isPro ? "Google Maps · от €4,99" : "Данные из OpenStreetMap (бесплатно)";
     container.appendChild(p);
     if (isPro) {
         const voucher = document.createElement('input');
         voucher.id='report-code';
-        voucher.placeholder='Одноразовый код отчёта';
+        voucher.placeholder='Код заказа';
         voucher.className='search-input';
         voucher.type='password';
         voucher.autocomplete='off';
         voucher.setAttribute('aria-label', voucher.placeholder);
         container.appendChild(voucher);
-        p.textContent='Разбор одного адреса стоит $5. Радиус до 1,2 км. В течение часа можно задать два вопроса по отчёту. После подтверждения оплаты введите код заказа.';
+        p.textContent='Single — €4,99 · Compare — €9,99 · Relocation — €19,99. Радиус до 1,2 км. В течение часа можно задать два вопроса по отчёту. Вводите один код для всех адресов пакета. Изменение адреса или параметров при новом запуске расходует ещё один анализ.';
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
         depthSection.innerHTML = '<h3>Глубина анализа</h3>';
@@ -3339,7 +3357,7 @@ function openAnalyzeModal(mode) {
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
-    runBtn.textContent = isPro ? "Использовать код · $5" : "Получить бесплатный обзор";
+    runBtn.textContent = isPro ? "Использовать 1 анализ" : "Получить бесплатный обзор";
     runBtn.onclick = function() { runAnalysis(mode); };
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
@@ -3405,6 +3423,7 @@ async function runFreeAnalysis(categories, opts) {
         if (!r.ok) { addBotMessage((data.error || data.detail || ("Ошибка " + r.status))); return; }
         if (data.error) { addBotMessage(data.error); return; }
         state.reportCache = null;
+        updateChatInputState();
         state.scrapedData = [];
         state.organizations = data.organizations;
         state.scores = data.scores;
@@ -3435,7 +3454,7 @@ async function runFreeAnalysis(categories, opts) {
         if (state.changes && state.changes.available) msg += "\n" + state.changes.headline;
     if (state.brief && state.brief.recommendation) msg += "\n" + state.brief.recommendation;
     else if (state.gaps && state.gaps.length) msg += "\nНе хватает: " + state.gaps.slice(0, 3).map(g => g.category.toLowerCase()).join(", ");
-        msg += "\n\nЧтобы сравнить несколько домов, нажмите «Сравнить» для каждого адреса.";
+        msg += "\n\nСравнение квартир доступно в пакетах Compare и Relocation.";
         addBotMessage(msg);
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
@@ -3508,9 +3527,17 @@ async function runProAnalysis(categories, enrichData, code) {
             processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
             if (d.report) {
                 state.reportCache = d.report;
-                state.paidReport = {id:d.run_id, area:state.bbox, report:d.report, user:currentUser.id};
+                state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, area:state.bbox, report:d.report, user:currentUser.id};
                 updateChatInputState();
-                addBotMessage("Полный отчёт готов. Скачайте PDF. При подключённом DeepSeek доступны два вопроса в течение часа.");
+                if (rental?.bbox === state.bbox && d.capacity > 1) {
+                    if (!rental.rows) showRental(d.data, d);
+                    rental.rows["Рейтинг мест"] = state.scores?.avg_rating || "—";
+                    rental.rows["Мест в разборе"] = d.data.length;
+                    document.getElementById("rent-save").disabled = false;
+                    document.getElementById("rent-save").hidden = false;
+                }
+                addBotMessage(state.paidReport.plan + " · Полный отчёт готов. Скачайте PDF. Доступны два вопроса в течение часа." +
+                    (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
             }
             if (enrichData) addBotMessage(d.summary ? "Обзор отзывов добавлен в полный отчёт." : "Недостаточно данных для обзора отзывов.");
             if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
@@ -3526,7 +3553,7 @@ async function runProAnalysis(categories, enrichData, code) {
     finally {
         setTimeout(() => {
             btn.disabled = false;
-            btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">$5</span>';
+            btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">от €4,99</span>';
             paintSvgIcons();
         }, 2000);
     }
@@ -3700,7 +3727,7 @@ async function sendMessage() {
     if (!currentUser && !checkGuestActionAllowed()) return;
 
     if (currentUser && !isUserPro() && !currentPaidRun()) {
-        addBotMessage("Свой вопрос можно задать после разбора за $5. Для бесплатного обзора выберите вопрос выше.");
+        addBotMessage("Свой вопрос можно задать после платного разбора. Для бесплатного обзора выберите вопрос выше.");
         return;
     }
 
