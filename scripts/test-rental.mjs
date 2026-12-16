@@ -15,6 +15,12 @@ global.fetch = async (target,init) => {
   if (url.includes('/auth/v1/user')) return Response.json({id:'owner',email:'owner@example.org'})
   if (url.includes('/interpreter')) {
     const query = new URLSearchParams(init.body).get('data')
+    if (query.includes('around:2000')) return Response.json({elements:[
+      {lat:52.201,lon:21,tags:{name:'Mokotów',place:'suburb'}},
+      {lat:52.202,lon:21,tags:{name:'Sielce',place:'neighbourhood'}},
+      {center:{lat:52.203,lon:21},tags:{name:'ЖК Тест',landuse:'residential'}},
+      {lat:53,lon:21,tags:{name:'Too far',place:'quarter'}}
+    ]})
     if (query.includes(']();')) return new Response(null,{status:400})
     return Response.json({elements:[{id:1,type:'node',lat:52.2,lon:21,tags:{highway:'bus_stop'}}]})
   }
@@ -27,7 +33,7 @@ global.fetch = async (target,init) => {
   }
   if (url.includes('/datasets/dataset/items')) return Response.json([21,21.011].map(lng=>({
     location:{lat:52.205,lng},title:'Cafe',categoryName:'Кафе',placeId:String(lng),
-    totalScore:4.7,reviews:[{text:'Шум',name:'Private'}]
+    totalScore:4.7,reviews:[{text:'Шум, шум. PrivateText',name:'Private',reviewerPhotoUrl:'private.jpg'}]
   })))
   return new Response(null,{status:404})
 }
@@ -55,3 +61,14 @@ assert.equal((await (await post('scrape/start',area,token)).json()).from_cache,t
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
 assert.equal((await (await post('analyze',area)).json()).source,'osm')
 console.log('Rental preview, access control, Google actor, review summary, circle and cache OK')
+for(const ai of [env.AI,undefined]){
+  env.AI=ai
+  const report = await (await post('report',{bbox:area.bbox,scraped_data:pro.data,scores:{overall:60}})).json()
+  assert.match(report.report,/Шум и музыка — 1 из 1/)
+  assert.match(report.report,/Районы — Mokotów/)
+  assert.match(report.report,/Микрорайоны и кварталы — Sielce/)
+  assert.match(report.report,/ЖК — ЖК Тест/)
+  assert.doesNotMatch(report.report,/Private|private.jpg|Too far/)
+}
+assert.doesNotMatch(JSON.stringify([...store.values()]),/Private|private.jpg/)
+console.log('Report with and without AI, nearby areas and privacy OK')

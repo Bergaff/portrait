@@ -1,3 +1,4 @@
+import { countTopics } from './rental-report'
 // Google Maps Scraper via Apify. Public previews never call this module.
 import type { Env } from './env'
 import { type BBox, bboxAreaKm2 } from './geo'
@@ -273,7 +274,7 @@ export type ApifyResult = {
   cached: boolean
   queries: string[]
   asOf:number
-  excerpts: Record<string,string[]>
+  reviewStats: Record<string,ReturnType<typeof countTopics>>
   items_rejected: number
 }
 
@@ -285,7 +286,7 @@ export async function fetchApifyPlaces(
   categories: string[],
   opts: { refresh?: boolean; reviews?:boolean } = {},
 ): Promise<ApifyResult> {
-  const key = `google-v1:${!!opts.reviews}:${maxPlaces(env)}:${runKey(bbox, categories)}`
+  const key = `google-counts-v2:${!!opts.reviews}:${maxPlaces(env)}:${runKey(bbox, categories)}`
 
   // Кеш на 20 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
   if (!opts.refresh) {
@@ -324,15 +325,15 @@ export async function fetchApifyPlaces(
     places.push(p)
   }
 
-  const excerpts:Record<string,string[]> = {}
+  const reviewStats:ApifyResult["reviewStats"] = {}
   if (opts.reviews) for (const raw of items) {
     const p = normalizeApifyItem(raw)
     const reviews = (raw as {reviews?:{text?:string}[]})?.reviews
-    if (p && seen.has(p.id) && Array.isArray(reviews))
-      excerpts[p.id] = reviews.slice(0,3).map(r=>String(r?.text||'').slice(0,240)).filter(Boolean)
+    if (p && seen.has(p.id))
+      reviewStats[p.id] = countTopics(Array.isArray(reviews) ? reviews : [])
   }
   const result: ApifyResult = {
-    excerpts, asOf:Date.now(),
+    reviewStats, asOf:Date.now(),
     places,
     run_id: done.id,
     actor_id: actorId(env),

@@ -379,7 +379,7 @@ export function reportFallbackMarkdown(
   for (const b of brief.bullets.slice(0, 2)) md += `- ${b}\n`
   md += `\n## Минусы\n`
   for (const w of brief.watchouts.length ? brief.watchouts : ['Существенных минусов не выявлено']) md += `- ${w}\n`
-  md += `\n## Идеи для бизнеса\n`
+  md += `\n## Чего может не хватать рядом\n`
   for (const g of gaps.length ? gaps : [{ category: 'Качество', verdict: 'ставка на качество и специализацию, а не на новую точку' }])
     md += `- ${g.category}: ${g.verdict}\n`
   md += `\n## Что изменилось\n${brief.bullets.find((b) => b.includes('слеп')) || 'Первый слепок зоны — дальше покажем динамику'}\n`

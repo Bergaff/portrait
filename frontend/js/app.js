@@ -2000,6 +2000,7 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
         lat: x.lat,
         lon: x.lon
     }));
+    state.reportCache = null;
     state.scrapedData = filtered;
     state.scores = calculateApifyScores(filtered);
     state.categories = countApifyCategories(filtered);
@@ -2732,6 +2733,8 @@ document.addEventListener("click", (e) => {
 
 // ========== REPORT ==========
 async function generateReport() {
+    const snapshot = state.organizations;
+    const area = state.bbox;
     const btn = document.getElementById("report-btn");
     if (state.reportCache) {
         document.getElementById("report-text").innerHTML = markdownToHtml(state.reportCache);
@@ -2753,6 +2756,7 @@ async function generateReport() {
             body: JSON.stringify({
                 org_text: state.orgText || "",
                 scores: state.scores || {},
+                bbox: area,
                 scraped_data: state.scrapedData || [],
                 city: state.areaName || "",
                 categories: state.categories || {},
@@ -2770,6 +2774,7 @@ async function generateReport() {
         try { data = await safeJson(r); }
         catch (jsonErr) { addBotMessage("Ошибка: " + jsonErr.message); return; }
         if (!data.report) { addBotMessage("Пустой ответ"); return; }
+        if (area !== state.bbox || snapshot !== state.organizations) return;
         state.reportCache = data.report;
         document.getElementById("report-text").innerHTML = markdownToHtml(data.report);
         renderCharts();
@@ -3399,7 +3404,7 @@ function openAnalyzeModal(mode) {
     runBtn.onclick = function() { runAnalysis(mode); };
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
-    window._analyzeDepth = "basic";
+    if (isPro) selectDepth("ai");
 }
 
 function closeAnalyzeModal() {
@@ -3460,6 +3465,8 @@ async function runFreeAnalysis(categories, opts) {
         if (requestedArea !== state.bbox) return;
         if (!r.ok) { addBotMessage((data.error || data.detail || ("Ошибка " + r.status))); return; }
         if (data.error) { addBotMessage(data.error); return; }
+        state.reportCache = null;
+        state.scrapedData = [];
         state.organizations = data.organizations;
         state.scores = data.scores;
         state.categories = data.categories;
@@ -3546,7 +3553,7 @@ async function runProAnalysis(categories, enrichData) {
         if (!d.run_id) { addBotMessage(d.error || d.detail || "Не удалось получить данные"); return; }
         if (Array.isArray(d.data)) {
             processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
-            if (enrichData) addBotMessage(d.summary ? "По выборке из " + d.review_count + " отзывов: " + d.summary : "Недостаточно данных для обзора отзывов.");
+            if (enrichData) addBotMessage(d.summary ? "Обзор отзывов добавлен в полный отчёт." : "Недостаточно данных для обзора отзывов.");
             if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
             return;
         }
@@ -3830,7 +3837,7 @@ function moveChatToMobile() {
 
     if (!mobileBody || !chat) return;
 
-    mobileBody.prepend(document.getElementById("rent"));
+    mobileBody.prepend(document.getElementById("rent"), document.getElementById("report-btn"));
 
     if (quick) {
         quick.style.display = quick.style.display === "none" ? "none" : "flex";
@@ -3848,6 +3855,7 @@ function moveChatBackToSidebar() {
     if (!sidebarEl || !chat) return;
 
     sidebarEl.prepend(document.getElementById("rent"));
+    document.getElementById("actions-panel").append(document.getElementById("report-btn"));
     if (quick && mobileBody && mobileBody.contains(quick)) {
         sidebarEl.appendChild(quick);
     }
