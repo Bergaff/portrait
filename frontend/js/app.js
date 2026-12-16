@@ -29,13 +29,10 @@ async function safeJson(response) {
 
 
 
-// ========== CITY ==========
-let detectedCity = "", detectedLat = 55.7558, detectedLon = 37.6173;
-let cityInitTimeout = null;
-
 /* zoomControl: false — зум у нас в общем блоке инструментов, иначе кнопки
    Leaflet и кнопки рисования стоят в одном углу друг на друге. */
-const map = L.map("map", { zoomControl: false }).setView([55.7558, 37.6173], 13);
+const map = L.map("map", { zoomControl: false, zoomSnap: 0.25 });
+map.fitBounds([[35, -11], [71, 33]], { padding: [10, 10], animate: false });
 const initTheme = document.body.getAttribute("data-theme") || "dark";
 window.currentTileLayer = makeTileLayer(initTheme).addTo(map);
 window.map = map;
@@ -148,55 +145,6 @@ function showMapProblem(text) {
 
 let districtsLayer = null;
 
-window.confirmCity = function() {
-    clearTimeout(cityInitTimeout);
-    markCityChosen();
-    localStorage.setItem("qp_city", JSON.stringify({ name: detectedCity, lat: detectedLat, lon: detectedLon }));
-    map.setView([detectedLat, detectedLon], 13);
-    const modal = document.getElementById("city-modal");
-    if (modal) modal.style.display = "none";
-    addBotMessage("Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».");
-};
-
-window.skipCity = function() {
-    clearTimeout(cityInitTimeout);
-    markCityChosen();
-    localStorage.setItem("qp_city", JSON.stringify({ name: "Москва", lat: 55.7558, lon: 37.6173 }));
-    map.setView([55.7558, 37.6173], 13);
-    const modal = document.getElementById("city-modal");
-    if (modal) modal.style.display = "none";
-    addBotMessage("Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».");
-};
-
-window.searchAndGoCity = async function() {
-    const q = document.getElementById("city-input").value.trim();
-    if (!q) return;
-    try {
-        const r = await fetch("/api/search?q=" + encodeURIComponent(q));
-        const d = await r.json();
-        if (d.results?.length > 0) {
-            detectedLat = d.results[0].lat;
-            detectedLon = d.results[0].lon;
-            detectedCity = d.results[0].display_name.split(",")[0];
-        }
-    } catch (e) {}
-    window.confirmCity();
-};
-
-window.closeCityModal = function() {
-    clearTimeout(cityInitTimeout);
-    const modal = document.getElementById("city-modal");
-    if (modal) modal.style.display = "none";
-};
-
-window.showCityInput = function() {
-    clearTimeout(cityInitTimeout);
-    document.getElementById("city-detecting").style.display = "none";
-    document.getElementById("city-confirm").style.display = "none";
-    document.getElementById("city-input-block").style.display = "block";
-};
-
-// ========== ТЕМА ==========
 // ========== ТЕМА ==========
 function toggleTheme() {
     const cur = document.body.getAttribute("data-theme") || "dark";
@@ -273,7 +221,7 @@ function updateChatInputState() {
     } else {
         // Для всех остальных (неавторизованных и Free) поле заблокировано
         chatInput.disabled = true;
-        chatInput.placeholder = "Ввод текста доступен в PRO. Используйте быстрые кнопки";
+        chatInput.placeholder = "Свои вопросы — после разбора за $5";
         if (sendBtn) sendBtn.disabled = true;
     }
 }
@@ -618,15 +566,6 @@ function closeProfile() { document.getElementById("profile-modal").style.display
 // ========== ИСТОРИЯ ЗАПРОСОВ ==========
 function getHistoryKey() {
     return currentUser ? "qp_history_" + currentUser.id : "qp_history_guest";
-}
-
-/* Гео-проверка при входе больше не повторяется: после первого выбора города
-   ставим флаг, чтобы возврат с oauth (?code=...) не блокировал карту. */
-function markCityChosen() {
-    try { localStorage.setItem("qp_city_ready", "1"); } catch (e) {}
-}
-function cityAlreadyChosen() {
-    try { return localStorage.getItem("qp_city_ready") === "1"; } catch (e) { return false; }
 }
 
 function saveToHistory(mode, placesCount, score) {
@@ -1474,13 +1413,13 @@ function showAnalyzeToolbar() {
         <button class="btn-primary" onclick="openAnalyzeModal('free')">
             <span data-icon="activity"></span>
             Обзор
-            <span class="btn-tag tag-free">FREE</span>
+            <span class="btn-tag tag-free">Бесплатно</span>
         </button>
 
         <button class="btn-outline" onclick="openAnalyzeModal('pro')">
             <span data-icon="chart"></span>
             Разбор
-            <span class="btn-tag tag-pro">PRO</span>
+            <span class="btn-tag tag-pro">$5</span>
         </button>
 
         <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()" aria-label="Закрыть"><span data-icon="close"></span></button>
@@ -1868,67 +1807,43 @@ map.on("draw:edited", function(e) {
     state.reportCache = null;
 });
 
-// ========== CITY INIT ==========
-function initCity() {
-    const saved = localStorage.getItem("qp_city");
-    if (saved) {
-        const d = JSON.parse(saved);
-        map.setView([d.lat, d.lon], 13);
-        markCityChosen();
-        document.getElementById("city-modal").style.display = "none";
-        const msg = "Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».";
-        addBotMessage(msg);
-        return;
+function initLocationNotice() {
+    const notice = document.getElementById("geo-notice");
+    const share = document.getElementById("geo-share");
+    if (savedPos || !navigator.geolocation || localStorage.getItem("qp_geo_dismissed")) return;
+    notice.hidden = false;
+    function dismiss() {
+        map.off("click", dismiss);
+        notice.hidden = true;
+        localStorage.setItem("qp_geo_dismissed", "1");
     }
-
-    /* Окно города нужно всем: иначе человек не понимает, на каком городе
-       стоит карта. Но это подсказка, а не блокировка: клик по фону и Escape
-       закрывают её, карта остаётся рабочей. */
-    document.getElementById("city-modal").style.display = "flex";
-
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-            async (pos) => {
-                try {
-                    const r = await fetch("https://nominatim.openstreetmap.org/reverse?lat=" + pos.coords.latitude + "&lon=" + pos.coords.longitude + "&format=json&accept-language=ru");
-                    const d = await r.json();
-                    const city = d.address?.city || d.address?.town || d.address?.village || "Ваш город";
-                    showCityConfirm(city, pos.coords.latitude, pos.coords.longitude);
-                } catch (e) {
-                    skipToMoscow();
-                }
-            },
-            () => {
-                // Пользователь отказал в доступе к геолокации
-                skipToMoscow();
-            },
-            { timeout: 7000, enableHighAccuracy: false }
-        );
-    } else {
-        skipToMoscow();
+    function unavailable() {
+        if (notice.hidden) return;
+        notice.querySelector("p").textContent = "Не удалось определить местоположение. Найдите адрес в поиске или выберите точку на карте.";
+        share.remove();
     }
+    document.getElementById("geo-close").onclick = dismiss;
+    map.on("click", dismiss);
+    document.getElementById("search-input").addEventListener("input", dismiss, {once:true});
+    share.onclick = () => {
+        share.disabled = true;
+        notice.querySelector("p").textContent = "Определяем местоположение…";
+        navigator.geolocation.getCurrentPosition(({coords}) => {
+            if (notice.hidden) return;
+            dismiss();
+            map.setView([coords.latitude, coords.longitude], 14);
+        }, unavailable, {timeout: 10000, enableHighAccuracy: false});
+    };
 }
 
-function skipToMoscow() {
-    clearTimeout(cityInitTimeout);
-    detectedCity = "Москва";
-    detectedLat = 55.7558;
-    detectedLon = 37.6173;
-    document.getElementById("city-detecting").style.display = "none";
-    document.getElementById("city-confirm").style.display = "none";
-    document.getElementById("city-input-block").style.display = "none";
-    markCityChosen();
-    map.setView([55.7558, 37.6173], 13);
-    document.getElementById("city-modal").style.display = "none";
-    addBotMessage("Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».");
-}
-
-function showCityConfirm(c, lat, lon) {
-    detectedCity = c; detectedLat = lat; detectedLon = lon;
-    document.getElementById("city-detecting").style.display = "none";
-    document.getElementById("city-name-show").textContent = c;
-    document.getElementById("city-confirm").style.display = "block";
-}
+document.querySelectorAll(".info-tooltip-trigger").forEach(button => {
+    button.onclick = () => {
+        const panel = document.getElementById(button.getAttribute("aria-controls"));
+        panel.hidden = !panel.hidden;
+        button.setAttribute("aria-expanded", String(!panel.hidden));
+        if (!panel.hidden) panel.scrollIntoView({block:"nearest"});
+    };
+});
 
 // ========== SEARCH ==========
 let searchTimeout;
@@ -3372,7 +3287,7 @@ function openAnalyzeModal(mode) {
     h2.textContent = isPro ? "Разбор района" : "Обзор района";
     container.appendChild(h2);
     const p = document.createElement("p");
-    p.textContent = isPro ? "Google Maps · доступ PRO" : "Данные из OpenStreetMap (бесплатно)";
+    p.textContent = isPro ? "Google Maps · $5 за один адрес" : "Данные из OpenStreetMap (бесплатно)";
     container.appendChild(p);
     if (isPro) {
         const voucher = document.createElement('input');
@@ -3383,7 +3298,7 @@ function openAnalyzeModal(mode) {
         voucher.autocomplete='off';
         voucher.setAttribute('aria-label', voucher.placeholder);
         container.appendChild(voucher);
-        p.textContent='Один отчёт · $5. После подтверждения оплаты введите код. Радиус до 1,2 км.';
+        p.textContent='Разбор одного адреса стоит $5. Радиус до 1,2 км. В течение часа можно задать два вопроса по отчёту. После подтверждения оплаты введите код заказа.';
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
         depthSection.innerHTML = '<h3>Глубина анализа</h3>';
@@ -3424,7 +3339,7 @@ function openAnalyzeModal(mode) {
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
-    runBtn.textContent = "Получить результаты";
+    runBtn.textContent = isPro ? "Использовать код · $5" : "Получить бесплатный обзор";
     runBtn.onclick = function() { runAnalysis(mode); };
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
@@ -3533,7 +3448,7 @@ async function runFreeAnalysis(categories, opts) {
         previewRequest = null;
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = '<span data-icon="activity"></span> Обзор района <span class="btn-tag tag-free">FREE</span>';
+            btn.innerHTML = '<span data-icon="activity"></span> Обзор района <span class="btn-tag tag-free">Бесплатно</span>';
         }
         if (runBtn) runBtn.disabled = false;
         paintSvgIcons();
@@ -3611,7 +3526,7 @@ async function runProAnalysis(categories, enrichData, code) {
     finally {
         setTimeout(() => {
             btn.disabled = false;
-            btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">PRO</span>';
+            btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">$5</span>';
             paintSvgIcons();
         }, 2000);
     }
@@ -3785,7 +3700,7 @@ async function sendMessage() {
     if (!currentUser && !checkGuestActionAllowed()) return;
 
     if (currentUser && !isUserPro() && !currentPaidRun()) {
-        addBotMessage("Свободный ввод вопросов доступен в PRO. Можно нажимать быстрые кнопки выше!");
+        addBotMessage("Свой вопрос можно задать после разбора за $5. Для бесплатного обзора выберите вопрос выше.");
         return;
     }
 
@@ -3895,7 +3810,7 @@ function moveChatToMobile() {
 
     if (!mobileBody || !chat) return;
 
-    mobileBody.prepend(document.getElementById("rent"), document.getElementById("report-btn"));
+    mobileBody.prepend(document.getElementById("rent"), document.getElementById("actions-panel"));
 
     if (quick) {
         quick.style.display = quick.style.display === "none" ? "none" : "flex";
@@ -3913,7 +3828,7 @@ function moveChatBackToSidebar() {
     if (!sidebarEl || !chat) return;
 
     sidebarEl.prepend(document.getElementById("rent"));
-    document.getElementById("actions-panel").append(document.getElementById("report-btn"));
+    document.getElementById("scores-panel").after(document.getElementById("actions-panel"));
     if (quick && mobileBody && mobileBody.contains(quick)) {
         sidebarEl.appendChild(quick);
     }
@@ -3937,7 +3852,7 @@ function openMobileChat() {
 function closeMobileChat() {
     if (mobileOverlay) mobileOverlay.classList.remove("active");
     document.body.style.overflow = "";
-    setTimeout(moveChatBackToSidebar, 250);
+    moveChatBackToSidebar();
 }
 
 if (mobileHandle) {
@@ -3987,17 +3902,16 @@ window.addEventListener("resize", () => {
 /**
  * Страховка от «морозится сайт»: если модальное окно осталось открытым без
  * содержимого (например, фон оверлея есть, а карточка пустая), оно ловит клики
- * по всей странице, и кажется, что интерфейс завис. Такие окна закрываем сами,
- * а пустое окно города не мешает работе: клик по фону просто убирает его.
+ * по всей странице, и кажется, что интерфейс завис. Такие окна закрываем сами.
  */
 function closeOrphanModals() {
-    ["city-modal", "auth-modal", "profile-modal", "confirm-modal",
+    ["auth-modal", "profile-modal", "confirm-modal",
      "reset-password-modal", "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
         const el = document.getElementById(id);
         if (!el) return;
         if (el.style.display === "none" || el.style.display === "") return;
         /* Пустое окно — это только угроза: его фон ловит клики. Окна, у которых
-           внутри есть карточка с разметкой (город, вход, профиль), закрывать
+           внутри есть карточка с разметкой (вход, профиль), закрывать
            автоматически нельзя, их показывает сам код. */
         const box = el.querySelector(".modal-box, .report-content, #analyze-modal-content");
         const empty = !box;
@@ -4007,7 +3921,7 @@ function closeOrphanModals() {
 
 document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
-    ["city-modal", "auth-modal", "profile-modal", "confirm-modal",
+    ["auth-modal", "profile-modal", "confirm-modal",
      "reset-password-modal", "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
         const el = document.getElementById(id);
         if (el && el.style.display === "flex") el.style.display = "none";
@@ -4024,8 +3938,8 @@ if (document.readyState === "loading") {
 // Запуск инициализации города
 setTimeout(() => {
     buildMapControls();
-    if (localStorage.getItem("qp_city")) initCity();
-    else { markCityChosen(); document.getElementById("city-modal").style.display = "none"; }
+    initLocationNotice();
+    addBotMessage("Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».");
     paintSvgIcons();
     closeOrphanModals();
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана

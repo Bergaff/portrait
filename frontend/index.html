@@ -6,8 +6,8 @@
     <title>Atlas · Проверьте район перед арендой</title>
     <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до трёх адресов по расстоянию до работы.">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=35">
-    <link rel="stylesheet" href="/css/theme-print.css?v=35">
+    <link rel="stylesheet" href="/css/style.css?v=36">
+    <link rel="stylesheet" href="/css/theme-print.css?v=36">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -42,11 +42,11 @@
                 <button id="help-btn" onclick="toggleHelp()" title="Как пользоваться" aria-label="Как пользоваться">
                     <span data-icon="help"></span>
                 </button>
-                <div class="search-box">
+                <form class="search-box" role="search" autocomplete="off" onsubmit="return false">
                     <span class="search-icon" data-icon="search"></span>
-                    <input type="text" id="search-input" aria-label="Адрес квартиры" placeholder="Найти адрес дома или работы" class="search-input" autocomplete="new-password" name="unique_search_id_8829">
+                    <input type="search" id="search-input" aria-label="Адрес квартиры" placeholder="Найти адрес дома или работы" class="search-input" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" data-1p-ignore data-lpignore="true" data-bwignore>
                     <div id="search-results"></div>
-                </div>
+                </form>
                 <button id="theme-toggle" onclick="toggleTheme()" title="Тема" aria-label="Тема">
                     <span class="icon-dark" data-icon="moon"></span>
                     <span class="icon-light" data-icon="sun"></span>
@@ -68,6 +68,12 @@
             <!-- Карта -->
             <section id="map-section">
                 <div id="map"></div>
+                <aside id="geo-notice" hidden aria-label="Местоположение">
+                    <span data-icon="compass"></span>
+                    <p role="status">Поделитесь местоположением, чтобы увидеть на карте район рядом с вами.</p>
+                    <button id="geo-share" class="btn-primary">Поделиться</button>
+                    <button id="geo-close" aria-label="Закрыть уведомление">×</button>
+                </aside>
                 <div id="map-freshness" style="display:none;"></div>
                 <!-- Один блок на всё управление картой: зум, область, правка,
                      удаление. Кнопки собираются в buildMapControls(), чтобы
@@ -94,7 +100,7 @@
                 <section id="rent" aria-label="Обзор для арендатора">
                     <div class="rent-label">ПЕРЕД АРЕНДОЙ</div>
                     <h2 id="rent-title">Что рядом с домом?</h2>
-                    <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — покажем магазины, остановки, аптеки и парки в радиусе 800 м. Радиус можно изменить.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой. Можно сравнить до трёх адресов.</p>
+                    <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — покажем магазины, остановки, аптеки и парки в радиусе 800 м. Радиус можно изменить.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой. Можно сравнить до трёх адресов.<br><br><b>Обзор — бесплатно.</b> Разбор с рейтингами и сводкой доступных отзывов — <b>$5 за адрес.</b></p>
                     <div id="work-info"></div>
                     <div id="rent-controls" hidden>
                         <label>Радиус <select id="rent-radius"><option value="400">400 м</option><option value="800" selected>800 м</option><option value="1200">1,2 км</option></select></label>
@@ -116,22 +122,24 @@
                     <div class="btn-with-info">
                         <button id="analyze-btn" class="btn-primary" onclick="openAnalyzeModal('free')">
                             <span data-icon="activity"></span> Обзор района
-                            <span class="btn-tag tag-free">FREE</span>
+                            <span class="btn-tag tag-free">Бесплатно</span>
                         </button>
-                        <div class="info-tooltip-trigger" data-tooltip="Бесплатный обзор по OpenStreetMap. Узнайте, сколько мест рядом и как далеко до ближайшего.">
+                        <button class="info-tooltip-trigger" aria-label="Что входит в «Обзор района»" aria-expanded="false" aria-controls="details-free">
                             <span data-icon="help"></span>
-                        </div>
+                        </button>
                     </div>
+                    <p id="details-free" class="plan-details" hidden>Бесплатно. Посмотрите, где ближайшие магазины, остановки, аптеки и парки. Расстояния считаем по прямой от дома по данным OpenStreetMap.</p>
 
                     <div class="btn-with-info">
                         <button id="analyze-pro-btn" class="btn-outline" onclick="openAnalyzeModal('pro')">
                             <span data-icon="plus"></span> Разбор района
-                            <span class="btn-tag tag-pro">PRO</span>
+                            <span class="btn-tag tag-pro">$5</span>
                         </button>
-                        <div class="info-tooltip-trigger" data-tooltip="Дополните обзор рейтингами Google Maps. В режиме с отзывами увидите, что упоминают посетители и что проверить при просмотре квартиры.">
+                        <button class="info-tooltip-trigger" aria-label="Что входит в «Разбор района»" aria-expanded="false" aria-controls="details-pro">
                             <span data-icon="help"></span>
-                        </div>
+                        </button>
                     </div>
+                    <p id="details-pro" class="plan-details" hidden>$5 за один адрес. В разбор входят рейтинги мест на Google Maps и два вопроса по отчёту в течение часа. В режиме «Обзор отзывов» добавим сводку без имён и фото, если отзывы доступны. Для запуска нужны вход и код заказа.</p>
 
                     <button id="report-btn" class="btn-outline" style="display:none;" onclick="generateReport()">
                         <span data-icon="pdf" id="report-icon"></span> Полный отчёт
@@ -156,7 +164,7 @@
                     </div>
                     <div id="chat-messages"></div>
                     <div class="chat-input-box">
-                        <input type="text" id="chat-input" placeholder="Спросите про район..." class="chat-input" autocomplete="new-password" name="unique_chat_id_9921" readonly onfocus="this.removeAttribute('readonly');">
+                        <input type="text" id="chat-input" placeholder="Спросите про район..." class="chat-input" autocomplete="off" name="question" readonly onfocus="this.removeAttribute('readonly');">
                         <button id="send-btn" onclick="sendMessage()" title="Отправить">
                             <span data-icon="send"></span>
                         </button>
@@ -167,29 +175,6 @@
                     <a href="/privacy.html">Конфиденциальность</a>
                 </div>
             </aside>
-        </div>
-    </div>
-
-    <!-- City Modal -->
-    <div id="city-modal" style="display:none;">
-        <div class="modal-bg" onclick="closeCityModal()"></div>
-        <div class="modal-box">
-            <div class="modal-icon" data-icon="compass"></div>
-            <h2>Atlas · Район перед арендой</h2>
-            <p class="modal-sub">Сравните адреса и узнайте, что есть рядом с каждым домом.</p>
-            <div id="city-detecting">Определяем ваш город...</div>
-            <div id="city-confirm" style="display:none;">
-                <p>Ваш город: <b id="city-name-show"></b>?</p>
-                <div class="modal-actions">
-                    <button class="btn-primary" onclick="confirmCity()">Да</button>
-                    <button class="btn-outline" onclick="showCityInput()">Другой</button>
-                </div>
-            </div>
-            <div id="city-input-block" style="display:none;">
-                <input type="text" id="city-input" placeholder="Введите город...">
-                <button class="btn-primary" onclick="searchAndGoCity()">Перейти</button>
-            </div>
-            <button class="btn-link" onclick="skipCity()">Пропустить</button>
         </div>
     </div>
 
@@ -319,7 +304,7 @@
                 <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Бесплатный обзор откроется сразу. В нём можно выбрать радиус 400 м, 800 м или 1,2 км.<br><br>
                 <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
                 <b>3. Сравните варианты.</b> Нажмите «Сравнить» для каждого дома. В таблице поместятся три адреса.<br><br>
-                <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
+                <b>Перед просмотром.</b> За $5 в разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
             </p>
         </div>
     </div>
@@ -345,8 +330,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=35"></script>
-<script src="/js/rent.js?v=35"></script>
+<script src="/js/app.js?v=36"></script>
+<script src="/js/rent.js?v=36"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

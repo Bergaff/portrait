@@ -125,10 +125,23 @@ window.SUPABASE_URL = 'x'; window.SUPABASE_KEY = 'k'
 window.HTMLCanvasElement.prototype.getContext = () => new Proxy({}, { get: (t, p) => (p === 'measureText' ? () => ({ width: 10 }) : () => {}), set: () => true })
 window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/jpeg;base64,/9j/4AAQSkZJRg=='
 
+let geoRequests = 0
+window.navigator.geolocation = { getCurrentPosition() { geoRequests++ } }
 window.eval(app + '\n;window.__t = { startCircleTool, stateRef: () => state, areaQuery, isInsideDrawn, formatRadius };')
 await new Promise((r) => setTimeout(r, 250))
 
 check('app.js загрузился без ошибок', errors.length === 0, errors[0])
+
+check('геолокация только по запросу', !d.querySelector('#geo-notice').hidden && geoRequests === 0)
+d.querySelector('#geo-share').click()
+check('кнопка запрашивает координаты', geoRequests === 1)
+d.querySelector('#geo-close').click()
+check('уведомление можно убрать', d.querySelector('#geo-notice').hidden)
+check('адрес не является полем пароля', d.querySelector('#search-input').type === 'search' && d.querySelector('#search-input').autocomplete === 'off')
+const plan = d.querySelector('#details-pro')
+plan.scrollIntoView = () => {}
+d.querySelector('[aria-controls="details-pro"]').click()
+check('подсказка показывает цену', !plan.hidden && plan.textContent.includes('$5'))
 
 /* 1. Кнопка появилась в общей панели, рядом с рамкой и многоугольником. */
 const btn = d.getElementById('tool-circle')
