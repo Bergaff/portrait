@@ -53,13 +53,15 @@ async function lookup(env:Env,q:string,url:URL,geo:boolean) {
   for(const p of geo?data.results:data) {
     const lat=Number(p.lat),lon=Number(p.lon)
     const display_name=String(p.formatted||p.display_name||'').slice(0,220)
-    if(!display_name || !(Math.abs(lat)<=90 && Math.abs(lon)<=180) || results.some(r=>r.display_name===display_name)) continue
-    const type=geo?p.result_type:p.addresstype
+    if(!display_name || !(Math.abs(lat)<=90 && Math.abs(lon)<=180)) continue
+    const type=geo?p.result_type:p.category==='highway' && p.place_rank===26?'street':p.addresstype
     const kind=['city','town','village','municipality','hamlet'].includes(type)?'city':
       ['state','county','country','region'].includes(type)?'region':
       ['district','suburb','neighbourhood','quarter','borough','city_district'].includes(type)?'district':
       ['street','road','highway'].includes(type)?'street':
       ['building','house','amenity','shop','office','tourism'].includes(type)||p.housenumber?'point':'district'
+    if(results.some(r=>r.display_name===display_name || (kind==='street' && r.kind==='street' &&
+      r.display_name.split(',')[0]===display_name.split(',')[0] && Math.abs(lat-r.lat)<.015 && Math.abs(lon-r.lon)<.025))) continue
     results.push({lat,lon,kind,display_name})
   }
   await cache?.put(key,new Response(JSON.stringify(results),{headers:{'Cache-Control':'public, max-age=3600'}})).catch(()=>{})
