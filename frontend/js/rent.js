@@ -23,6 +23,26 @@ function resetRental() {
     rentEl("rent-note").innerHTML = initialNote;
 }
 
+function resetAnalysis() {
+    if (workPin) workPin.remove();
+    workplace = null;
+    resetRental();
+    for (const layer of [state.markersLayer,state.heatLayer,state.scrapedMarkersLayer]) layer?.remove();
+    Object.assign(state,{bbox:null,areaName:"",changes:null,brief:null,alerts:[],reportCache:null,
+        paidReport:null,chatHistory:[],scrapeRunId:null,scores:null,organizations:[],scrapedData:[],orgText:"",
+        freshness:null,gaps:[],apify:null,dataSource:"",scrapeEnriched:false,
+        lastCategories:null,categories:{},activeFilter:null,markersLayer:null,heatLayer:null,scrapedMarkersLayer:null});
+    for (const id of ["scores-panel","report-btn","quick-questions"]) rentEl(id).style.display="none";
+    for (const id of ["rent-list","chat-messages","report-text"]) rentEl(id).replaceChildren();
+    rentEl("new-analysis").hidden = true;
+    rentEl("rail-districts").classList.remove("nav-ready");
+    rentEl("search-input").value = rentEl("chat-input").value = "";
+    rentEl("sun").hidden = true;
+    renderChangesBlock();
+    ensureChatIntro();
+}
+rentEl("new-analysis").onclick = clearDrawnArea;
+
 function selectRental(lat,lon,name) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
     previewRequest?.abort();
@@ -38,6 +58,7 @@ function selectRental(lat,lon,name) {
     for (const l of [state.markersLayer,state.heatLayer,state.scrapedMarkersLayer]) if(l) map.removeLayer(l);
     for (const id of ["scores-panel","report-btn","quick-questions"]) rentEl(id).style.display="none";
     rental = {lat,lon,name,radius,center,bbox:state.bbox};
+    rentEl("new-analysis").hidden = false;
     requestOutlines(rental);
     housePin = L.circleMarker(center,{radius:7,color:"#fff",fillColor:"#b75532",fillOpacity:1}).addTo(map);
     housePin.bindTooltip("Дом",{permanent:true,direction:"top"});
@@ -200,7 +221,7 @@ function choosePoint(lat,lon,name,search=false) {
     L.popup({maxWidth:245,autoPanPaddingTopLeft:[32,110]}).setLatLng(center).setContent(box).openOn(map);
 }
 map.on("click",e=>{
-    if (activeTool || circleState || (state.drawnLayer && !rental)) return;
+    if ((state.bbox && state.scores) || previewRequest || paidPending || activeTool || circleState || (state.drawnLayer && !rental)) return;
     if (e.originalEvent?.target?.closest?.(".leaflet-popup, .leaflet-control, button, a")) return;
     const {lat,lng} = e.latlng;
     choosePoint(lat,lng,lat.toFixed(5)+" / "+lng.toFixed(5));
@@ -255,6 +276,7 @@ function clearOutlines() {
 }
 function requestOutlines(home) {
     clearOutlines();
+    home.areasLoading=true;
     const key=home.lat+","+home.lon;
     if(outlineQuery && outlineQuery.key!==key) {
         outlineQuery.controller.abort();
@@ -270,7 +292,8 @@ function requestOutlines(home) {
         }
         const items=await outlineQuery.promise;
         if(home!==rental) return;
-        if(!items.length) { outlineQuery=null; return; }
+        home.areasLoading=false;
+        if(!items.length) outlineQuery=null;
         const list=rentEl("area-names");
         visibleAreas=items.filter(a=>a.meters<=home.radius);
         for(const kind of Object.keys(areaColors)) {
@@ -290,6 +313,7 @@ function requestOutlines(home) {
             }
         }
         list.hidden=!list.childElementCount;
+        if(rentEl("nearby-dialog").open) renderNearby();
         positionAreaLabels();
     },250);
 }
@@ -346,3 +370,24 @@ function positionAreaLabels() {
     }
 }
 map.on("moveend resize",positionAreaLabels);
+
+// The dialog and the map share the same filtered inventory, including point-only names.
+function renderNearby() {
+    const body=rentEl("nearby-content");
+    body.replaceChildren();
+    body.scrollTop=0;
+    if(!rental) return body.append("Выберите «Дом» на карте, чтобы увидеть кварталы рядом.");
+    if(rental.areasLoading) return body.append("Ищем кварталы в радиусе "+rental.radius+" м…");
+    if(!visibleAreas.length) return body.append("В радиусе "+rental.radius+" м нет данных о кварталах.");
+    body.append("В радиусе "+rental.radius+" м от дома");
+    for(const row of rentEl("area-names").children) body.append(row.cloneNode(true));
+}
+
+function openDistricts() {
+    map.closePopup();
+    renderNearby();
+    rentEl("nearby-dialog").showModal();
+}
+rentEl("nearby-dialog").onclick = e => {
+    if(e.target===e.currentTarget) e.currentTarget.close();
+};

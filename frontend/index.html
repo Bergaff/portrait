@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=43">
-    <link rel="stylesheet" href="/css/theme-print.css?v=43">
+    <link rel="stylesheet" href="/css/style.css?v=44">
+    <link rel="stylesheet" href="/css/theme-print.css?v=44">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -73,6 +73,19 @@
             <!-- Карта -->
             <section id="map-section">
                 <div id="map"></div>
+                <div id="map-actions">
+                    <button id="locate" aria-label="Моё местоположение" title="Моё местоположение">
+                        <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
+                            <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>
+                            <path d="M12 0v4m0 16v4M0 12h4m16 0h4"/>
+                        </svg>
+                    </button>
+                    <button id="new-analysis" hidden>Новый анализ</button>
+                </div>
+                <dialog id="nearby-dialog" aria-labelledby="nearby-title">
+                    <header><h2 id="nearby-title">Кварталы рядом</h2><button aria-label="Закрыть" onclick="this.closest('dialog').close()">×</button></header>
+                    <div id="nearby-content" aria-live="polite"></div>
+                </dialog>
                 <aside id="geo-notice" hidden aria-label="Местоположение">
                     <span data-icon="compass"></span>
                     <p role="status">Поделитесь местоположением, чтобы увидеть на карте район рядом с вами.</p>
@@ -295,7 +308,7 @@
             <button class="modal-close" onclick="toggleHelp()">×</button>
             <h2>Как пользоваться</h2>
             <p style="text-align:left;line-height:1.6;">
-                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км. Если границы известны, карта покажет районы, кварталы и ЖК в этом круге. Нажмите «Обзор района». Чтобы сменить дом, нажмите на новую точку.<br><br>
+                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км. Если границы известны, карта покажет районы, кварталы и ЖК в этом круге. Нажмите «Обзор района». После обзора нажимайте на метки, чтобы узнать больше о местах. Для смены дома нажмите «Новый анализ» и выберите точку.<br><br>
                 <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
                 <b>3. Сравните варианты.</b> После разбора нажмите «Сравнить». Compare позволяет сопоставить три квартиры, Relocation — семь.<br><br>
                 <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
@@ -312,7 +325,7 @@
         <div id="mobile-content">
             <div id="mobile-header">
                 <span>Вопросы о районе</span>
-                <div id="mobile-close" style="cursor:pointer;font-size:14px;font-weight:600;">Назад к карте</div>
+                <button id="mobile-close">← Назад к карте</button>
             </div>
             <div id="mobile-body" style="flex:1;overflow-y:auto;padding:0;display:flex;flex-direction:column;"></div>
         </div>
@@ -324,8 +337,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=43"></script>
-<script src="/js/rent.js?v=43"></script>
+<script src="/js/app.js?v=44"></script>
+<script src="/js/rent.js?v=44"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

@@ -130,7 +130,7 @@ function showMapProblem(text) {
 }
 
 
-let districtsLayer = null;
+
 
 // ========== ТЕМА ==========
 function toggleTheme() {
@@ -1117,7 +1117,6 @@ function formatRadius(m) {
    кварталов. Нужно перед новым выделением, чтобы старая область не
    считалась вместе с новой. */
 function clearAreaLayers() {
-    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
     if (circleState) cancelCircleTool(true);
     drawnItems.clearLayers();
     state.drawnLayer = null;
@@ -1157,15 +1156,6 @@ async function checkAreaShape(opts) {
         const place = d.place ? "Город: " + d.place : "Название места не определилось";
         const size = d.area_km2 ? " · " + d.area_km2 + " км²" : "";
         showAreaCheck(radiusText + place + size, "ok");
-        /* Кварталы нужны не всегда: до первого анализа их просто нет.
-           Поэтому спрашиваем только если область уже считалась. */
-        if (d.snapshot) {
-            fetchAreaQuartals();
-        } else if (o.withQuartals) {
-            showAreaCheck(radiusText + place + size, "ok", {
-                line: "Кварталы появятся после анализа области: выделение готово, данные ещё не собраны."
-            });
-        }
     } catch (e) {
         showAreaCheck("Проверка области не ответила: " + e.message, "warn");
     } finally {
@@ -1198,46 +1188,6 @@ function showAreaCheck(text, tone, opts) {
 function hideAreaCheck() {
     const el = document.getElementById("area-check");
     if (el) el.remove();
-}
-
-/* Проверка «считываются ли районы и кварталы» одним вызовом: сервер уже
-   умеет отдавать имена кварталов из OpenStreetMap, здесь показываем итог
-   в той же строке, что и проверка области. */
-async function fetchAreaQuartals() {
-    if (!state.bbox) return;
-    try {
-        const r = await fetch("/api/districts?" + areaQuery());
-        const d = await safeJson(r);
-        const el = document.getElementById("area-check");
-        if (!el) return;
-        let line = "";
-        if (!r.ok) {
-            line = "Кварталы не посчитались: " + (d.detail || d.error || "сервер не ответил");
-        } else if (!d.cells || !d.cells.length) {
-            line = d.note || "Кварталов пока нет: сначала запустите анализ области.";
-            (d.hints || []).slice(0, 1).forEach((h) => { line += " " + h; });
-        } else {
-            const names = (d.cells || [])
-                .map((c) => c.quarter || c.district)
-                .filter(Boolean);
-            const unique = [...new Set(names)].slice(0, 3);
-            const b = d.boundaries || {};
-            const src = b.available
-                ? "имена из OpenStreetMap" + (b.source === "cache" ? " (кеш)" : "")
-                : "имена не подтянулись, область посчитана без них";
-            line = "Кварталов: " + d.cells.length + " · " + src +
-                (unique.length ? " · " + unique.join(", ") : "");
-        }
-        let lineEl = el.querySelector(".area-check-line");
-        if (!lineEl) {
-            lineEl = document.createElement("span");
-            lineEl.className = "area-check-line";
-            el.insertBefore(lineEl, el.querySelector(".area-check-actions"));
-        }
-        lineEl.innerHTML = line;
-    } catch (e) {
-        /* Молча: основная проверка области уже показана, вторая строка не критична. */
-    }
 }
 
 window.checkAreaShape = checkAreaShape;
@@ -1410,17 +1360,14 @@ function hideAnalyzeToolbar() {
 }
 
 function clearDrawnArea() {
-    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
-    drawnItems.clearLayers();
-    state.bbox = null;
-    state.drawnLayer = null;
-    state.areaShape = null;
-    state.circle = null;
-    state.areaCheck = null;
-    hideAreaCheck();
+    if (paidPending || state.chatBusy) return;
+    previewRequest?.abort();
+    map.closePopup();
+    clearAreaLayers();
+    resetAnalysis();
     hideAnalyzeToolbar();
     document.getElementById("actions-panel").style.display = "none";
-    addBotMessage("Область удалена");
+    updateChatInputState();
 }
 // ==================== ПАТЧ ПРЯМОУГОЛЬНИКА (ИСПРАВЛЕННЫЙ) ====================
 function patchRectangleTool() {
@@ -1779,29 +1726,46 @@ map.on("draw:edited", function(e) {
 function initLocationNotice() {
     const notice = document.getElementById("geo-notice");
     const share = document.getElementById("geo-share");
-    if (savedPos || !navigator.geolocation || localStorage.getItem("qp_geo_dismissed")) return;
-    notice.hidden = false;
+    const locate = document.getElementById("locate");
+    let dot, zooming=false;
+    map.on("zoomstart", () => { zooming=true; });
+    map.on("zoomend", () => { zooming=false; });
+    notice.hidden = !!(savedPos || !navigator.geolocation || localStorage.getItem("qp_geo_dismissed"));
     function dismiss() {
         map.off("click", dismiss);
         notice.hidden = true;
         localStorage.setItem("qp_geo_dismissed", "1");
     }
-    function unavailable() {
-        if (notice.hidden) return;
-        notice.querySelector("p").textContent = "Не удалось определить местоположение. Найдите адрес в поиске или выберите точку на карте.";
-        share.remove();
-    }
     document.getElementById("geo-close").onclick = dismiss;
     map.on("click", dismiss);
     document.getElementById("search-input").addEventListener("input", dismiss, {once:true});
-    share.onclick = () => {
-        share.disabled = true;
+    locate.onclick = share.onclick = () => {
+        notice.hidden = share.hidden = false;
+        locate.disabled = share.disabled = true;
         notice.querySelector("p").textContent = "Определяем местоположение…";
+        function finish() {
+            locate.disabled = share.disabled = false;
+            return !notice.hidden;
+        }
+        function unavailable() {
+            if (!finish()) return;
+            notice.querySelector("p").textContent = "Не удалось определить местоположение. Проверьте разрешение браузера.";
+            share.hidden = true;
+        }
+        if (!navigator.geolocation) return unavailable();
         navigator.geolocation.getCurrentPosition(({coords}) => {
-            if (notice.hidden) return;
+            if (!finish()) return;
             dismiss();
-            map.setView([coords.latitude, coords.longitude], 14);
-        }, unavailable, {timeout: 10000, enableHighAccuracy: false});
+            const here = [coords.latitude, coords.longitude];
+            map.closePopup();
+            // Leaflet completes a double-tap zoom even after map.stop().
+            const centerHere = () => map.setView(here, Math.max(15, map.getZoom()), {animate:false});
+            if (zooming) map.once("zoomend", centerHere);
+            else centerHere();
+            if (dot) dot.remove();
+            dot = L.circleMarker(here, {interactive:false, radius:7, color:"white", weight:3,
+                fillColor:"#2580ed", fillOpacity:1, pane:"markerPane", className:"my-location"}).addTo(map);
+        }, unavailable, {timeout:10000, enableHighAccuracy:true});
     };
 }
 
@@ -1953,10 +1917,10 @@ function renderApifyMarkers() {
         else if (o.status === "CLOSED_TEMPORARILY") tt += "<br>временно закрыто";
         else if (o.open_now === true) tt += "<br>сейчас открыто";
         else if (o.open_now === false) tt += "<br>сейчас закрыто";
-        L.circleMarker([o.lat, o.lon], {
+        addPlace([o.lat, o.lon], {
             radius: radius, color: "#fff", weight: 1.5,
             fillColor: color, fillOpacity: 0.85
-        }).bindTooltip(tt, { direction: "top" }).addTo(state.markersLayer);
+        }, tt, state.markersLayer);
     });
     state.markersLayer.addTo(map);
 }
@@ -2090,15 +2054,26 @@ function renderFilteredMarkers() {
         // Каждая категория окрашивается в свой цвет из CAT_COLORS
         const color = CAT_COLORS[poiCategory] || "#b07a5a";
 
-        L.circleMarker([o.lat, o.lon], {
+        addPlace([o.lat, o.lon], {
             radius: 5,
             color: "#3a332e",
             fillColor: color,
             fillOpacity: 0.9,
             weight: 1
-        }).bindTooltip("<b>" + atlasEscape(o.name || "Точка интереса") + "</b><br><span style='color:" + color + "'>точка</span> " + (poiCategory || "Другое"), { direction: "top" }).addTo(state.markersLayer);
+        }, "<b>" + atlasEscape(name) + "</b><br>" + atlasEscape(poiCategory || "Другое"), state.markersLayer);
     });
     state.markersLayer.addTo(map);
+}
+
+function addPlace(point, style, html, group) {
+    const marker = L.circleMarker(point, {...style, bubblingMouseEvents:false});
+    if (!isMobile()) marker.bindTooltip(html, {direction:"top"});
+    if (state.circle) {
+        const meters = map.distance(point, [state.circle.lat,state.circle.lon]);
+        html += "<br>От дома · " + Math.round(meters) + " м по прямой";
+    }
+    marker.bindPopup(html, {maxWidth:220, autoPanPaddingTopLeft:[16,84],
+        autoPanPaddingBottomRight:[16,100]}).addTo(group);
 }
 
 function isInsideDrawn(lat, lon) {
@@ -2244,123 +2219,6 @@ function openChanges() {
     renderChangesBlock();
 }
 
-/* ==================== КВАРТАЛЫ В ОБЛАСТИ ====================
-   Сервер режет выделенную область на клетки ~250 м и считает по каждой те же
-   метрики, что и для всей области. Здесь показываем список и подсвечиваем
-   клетки на карте: человек видит не средний индекс, а «где именно живее». */
-
-
-async function openDistricts() {
-    if (!state.bbox) {
-        addBotMessage("Выберите «Дом», запустите «Обзор района» и откройте «Кварталы».");
-        return;
-    }
-    openDrawer("districts-modal", "Кварталы рядом",
-        '<div id="districts-body"><div class="changes-empty">Считаю кварталы по уже собранным данным.</div></div>' +
-        '<div class="drawer-hint">Сравните участки размером около 250 м по данным последнего обзора.</div>');
-
-    try {
-        const r = await fetch("/api/districts?" + areaQuery());
-        const d = await safeJson(r);
-        if (!r.ok) {
-            document.getElementById("districts-body").innerHTML =
-                '<div class="changes-empty">' + (d.detail || d.error || "Не удалось посчитать кварталы") + '</div>';
-            return;
-        }
-        renderDistricts(d);
-    } catch (e) {
-        document.getElementById("districts-body").innerHTML =
-            '<div class="changes-empty">Ошибка: ' + e.message + '</div>';
-    }
-}
-
-function renderDistricts(d) {
-    const body = document.getElementById("districts-body");
-    if (!body) return;
-
-    const locationHtml = (d.summary?.locality ? '<div class="districts-areas">У дома — ' + atlasEscape(d.summary.locality) + '</div>' : '') +
-        (d.summary?.nearby ? '<div class="districts-hint">' + atlasEscape(d.summary.nearby).replace(/\n/g,"<br>") + '</div>' : '');
-    if (!d.cells || !d.cells.length) {
-        body.innerHTML = locationHtml +
-            '<div class="changes-empty">' + (d.note || "В этой области слишком мало данных для разбивки на кварталы.") + '</div>' +
-            (d.hints || []).map((h) => '<div class="districts-hint">' + h + '</div>').join("");
-        return;
-    }
-
-    const rows = d.cells.slice(0, 12).map((c) => {
-        const gapText = c.gaps && c.gaps.length ? "нет: " + c.gaps.join(", ") : "";
-        const strongText = c.strong && c.strong.length ? "сильнее: " + c.strong.join(", ") : "";
-        /* Имя района и имя квартала показываем отдельно: внутри одного района
-           обычно несколько клеток, и человеку важно видеть, какая именно. */
-        const place = (c.district && c.quarter && c.district !== c.quarter)
-            ? c.district + ' · ' + c.quarter
-            : (c.district || c.quarter || '');
-        return '<button class="district-row" onclick="focusDistrict(\'' + c.bbox + '\')">' +
-            '<span class="district-index">' + c.index + '</span>' +
-            '<span class="district-text">' +
-                '<span class="district-name">' + atlasEscape(c.label) + '</span>' +
-                (place && place !== c.label ? '<span class="district-place">' + atlasEscape(place) + '</span>' : '') +
-                '<span class="district-meta">' + c.places + ' мест · ' + c.poi_density + ' на км² · ' +
-                    (c.avg_rating ? 'рейтинг ' + c.avg_rating : 'без рейтинга') +
-                    (c.closed_permanently ? ' · закрыто навсегда: ' + c.closed_permanently : '') + '</span>' +
-                '<span class="district-verdict">' + c.verdict + '</span>' +
-                ((gapText || strongText)
-                    ? '<span class="district-tags">' + gapText + (gapText && strongText ? " · " : "") + strongText + '</span>'
-                    : "") +
-            '</span></button>';
-    }).join("");
-
-    const summary = d.summary || {};
-    body.innerHTML =
-        locationHtml +
-        '<div class="districts-head">' +
-            '<span class="changes-stat">' + summary.count + ' кварталов в области</span>' +
-            (summary.best ? '<span class="changes-stat new">живее всех: ' + atlasEscape(summary.best) + '</span>' : '') +
-            (summary.quietest ? '<span class="changes-stat vanished">спокойнее всех: ' + atlasEscape(summary.quietest) + '</span>' : '') +
-        '</div>' +
-        ((summary.districts || []).length
-            ? '<div class="districts-areas">Районы: ' + summary.districts.map(atlasEscape).join(', ') + '</div>'
-            : '') +
-        '<div class="districts-list">' + rows + '</div>' +
-        ((summary.neighbors || []).length
-            ? '<div class="districts-neighbors-title">Рядом, но вне области</div>' +
-              '<div class="districts-neighbors">' +
-              summary.neighbors.map((n) =>
-                  '<div class="neighbor-row"><span class="neighbor-name">' + atlasEscape(n.name) +
-                  '</span><span class="neighbor-meta">' + (n.kind === 'district' ? 'район' : 'квартал') +
-                  ' · ' + n.places + ' мест в данных</span></div>').join('') +
-              '</div>'
-            : '') +
-        (d.hints || []).map((h) => '<div class="districts-hint">' + h + '</div>').join("");
-
-    paintSvgIcons();
-    paintDistricts(d);
-}
-
-/* Подсветка клеток: чем выше индекс, тем плотнее заливка. Один тон, как в остальном интерфейсе. */
-function paintDistricts(d) {
-    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
-    if (!d.cells || !d.cells.length) return;
-    districtsLayer = L.layerGroup();
-    const max = Math.max.apply(null, d.cells.map((c) => c.index)) || 100;
-    d.cells.forEach((c) => {
-        const intensity = Math.max(0.06, Math.min(0.42, (c.index / max) * 0.42));
-        const rect = L.rectangle([
-            [c.center.lat - 0.00125, c.center.lon - 0.00125],
-            [c.center.lat + 0.00125, c.center.lon + 0.00125]
-        ], {
-            color: "#b07a5a", weight: 1, opacity: 0.55,
-            fillColor: "#b07a5a", fillOpacity: intensity
-        });
-        rect.bindTooltip(
-            "<b>" + atlasEscape(c.label) + "</b><br>индекс " + c.index + ", мест " + c.places +
-            "<br>" + c.verdict, { direction: "top" }
-        );
-        rect.addTo(districtsLayer);
-    });
-    districtsLayer.addTo(map);
-}
-
 /**
  * Скачать текущий вид карты картинкой.
  * Тайлы OSM приходят с чужого домена, поэтому canvas с ними «грязный» и
@@ -2374,15 +2232,6 @@ function exportMapPng() {
         "Так картинка выходит без потерь, а тайлы OSM остаются в исходном качестве."
     );
 }
-
-window.focusDistrict = function (bboxStr) {
-    const parts = String(bboxStr).split(",").map(Number);
-    if (parts.length !== 4 || parts.some((n) => !isFinite(n))) return;
-    const [south, west, north, east] = parts;
-    map.fitBounds([[south, west], [north, east]], { maxZoom: 17 });
-};
-
-window.openDistricts = openDistricts;
 
 async function openWatchlist() {
     openDrawer("watch-modal", "Мои зоны",
@@ -2473,6 +2322,7 @@ function enableDistrictsButton() {
 }
 
 function showScores(s) {
+    document.getElementById("new-analysis").hidden = false;
     const panel = document.getElementById("scores-panel");
     panel.style.display = "flex";
 
@@ -3517,6 +3367,7 @@ async function runProAnalysis(categories, enrichData, code, test=false) {
     const btn = document.getElementById("analyze-pro-btn");
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
     paidPending=true;
+    rentEl("new-analysis").disabled=true;
     document.getElementById("analyze-btn").disabled=true;
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
@@ -3570,6 +3421,7 @@ async function runProAnalysis(categories, enrichData, code, test=false) {
     } catch (e) { addBotMessage("Ошибка: " + e.message); }
     finally {
         paidPending=false;
+        rentEl("new-analysis").disabled=false;
         document.getElementById("analyze-btn").disabled=false;
         btn.disabled = false;
         btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">от €4,99</span>';
@@ -3625,8 +3477,7 @@ function renderScrapedMarkers() {
         const radius = Math.min(12, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
         let tt = "<b>" + atlasEscape(o.name) + "</b>";
         if (o.rating) tt += "<br>рейтинг " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
-        L.circleMarker([o.lat, o.lon], { radius, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.85 })
-            .bindTooltip(tt, { direction: "top" }).addTo(state.scrapedMarkersLayer);
+        addPlace([o.lat, o.lon], { radius, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.85 }, tt, state.scrapedMarkersLayer);
     });
     state.scrapedMarkersLayer.addTo(map);
 }
@@ -3688,6 +3539,7 @@ function removeLoading() { const el = document.getElementById("loading-msg"); if
 
 function setChatBusy(b) {
     state.chatBusy = b;
+    rentEl("new-analysis").disabled = b || paidPending;
     document.querySelectorAll(".btn-chip").forEach(x => { x.disabled = b; x.style.opacity = b ? "0.4" : "1"; });
     const s = document.getElementById("send-btn"); if (s) s.disabled = b;
 }
