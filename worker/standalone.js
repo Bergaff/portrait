@@ -1932,7 +1932,8 @@ async function buildDistrictReport(env, area) {
   const shape = area && "kind" in area ? area : { kind: "bbox", bbox: area };
   const bbox = shapeBBox(shape);
   const key = snapshotKey(bbox);
-  const snap = await readSnapshot(env, key, bbox);
+  const stored = await readSnapshot(env, key);
+  const snap = stored?.bbox && stored.bbox.south <= bbox.south && stored.bbox.north >= bbox.north && stored.bbox.west <= bbox.west && stored.bbox.east >= bbox.east ? stored : null;
   const base = {
     bbox: bboxToString(bbox),
     shape: shape.kind,

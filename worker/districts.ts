@@ -169,7 +169,11 @@ export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Pro
   const shape: AreaShape = area && 'kind' in area ? area : { kind: 'bbox', bbox: area as BBox }
   const bbox = shapeBBox(shape)
   const key = snapshotKey(bbox)
-  const snap = await readSnapshot(env, key, bbox)
+  // A larger inventory can cover a smaller grid. Filter individual places
+  // below, and never extrapolate from a partially covered grid.
+  const stored = await readSnapshot(env, key)
+  const snap = stored?.bbox && stored.bbox.south <= bbox.south && stored.bbox.north >= bbox.north &&
+    stored.bbox.west <= bbox.west && stored.bbox.east >= bbox.east ? stored : null
 
   const base: DistrictReport = {
     bbox: bboxToString(bbox),
