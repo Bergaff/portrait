@@ -9,7 +9,7 @@ import { type BBox, bboxAreaKm2 } from './geo'
 
 const OVERPASS_SERVERS = [
   'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ]
 
@@ -72,13 +72,19 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500, endpoint?: string
   // A slow mirror must not hold subsequent attempts for 15 seconds each.
   // Start the next one after 3s or immediately after a failure, whichever comes first.
   const servers=overpassServers(endpoint)
+  // Daily Geofabrik Europe extract. Never infer absence from an empty
+  // regional result at the boundary or outside the extract.
+  const europe='https://ovp.dresel.systems/api/interpreter'
+  if (bbox.south>=34 && bbox.north<=72 && bbox.west>=-25 && bbox.east<=45 && !servers.includes(europe))
+    servers.splice(1,0,europe)
   const controller=new AbortController()
   const lookup=async (server:string):Promise<NormalizedPlace[]> => {
     const r = await fetch(server, {
       method: 'POST',
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
-        'User-Agent': 'QuarterPortrait/2.0 (cloudflare workers)',
+        'User-Agent': 'Atlas/2.0 (https://portrait.tgmg.workers.dev)',
+        'Referer': 'https://portrait.tgmg.workers.dev/',
       },
       body: `data=${encodeURIComponent(q)}`,
       signal: controller.signal,
@@ -87,6 +93,7 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500, endpoint?: string
     const d = (await r.json()) as { elements?: any[], remark?: string }
     if (d.remark || !Array.isArray(d.elements)) throw Error('Incomplete response')
     const elements = d.elements
+    if (!elements.length && server===europe) throw Error('Outside regional coverage')
     if (!elements.length) return []
     const out: NormalizedPlace[] = []
     for (const el of elements) {

@@ -796,7 +796,7 @@ async function syncVenues(env, area, places) {
 // worker/osm.ts
 var OVERPASS_SERVERS = [
   "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter"
 ];
 var CATEGORY_KEYWORDS = {
@@ -851,13 +851,17 @@ async function mapFeatures(query, endpoint, end = 3, start = 0) {
 async function fetchOsmPlaces(bbox, limit = 1500, endpoint) {
   const q = overpassQuery(bbox);
   const servers = overpassServers(endpoint);
+  const europe = "https://ovp.dresel.systems/api/interpreter";
+  if (bbox.south >= 34 && bbox.north <= 72 && bbox.west >= -25 && bbox.east <= 45 && !servers.includes(europe))
+    servers.splice(1, 0, europe);
   const controller = new AbortController();
   const lookup = async (server) => {
     const r = await fetch(server, {
       method: "POST",
       headers: {
         "content-type": "application/x-www-form-urlencoded",
-        "User-Agent": "QuarterPortrait/2.0 (cloudflare workers)"
+        "User-Agent": "Atlas/2.0 (https://portrait.tgmg.workers.dev)",
+        "Referer": "https://portrait.tgmg.workers.dev/"
       },
       body: `data=${encodeURIComponent(q)}`,
       signal: controller.signal
@@ -866,6 +870,7 @@ async function fetchOsmPlaces(bbox, limit = 1500, endpoint) {
     const d = await r.json();
     if (d.remark || !Array.isArray(d.elements)) throw Error("Incomplete response");
     const elements = d.elements;
+    if (!elements.length && server === europe) throw Error("Outside regional coverage");
     if (!elements.length) return [];
     const out = [];
     for (const el of elements) {

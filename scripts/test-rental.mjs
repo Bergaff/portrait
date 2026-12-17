@@ -82,7 +82,7 @@ for (let i=0;i<2;i++) {
   assert(preview.organizations.some(p=>p.name==='Old Cafe'))
   assert.deepEqual(preview.organizations[0].types,['bus_stop'])
 }
-assert(requests.some(url=>url.includes('overpass.kumi.systems')))
+assert(requests.some(url=>url.includes('ovp.dresel.systems')))
 assert(!requests.some(url=>/apify.com|places.googleapis/.test(url)))
 assert.equal(requests.filter(u=>u.includes('nominatim')).length,1)
 const smaller=await (await post('analyze',{...area,circle:{...area.circle,radius:400}})).json()
