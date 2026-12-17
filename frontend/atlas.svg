@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
-  <title>Atlas</title>
+  <title>City Portrait</title>
   <rect width="96" height="96" rx="20" fill="#262320"/>
-  <path fill="#f3a176" fill-rule="evenodd" d="M12 79 40 14h16l28 65H67l-5-13H34l-5 13zm27-27h18L48 29z"/>
-  <circle cx="48" cy="74" r="6" fill="#fff5df"/>
+  <g fill="none" stroke-width="11" stroke-linecap="round">
+    <path d="M37 24a25 25 0 0 0 0 48" stroke="#fff1d9"/>
+    <path d="M52 72V24h12a15 15 0 0 1 0 30H52" stroke="#f4a276"/>
+  </g>
 </svg>

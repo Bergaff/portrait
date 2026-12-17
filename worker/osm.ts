@@ -56,7 +56,7 @@ export async function mapFeatures<T>(query:string,endpoint?:string,end=3,start=0
   for (const server of overpassServers(endpoint).slice(start,end)) {
     try {
       const r=await fetch(server,{
-        method:'POST',headers:{'User-Agent':'QuarterPortrait/2.0 (https://portrait.tgmg.workers.dev)'},
+        method:'POST',headers:{'User-Agent':'QuarterPortrait/2.0 (https://cityportrait.app)'},
         body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(6000)
       })
       if(!r.ok) continue
@@ -83,8 +83,8 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500, endpoint?: string
       method: 'POST',
       headers: {
         'content-type': 'application/x-www-form-urlencoded',
-        'User-Agent': 'Atlas/2.0 (https://portrait.tgmg.workers.dev)',
-        'Referer': 'https://portrait.tgmg.workers.dev/',
+        'User-Agent': 'City Portrait/2.0 (https://cityportrait.app)',
+        'Referer': 'https://cityportrait.app/',
       },
       body: `data=${encodeURIComponent(q)}`,
       signal: controller.signal,

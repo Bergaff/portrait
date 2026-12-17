@@ -1,28 +1,84 @@
-# Вход и запуск Atlas
+# Вход в City Portrait
 
-Оставьте Supabase для Google и X. Перенос пользователей и новые
-таблицы Supabase для этой версии не требуются. Профили Telegram и старого
-входа Mail.ru хранятся в Cloudflare KV. Эти аккаунты не объединяются с
-Supabase автоматически. Для оплаченного отчёта используйте один и тот же вход.
+## Рабочие адреса
 
-## Вход через Google и X
+| Поле | Значение |
+|---|---|
+| Название приложения | City Portrait |
+| Главная страница | https://cityportrait.app/ |
+| Политика конфиденциальности | https://cityportrait.app/privacy |
+| Условия использования | https://cityportrait.app/terms |
+| Логотип | [Скачать PNG](https://cityportrait.app/city-portrait.png) |
+| Авторизованный домен | `cityportrait.app` |
+| Текущий OAuth callback | `https://epjtzfhlyyrzmcjqqlyw.supabase.co/auth/v1/callback` |
 
-В Supabase → Authentication → URL Configuration укажите Site URL
-`https://portrait.tgmg.workers.dev` и добавьте
-`https://portrait.tgmg.workers.dev/` в Redirect URLs.
-В разделе Providers включите Google и X (Twitter OAuth 2.0, provider x).
-В X откройте User authentication settings, выберите Web App и включите
-Request email from users. Укажите сайт, /terms.html и /privacy.html.
-Используйте OAuth 2.0 Client ID и Client Secret из Keys and tokens.
-В обоих приложениях провайдеров укажите callback проекта Supabase
-`https://epjtzfhlyyrzmcjqqlyw.supabase.co/auth/v1/callback`.
-Сохраните Client ID и Client Secret каждого приложения в Supabase.
-При смене проекта обновите также SUPABASE_URL и публичный ключ в
-frontend/index.html и wrangler.toml. Сервисный ключ доступен только Worker.
+## Supabase
+
+В [Authentication → URL Configuration](https://supabase.com/dashboard/project/epjtzfhlyyrzmcjqqlyw/auth/url-configuration)
+задайте Site URL `https://cityportrait.app`. В Redirect URLs добавьте
+`https://cityportrait.app/`. Сохраните изменения. Старый адрес Railway
+удалите из разрешённых адресов, если его больше не используете.
+
+Google и X возвращают пользователя в Supabase через OAuth callback.
+После обмена кода на сессию Supabase возвращает пользователя на главную страницу City Portrait.
+
+## Google
+
+1. В [Google Auth Platform → Clients](https://console.cloud.google.com/auth/clients)
+   выберите проект и веб-клиент, чей Client ID совпадает с указанным в Supabase → Authentication → Sign In / Providers → Google.
+2. В [Branding](https://console.cloud.google.com/auth/branding) откройте Edit App.
+   В App information заполните имя, почту поддержки и загрузите логотип.
+   В App domain вставьте адреса главной страницы, политики и условий из таблицы.
+   В Authorized domains добавьте `cityportrait.app`. Укажите контактную почту разработчика и сохраните.
+3. Подтвердите владение доменом в [Search Console](https://search.google.com/search-console)
+   с аккаунта владельца или редактора проекта. Выберите ресурс «Домен», введите
+   `cityportrait.app`. В Cloudflare → cityportrait.app → DNS → Records добавьте TXT
+   с именем `@` и значением, выданным Google. Нажмите Verify в Search Console.
+   Сохраните запись после подтверждения.
+4. В Clients → веб-клиент → Authorized redirect URIs проверьте текущий OAuth callback.
+   Если в проекте используется браузерный Google Identity Services, добавьте
+   `https://cityportrait.app` в Authorized JavaScript origins.
+5. В Audience проверьте доступ внешних пользователей и статус публикации.
+   В Verification Center пройдите проверку бренда, если Google её запрашивает.
+   Проверка бренда и замена домена авторизации выполняются отдельно.
+
+## X
+
+1. В [X Developer Portal](https://developer.x.com/en/portal/dashboard) выберите приложение.
+   В разделе редактирования приложения обновите название и логотип.
+2. Settings → User authentication settings → Edit или Set up.
+   Выберите Web App, права Read, включите Request email from users.
+   В App info вставьте текущий OAuth callback в Callback URI / Redirect URL,
+   заполните Website URL, Terms of Service и Privacy Policy из таблицы. Сохраните.
+3. В Keys and tokens найдите OAuth 2.0 Client ID и Client Secret.
+   В [Supabase → Authentication → Sign In / Providers](https://supabase.com/dashboard/project/epjtzfhlyyrzmcjqqlyw/auth/providers)
+   включите X / Twitter (OAuth 2.0), укажите эти значения и сохраните.
+   Не публикуйте секрет в коде или чате.
+
+## Как перейти на auth.cityportrait.app
+
+[Custom Domains](https://supabase.com/docs/guides/platform/custom-domains) — платная опция
+платного проекта Supabase. Для работы входа со стандартным доменом она не требуется.
+
+1. В [Supabase → Project Settings → General](https://supabase.com/dashboard/project/epjtzfhlyyrzmcjqqlyw/settings/general)
+   откройте Custom Domains. Проверьте стоимость и зарегистрируйте `auth.cityportrait.app`.
+2. В Cloudflare → cityportrait.app → DNS → Records создайте CNAME. Имя `auth`,
+   цель `epjtzfhlyyrzmcjqqlyw.supabase.co`, проксирование DNS only (серое облако).
+   Корневую запись сайта оставьте без изменений.
+3. Добавьте все записи проверки TXT, которые покажет Supabase. Если имя выглядит как
+   `_acme-challenge.auth.cityportrait.app`, относительное имя в зоне — `_acme-challenge.auth`.
+   Значение скопируйте целиком. В Supabase нажмите Verify и дождитесь готовности сертификата.
+4. До активации добавьте в Google Clients → Authorized redirect URIs и в X → Callback URI
+   второй адрес `https://auth.cityportrait.app/auth/v1/callback`. Сохраните текущий адрес.
+5. Нажмите Activate в Supabase. После активации замените SUPABASE_URL в
+   frontend/index.html и wrangler.toml на `https://auth.cityportrait.app`, пересоберите и
+   опубликуйте Worker. Оставьте Site URL и Redirect URLs на основном сайте.
+6. В приватном окне пройдите вход через каждого провайдера и проверьте возврат
+   на cityportrait.app, профиль и выход. Смена домена может потребовать повторного входа.
 
 ## Вход через Telegram
 
-В @BotFather выберите бота и задайте /setdomain для portrait.tgmg.workers.dev.
+В @BotFather выберите бота и задайте /setdomain для cityportrait.app.
 В Worker добавьте TELEGRAM_BOT_NAME без @ как текстовую переменную и
 TELEGRAM_BOT_TOKEN как секрет. Для профиля нужен PORTRAIT_KV, для подписи
 сессии — SUPABASE_SERVICE_KEY. Проверьте telegram.ready в /api/auth/config.

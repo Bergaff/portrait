@@ -105,7 +105,7 @@ function tileUrlFor(theme) {
 
 function makeTileLayer(theme) {
     const layer = L.tileLayer(tileUrlFor(theme), {
-        attribution: "OpenStreetMap",
+        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19,
         crossOrigin: true
     });
@@ -2494,7 +2494,7 @@ function showScores(s) {
     html += '<div class="combined-divider"></div>';
 
     html += '<div class="combined-col">';
-    html += '<div class="score-label">Плотность POI</div>';
+    html += '<div class="score-label">Плотность мест</div>';
     html += '<div class="score-big" style="font-size:24px">' + dLevel + '</div>';
     html += '<div class="score-sub">мест/км² · ' + dLabel + '</div>';
     html += '<button class="btn-density-details" onclick="toggleDensityDetails(event)">Подробнее ▾</button>';
@@ -2903,7 +2903,7 @@ function buildReportPages() {
                 ctx.fillRect(0, 0, W, 64);
                 ctx.fillStyle = "#f6f2ec";
                 ctx.font = "600 13px Helvetica, Arial, sans-serif";
-                ctx.fillText("Atlas. Портрет квартала", M, 30);
+                ctx.fillText("City Portrait · Отчёт о районе", M, 30);
                 ctx.font = "9px Helvetica, Arial, sans-serif";
                 ctx.fillStyle = "#c9bfb4";
                 ctx.fillText(new Date().toLocaleString("ru-RU"), M, 46);
@@ -3201,7 +3201,7 @@ async function exportPDF() {
         }
         const bytes = pagesToPdf(pages);
         const blob = new Blob([bytes], { type: "application/pdf" });
-        const name = "atlas-" + (state.areaName || "район").replace(/[^a-zA-Zа-яА-Я0-9]+/g, "-").toLowerCase() + ".pdf";
+        const name = "city-portrait-" + (state.areaName || "район").replace(/[^a-zA-Zа-яА-Я0-9]+/g, "-").toLowerCase() + ".pdf";
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;

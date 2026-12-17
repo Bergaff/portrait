@@ -128,7 +128,7 @@ export async function osmLocation(env:LocationEnv,lat:number,lon:number):Promise
     ['photon','https://photon.komoot.io/reverse?'+coords+'&limit=1']
   ]) {
     try {
-      const r=await fetch(url,{headers:{'User-Agent':'QuarterPortrait/2.0 (https://portrait.tgmg.workers.dev)'},signal:AbortSignal.timeout(4200)})
+      const r=await fetch(url,{headers:{'User-Agent':'QuarterPortrait/2.0 (https://cityportrait.app)'},signal:AbortSignal.timeout(4200)})
       if(!r.ok) continue
       const d=await r.json() as {address?:Record<string,string>;features?:{properties:Record<string,string>}[]}
       const a=d.address||d.features?.[0]?.properties

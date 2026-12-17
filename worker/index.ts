@@ -40,7 +40,7 @@ function assetsMissingHtml(env: Env, url: URL): Response {
   const api = `${url.origin}/api/health`
   const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Atlas: воркер работает, статика не подключена</title>
+<title>City Portrait: воркер работает, статика не подключена</title>
 <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b12;color:#e8e6f0;
        font:15px/1.6 ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}

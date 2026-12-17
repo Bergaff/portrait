@@ -14,6 +14,7 @@ const needs = {
 };
 
 function resetRental() {
+    clearOutlines();
     rental = null;
     updateCommute();
     if (housePin) map.removeLayer(housePin);
@@ -37,6 +38,7 @@ function selectRental(lat,lon,name) {
     for (const l of [state.markersLayer,state.heatLayer,state.scrapedMarkersLayer]) if(l) map.removeLayer(l);
     for (const id of ["scores-panel","report-btn","quick-questions"]) rentEl(id).style.display="none";
     rental = {lat,lon,name,radius,center,bbox:state.bbox};
+    requestOutlines(rental);
     housePin = L.circleMarker(center,{radius:7,color:"#fff",fillColor:"#b75532",fillOpacity:1}).addTo(map);
     housePin.bindTooltip("Дом",{permanent:true,direction:"top"});
     updateCommute();
@@ -82,9 +84,11 @@ function showRental(places,data) {
         "Рядом есть ночные заведения. Проверьте шум вечером и уточните, куда выходят окна. " : "") +
         (data.demo ? "Демонстрационные данные. " : "") +
         "В каждой строке — число мест и расстояние по прямой до ближайшего. Прочерк означает, что данных нет.";
-    if (data.synced) rentEl("rent-note").append(" Для сверенных типов заведений показаны только места из выборки Google Maps. Она может быть неполной.");
+    if (data.synced) rentEl("rent-note").append(" Список мест может быть неполным.");
     if (data.fallback) rentEl("rent-note").append(" Использованы сохранённые данные за последние сутки.");
-    if (data.area?.locality) {
+    if (data.area?.locality && /^-?[0-9.]+ \/ -?[0-9.]+$/.test(rental.name)) {
+        rentEl("rent-title").textContent=data.area.locality;
+    } else if (data.area?.locality) {
         const name = document.createElement("strong");
         name.textContent = data.area.locality;
         rentEl("rent-note").prepend(name, document.createElement("br"));
@@ -196,7 +200,8 @@ function choosePoint(lat,lon,name,search=false) {
     L.popup({maxWidth:245,autoPanPaddingTopLeft:[32,110]}).setLatLng(center).setContent(box).openOn(map);
 }
 map.on("click",e=>{
-    if (activeTool || circleState || (state.drawnLayer && !rental) || e.originalEvent?.target !== map.getContainer()) return;
+    if (activeTool || circleState || (state.drawnLayer && !rental)) return;
+    if (e.originalEvent?.target?.closest?.(".leaflet-popup, .leaflet-control, button, a")) return;
     const {lat,lng} = e.latlng;
     choosePoint(lat,lng,lat.toFixed(5)+" / "+lng.toFixed(5));
 });
@@ -232,3 +237,112 @@ function updateSun() {
 }
 rentEl("sun-date").valueAsDate = new Date();
 rentEl("sun").ontoggle = rentEl("sun-hour").oninput = rentEl("sun-date").oninput = updateSun;
+
+// Outlines are independent of both report types. Changing radius reuses
+// the same 1.2 km inventory and never starts a paid or free analysis.
+const outlines=L.layerGroup().addTo(map);
+const areaLabels=L.layerGroup().addTo(map);
+const areaColors={"Районы":"#953f23","Микрорайоны и кварталы":"#146863","ЖК":"#71439f"};
+let outlineQuery,outlineTimer,visibleAreas=[];
+map.createPane("areaNames");
+function clearOutlines() {
+    clearTimeout(outlineTimer);
+    outlines.clearLayers();
+    areaLabels.clearLayers();
+    visibleAreas=[];
+    rentEl("area-names").replaceChildren();
+    rentEl("area-names").hidden=true;
+}
+function requestOutlines(home) {
+    clearOutlines();
+    const key=home.lat+","+home.lon;
+    if(outlineQuery && outlineQuery.key!==key) {
+        outlineQuery.controller.abort();
+        outlineQuery=null;
+    }
+    outlineTimer=setTimeout(async()=>{
+        if(home!==rental) return;
+        if(!outlineQuery) {
+            const controller=new AbortController();
+            const promise=fetch("/api/areas?lat="+home.lat+"&lon="+home.lon,{signal:controller.signal})
+                .then(r=>r.ok?r.json():null).then(d=>Array.isArray(d?.items)?d.items:[]).catch(()=>[]);
+            outlineQuery={key,controller,promise};
+        }
+        const items=await outlineQuery.promise;
+        if(home!==rental) return;
+        if(!items.length) { outlineQuery=null; return; }
+        const list=rentEl("area-names");
+        visibleAreas=items.filter(a=>a.meters<=home.radius);
+        for(const kind of Object.keys(areaColors)) {
+            const group=visibleAreas.filter(a=>a.kind===kind);
+            if(!group.length) continue;
+            const row=document.createElement("div");
+            const heading=document.createElement("b");
+            heading.textContent=kind;
+            heading.style.borderColor=areaColors[kind];
+            row.append(heading,[...new Set(group.map(a=>a.name))].join(" · "));
+            list.append(row);
+            for(const a of group) {
+                if(!a.rings.length) continue;
+                L.polygon(a.rings,{interactive:false,color:areaColors[kind],weight:kind==="Районы"?3:2,
+                    dashArray:kind==="Районы"?"9 5":kind==="ЖК"?null:"4 3",
+                    fillOpacity:kind==="ЖК" ? .17 : kind==="Районы" ? .025 : .065}).addTo(outlines);
+            }
+        }
+        list.hidden=!list.childElementCount;
+        positionAreaLabels();
+    },250);
+}
+
+function containsLabel(rings,p) {
+    let inside=false;
+    for(const ring of rings) {
+        for(let i=1;i<ring.length;i++) {
+            const [y,x]=ring[i-1],[v,u]=ring[i];
+            if((y>p.lat)!==(v>p.lat) && p.lng<(u-x)*(p.lat-y)/(v-y)+x) inside=!inside;
+        }
+    }
+    return inside;
+}
+
+function positionAreaLabels() {
+    areaLabels.clearLayers();
+    if(!rental || !visibleAreas.length) return;
+    const size=map.getSize(),center=map.latLngToContainerPoint(rental.center);
+    const occupied=[{x:center.x,y:center.y-14,width:65}];
+    const shown=new Set();
+    const radius=map.latLngToContainerPoint([rental.lat+rental.radius/111195,rental.lon]).distanceTo(center);
+    if(radius<38) return;
+    const step=Math.min(radius,Math.max(size.x,size.y))/6;
+    for(const a of visibleAreas) {
+        if(shown.has(a.name) || shown.size>=10) continue;
+        const width=Math.min(195,22+a.name.length*7);
+        const candidates=[];
+        if(a.point) candidates.push(map.latLngToContainerPoint(a.point));
+        else {
+            // Search the visible part of each polygon, prioritising the interior.
+            const bounds=L.latLngBounds(a.rings.flat());
+            const target=a.kind==="Районы"?center.subtract([0,radius*.74]):map.latLngToContainerPoint(bounds.getCenter());
+            const left=Math.max(0,center.x-radius),top=Math.max(0,center.y-radius);
+            for(let x=left;x<Math.min(size.x,center.x+radius);x+=step) {
+                for(let y=top;y<Math.min(size.y,center.y+radius);y+=step) {
+                    const p=L.point(x,y);
+                    if(p.distanceTo(center)<=radius && bounds.contains(map.containerPointToLatLng(p))) candidates.push(p);
+                }
+            }
+            candidates.sort((x,y)=>x.distanceTo(target)-y.distanceTo(target));
+        }
+        const p=candidates.find(p=>p.x>width/2 && p.x<size.x-width/2 && p.y>20 && p.y<size.y-22 &&
+            !occupied.some(b=>Math.abs(p.x-b.x)<(width+b.width)/2+4 && Math.abs(p.y-b.y)<31) &&
+            (a.point || containsLabel(a.rings,map.containerPointToLatLng(p))));
+        if(!p) continue;
+        occupied.push({x:p.x,y:p.y,width});
+        shown.add(a.name);
+        const label=document.createElement("span");
+        label.textContent=a.name;
+        label.style.backgroundColor=areaColors[a.kind];
+        const icon=L.divIcon({className:"area-label",html:label,iconSize:[width,24]});
+        L.marker(map.containerPointToLatLng(p),{icon,pane:"areaNames",interactive:false,keyboard:false}).addTo(areaLabels);
+    }
+}
+map.on("moveend resize",positionAreaLabels);

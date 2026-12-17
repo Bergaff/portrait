@@ -1,3 +1,4 @@
+import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
 import {buyerReference,claimTest,claim,metric,deepReport,followUp} from './budget'
 import { nearbyReport, reviewReport, type countTopics } from './rental-report'
@@ -722,6 +723,14 @@ export async function handleApi(
     })
   }
 
+  if (path === '/api/areas' && method === 'GET') {
+    const lat=Number(url.searchParams.get('lat')||NaN),lon=Number(url.searchParams.get('lon')||NaN)
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>85||Math.abs(lon)>180)
+      return fail(400,'Проверьте координаты')
+    if(!await rateLimit(env,req,'outlines',60,3600)) return fail(429,'Слишком много запросов')
+    return json({items:await nearbyAreas(env,lat,lon)})
+  }
+
   // --- кварталы внутри области ---
   if (path === '/api/districts') {
     const shape = parseArea({
@@ -907,9 +916,9 @@ function ctxFreeDigestEmail(env: Env, entries: unknown[]): void {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      from: 'Atlas <digest@portrait.dev>',
+      from: 'City Portrait <digest@portrait.dev>',
       to: ['tech@tim2030.by'],
-      subject: 'Atlas: что изменилось в наблюдаемых зонах',
+      subject: 'City Portrait: что изменилось в наблюдаемых зонах',
       text,
     }),
   }).catch(() => {})

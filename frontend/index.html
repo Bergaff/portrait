@@ -3,11 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Atlas · Проверьте район перед арендой</title>
-    <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до трёх адресов по расстоянию до работы.">
-    <link rel="icon" type="image/svg+xml" sizes="any" href="/atlas.svg">
-    <link rel="stylesheet" href="/css/style.css?v=41">
-    <link rel="stylesheet" href="/css/theme-print.css?v=41">
+    <link rel="canonical" href="https://cityportrait.app/">
+    <meta property="og:site_name" content="City Portrait">
+    <meta property="og:title" content="City Portrait · Проверьте район перед арендой">
+    <meta property="og:url" content="https://cityportrait.app/">
+    <title>City Portrait · Проверьте район перед арендой</title>
+    <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до семи адресов по расстоянию до работы.">
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
+    <link rel="apple-touch-icon" href="/city-portrait.png">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
+    <link rel="stylesheet" href="/css/style.css?v=43">
+    <link rel="stylesheet" href="/css/theme-print.css?v=43">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -25,8 +31,8 @@
         <!-- Верхняя панель: навигация, поиск, тема, вход -->
         <header id="header">
             <div class="header-left">
-                <span class="brand-mark">A</span>
-                <h1 class="header-title">Atlas</h1>
+                <img class="brand-mark" src="/city-portrait.svg" width="30" height="30" alt="">
+                <h1 class="header-title">City Portrait</h1>
 
             </div>
 
@@ -104,6 +110,7 @@
                     <div id="rent-controls" hidden>
                         <label>Радиус <select id="rent-radius"><option value="400">400 м</option><option value="800" selected>800 м</option><option value="1200">1,2 км</option></select></label>
                         <button id="rent-save" hidden disabled>Сравнить</button>
+                        <div id="area-names" aria-live="polite" hidden></div>
                         <div id="rent-list"></div>
                     </div>
                     <div id="rent-compare"></div>
@@ -122,7 +129,7 @@
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-free" class="plan-details" hidden>Бесплатно. Посмотрите, где ближайшие магазины, остановки, аптеки и парки. Расстояния считаем по прямой. Для мест, сверенных с Google Maps, используем последнюю выборку за сутки. Остальные данные берём из OpenStreetMap.</p>
+                    <p id="details-free" class="plan-details" hidden>Бесплатный обзор покажет, сколько рядом магазинов, кафе, аптек и других мест, как плотно они расположены и как далеко до ближайших. Расстояния считаем по прямой. Сведения о некоторых заведениях могут быть устаревшими.</p>
 
                     <div class="btn-with-info">
                         <button id="analyze-pro-btn" class="btn-outline" onclick="openAnalyzeModal('pro')">
@@ -133,7 +140,7 @@
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-pro" class="plan-details" hidden>Single — €4,99 за адрес. Compare — €9,79 за три, Relocation — €19,49 за семь. В разбор входят рейтинги мест на Google Maps и два вопроса по отчёту в течение часа. В режиме «Обзор отзывов» добавим сводку без имён и фото, если отзывы доступны. Для запуска нужны вход и код заказа.</p>
+                    <p id="details-pro" class="plan-details" hidden>В платном разборе вы увидите рейтинги заведений и сможете добавить сводку отзывов без имён и фото, если отзывы есть. В стоимость входят PDF и два вопроса по отчёту в течение часа. Один адрес — €4,99, три — €9,79, семь — €19,49. Для запуска войдите и введите код заказа.</p>
 
                     <button id="report-btn" class="btn-outline" style="display:none;" onclick="generateReport()">
                         <span data-icon="pdf" id="report-icon"></span> Полный отчёт
@@ -288,7 +295,7 @@
             <button class="modal-close" onclick="toggleHelp()">×</button>
             <h2>Как пользоваться</h2>
             <p style="text-align:left;line-height:1.6;">
-                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км и нажмите «Обзор района».<br><br>
+                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км. Если границы известны, карта покажет районы, кварталы и ЖК в этом круге. Нажмите «Обзор района». Чтобы сменить дом, нажмите на новую точку.<br><br>
                 <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
                 <b>3. Сравните варианты.</b> После разбора нажмите «Сравнить». Compare позволяет сопоставить три квартиры, Relocation — семь.<br><br>
                 <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
@@ -317,8 +324,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=41"></script>
-<script src="/js/rent.js?v=41"></script>
+<script src="/js/app.js?v=43"></script>
+<script src="/js/rent.js?v=43"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>
