@@ -17,8 +17,9 @@
 
 import type { Env } from './env'
 import type { BBox } from './geo'
-import { bboxAreaKm2, bboxToString } from './geo'
+import { bboxAreaKm2, bboxToString, osmLocation, localityNames } from './geo'
 import { calculateScores, countCategories, type Scores } from './analysis'
+import { nearbyNames } from './rental-report'
 import { readSnapshot, snapshotKey } from './snapshots'
 import { loadBoundaries, nameForPoint, type BoundaryItem, type BoundaryKind } from './boundaries'
 import { pointInShape, shapeAreaKm2, shapeBBox, type AreaShape } from './area'
@@ -81,6 +82,8 @@ export type DistrictReport = {
     /** Названия соседних кварталов, которые попали в область */
     area_name: string
     /** Районы города, которые задевает область (по границам OSM) */
+    locality?: string
+    nearby?: string
     districts?: string[]
     /** Соседние кварталы рядом с областью, для сравнения */
     neighbors?: { name: string; kind: string; index: number; places: number }[]
@@ -166,7 +169,7 @@ export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Pro
   const shape: AreaShape = area && 'kind' in area ? area : { kind: 'bbox', bbox: area as BBox }
   const bbox = shapeBBox(shape)
   const key = snapshotKey(bbox)
-  const snap = await readSnapshot(env, key)
+  const snap = await readSnapshot(env, key, bbox)
 
   const base: DistrictReport = {
     bbox: bboxToString(bbox),
@@ -184,14 +187,14 @@ export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Pro
   }
 
   if (!snap) {
-    base.note = 'Сначала запустите анализ области: кварталы считаются по уже собранным данным, без нового запуска скрапера.'
+    base.note = 'Сначала нажмите «Обзор района» и запустите анализ.'
     base.hints = ['Кварталы и районы появятся здесь сразу после анализа этой области.']
     return base
   }
 
   /* Снапшот хранит урезанные точки: категорию, координаты, статус, рейтинг.
      Для сетки этого достаточно, а лишние поля восстанавливаем заглушками. */
-  const places: NormalizedPlace[] = snap.places.map((p) => ({
+  const places: NormalizedPlace[] = snap.places.filter(p=>pointInShape(shape,p.lat,p.lon)).map((p) => ({
     id: p.id,
     name: p.name || '',
     lat: p.lat,
@@ -236,7 +239,10 @@ export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Pro
 
   /* Границы районов нужны только для подписей: если OSM не ответил,
      сетка считается как раньше, без имён. */
-  const bounds = await loadBoundaries(env, bbox)
+  const [bounds,centerPlace] = await Promise.all([
+    loadBoundaries(env,bbox),
+    osmLocation(env,(bbox.north+bbox.south)/2,(bbox.east+bbox.west)/2)
+  ])
 
   const cells: DistrictMetrics[] = []
   for (let r = 0; r < rows; r++) {
@@ -360,6 +366,8 @@ export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Pro
     quietest,
     count: cells.length,
     area_name: snap.city || '',
+    locality: localityNames(centerPlace),
+    nearby: bounds.available ? '' : await nearbyNames(env,(bbox.north+bbox.south)/2,(bbox.west+bbox.east)/2),
     districts: [...touched.entries()].filter(([, k]) => k === 'district').map(([n]) => n),
     neighbors,
   }
@@ -372,7 +380,7 @@ export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Pro
         : 'Кварталы считаются по сетке около 250 м: это 2–3 городских квартала в клетке.',
     )
     if (!bounds.available) {
-      base.hints.push('Границы районов OpenStreetMap не ответили, поэтому клетки подписаны положением в области. Повторите позже: имена подтянутся.')
+      base.hints.push('Подписи участков показывают их положение относительно выбранной точки.')
     } else if (cells.some((c) => c.district || c.quarter)) {
       base.hints.push('Имена кварталов взяты из OpenStreetMap (ODbL). Внутри одного района может быть несколько клеток.')
     }

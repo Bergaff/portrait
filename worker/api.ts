@@ -29,7 +29,7 @@ import {
   findGaps,
   reportFallbackMarkdown,
 } from './analysis'
-import { bboxAreaKm2, bboxToString, geocodeSearch, parseBbox, reversePlace } from './geo'
+import { bboxAreaKm2, bboxToString, geocodeSearch, parseBbox, reversePlace, localityNames } from './geo'
 import { verifyArea } from './geo-verify'
 import { fetchOsmPlaces } from './osm'
 import { placesConfigured, type NormalizedPlace } from './places'
@@ -105,6 +105,7 @@ type AnalyzeCore = {
   coverage: string
   lat: number
   lon: number
+  locality: string
   placeName: string
   verify: Awaited<ReturnType<typeof verifyArea>>
   freshness: Freshness
@@ -117,8 +118,8 @@ async function analyzeCore(
   opts: { refresh?: boolean; radius?: number; maxRequests?: number; warmOnly?: boolean } = {},
 ): Promise<AnalyzeCore> {
   const key = snapshotKey(bbox)
-  const stored = await readSnapshot(env, key)
-  const prev = stored?.source === "osm" || (env as Env & { DEMO_ANALYSIS?: string }).DEMO_ANALYSIS === "true" ? stored : null
+  const stored = await readSnapshot(env, key, bbox)
+  const prev = stored?.source === 'osm' || (env as Env & { DEMO_ANALYSIS?: string }).DEMO_ANALYSIS === 'true' ? stored : null
   const fresh = prev && Date.now() - prev.as_of < FRESH_TTL_MIN * 60000 && !opts.refresh
 
   let places: NormalizedPlace[] = []
@@ -129,6 +130,7 @@ async function analyzeCore(
   let coverage = ''
 
   if (fresh && prev) {
+    const place=await reversePlace(env,(bbox.north+bbox.south)/2,(bbox.west+bbox.east)/2)
     source = prev.source === "osm" ? "osm" : "apify"
     places = prev.places.map((p) => ({
       id: p.id,
@@ -157,8 +159,9 @@ async function analyzeCore(
       coverage,
       lat: (bbox.south + bbox.north) / 2,
       lon: (bbox.west + bbox.east) / 2,
+      locality: localityNames(place),
       placeName: prev.city,
-      verify: await verifyArea(env, bbox, places.length),
+      verify: await verifyArea(env, bbox, places.length, {place}),
       freshness: buildFreshness({ asOf: prev.as_of, source, cached: true, ttlMin: FRESH_TTL_MIN, changes: 0 }),
     }
   }
@@ -189,7 +192,7 @@ async function analyzeCore(
   const placeName = place?.name || prev?.city || (demo ? 'Убуд, Бали (демо)' : '')
   const snapKey = key
   const diff = diffSnapshots(prev, places)
-  const verify = await verifyArea(env, bbox, places.length)
+  const verify = await verifyArea(env, bbox, places.length, {place})
 
   const snapshot: Snapshot = {
     version: 2,
@@ -216,6 +219,7 @@ async function analyzeCore(
     lat: middle.lat,
     lon: middle.lon,
     placeName,
+    locality: localityNames(place),
     verify,
     freshness: buildFreshness({
       asOf: snapshot.as_of,
@@ -309,7 +313,7 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
     const kept = shape.kind === 'circle'
       ? core.places.filter((p) => pointInShape(shape, p.lat, p.lon))
       : core.places
-    const scores = calculateScores(kept, bbox, core.source === 'google')
+    const scores = calculateScores(kept, bbox, core.source === 'google',areaKm2)
     const cats = categoriesForPlaces(kept)
     const alerts = buildAlerts(kept, core.diff)
     const gaps = findGaps(cats, scores)
@@ -328,6 +332,7 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
       // ---- новые данные ----
       area: {
         name: core.placeName,
+        locality: core.locality,
         lat: core.lat,
         lon: core.lon,
         bbox: bboxToString(bbox),
@@ -354,8 +359,9 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
         fresh_ttl_min: FRESH_TTL_MIN,
       },
     })
-  } catch (e) {
-    return fail(500, `Анализ не удался: ${String((e as Error)?.message || e)}`)
+  } catch {
+    const center=await reversePlace(env,(bbox.north+bbox.south)/2,(bbox.west+bbox.east)/2)
+    return json({error:'Не удалось загрузить обзор. Попробуйте ещё раз.',locality:localityNames(center)},{status:503})
   }
 }
 
@@ -519,7 +525,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
     prompt += `\n=== ОРГАНИЗАЦИИ ===\n${String(body.org_text).slice(0, 1800)}\n`
   }
 
-  prompt += `\nНе выдумывай отзывы, имена людей и названия районов. Напиши КРАТКО (3-4 предложения на раздел):\n## Характер квартала\n## Куда стоит сходить\n## Куда лучше не ходить\n## Плюсы\n## Минусы\n## Что проверить перед арендой\n## Что изменилось\n`
+  prompt += `\nНе выдумывай отзывы, имена людей и названия районов. Напиши КРАТКО (3-4 предложения на раздел):\n## Характер квартала\n## Что есть рядом\n## Что проверить перед арендой\nПропускай разделы без фактов. Не делай выводов по отсутствующим рейтингам.\n`
 
   const { text, ok } = env.DEEPSEEK_API_KEY || env.PUBLIC_AI !== 'true' ? {text:'',ok:false} : await askAI(env, prompt, { maxTokens: 1400 })
   const context = reviews + await nearby
@@ -686,7 +692,7 @@ export async function handleApi(
       ok: verdict.ok,
       kind: verdict.kind,
       message: verdict.message,
-      snapshot: !!(await readSnapshot(env, snapshotKey(bbox))),
+      snapshot: !!(await readSnapshot(env, snapshotKey(bbox),bbox)),
     })
   }
 

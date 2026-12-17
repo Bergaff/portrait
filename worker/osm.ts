@@ -46,10 +46,30 @@ function overpassQuery(b: BBox): string {
   return q
 }
 
+export function overpassServers(endpoint?:string) {
+  return [...new Set([endpoint?.trim() || OVERPASS_SERVERS[0], ...OVERPASS_SERVERS])]
+}
+
+// Area labels and polygons are optional. Stop on a valid empty result,
+// but retry a timeout (including an HTTP 200 with a runtime remark).
+export async function mapFeatures<T>(query:string,endpoint?:string,end=3,start=0):Promise<T[]|null> {
+  for (const server of overpassServers(endpoint).slice(start,end)) {
+    try {
+      const r=await fetch(server,{
+        method:'POST',headers:{'User-Agent':'QuarterPortrait/2.0 (https://portrait.tgmg.workers.dev)'},
+        body:new URLSearchParams({data:query}),signal:AbortSignal.timeout(6000)
+      })
+      if(!r.ok) continue
+      const d=await r.json() as {elements?:T[];remark?:string}
+      if(!d.remark && Array.isArray(d.elements)) return d.elements
+    } catch { /* try another mirror */ }
+  }
+  return null
+}
+
 export async function fetchOsmPlaces(bbox: BBox, limit = 1500, endpoint?: string): Promise<NormalizedPlace[]> {
   const q = overpassQuery(bbox)
-  const servers = endpoint?.trim() ? [endpoint.trim(), ...OVERPASS_SERVERS] : OVERPASS_SERVERS
-  for (const server of new Set(servers)) {
+  for (const server of overpassServers(endpoint)) {
     try {
       const r = await fetch(server, {
         method: 'POST',

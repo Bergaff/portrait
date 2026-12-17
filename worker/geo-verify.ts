@@ -34,12 +34,12 @@ export async function verifyArea(
   env: Env,
   bbox: BBox,
   poiCount: number | null,
-  opts: { circle?: { lat: number; lon: number; radius: number } } = {},
+  opts: { place?:import('./geo').PlaceInfo|null; circle?: { lat: number; lon: number; radius: number } } = {},
 ): Promise<GeoVerdict> {
   const lat = opts.circle ? opts.circle.lat : (bbox.south + bbox.north) / 2
   const lon = opts.circle ? opts.circle.lon : (bbox.west + bbox.east) / 2
   const land = landScore(lat, lon)
-  const place = await reversePlace(env, lat, lon)
+  const place = "place" in opts ? opts.place : await reversePlace(env, lat, lon)
   const name = place?.name || ''
 
   /* Границы рамки шире самого города: человек мог выделить пригород или

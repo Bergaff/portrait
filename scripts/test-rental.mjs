@@ -37,6 +37,7 @@ global.fetch = async (target,init) => {
     assert(!init.body.includes('Private'))
     return Response.json({choices:[{message:{content:'Памятка'}}],usage:{prompt_tokens:160,completion_tokens:65}})
   }
+  if (url.includes('nominatim.openstreetmap.org/reverse')) return Response.json({address:{city:'Warszawa',city_district:'Mokotów',neighbourhood:'Sielce',road:'Private street'}})
   if (url.includes('/auth/v1/user')) return Response.json({id:'owner',email:'owner@example.org'})
   if (url.includes('/interpreter')) {
     const query = new URLSearchParams(init.body).get('data')
@@ -72,10 +73,32 @@ assert.equal((await post('scrape/start',area)).status,402)
 for (let i=0;i<2;i++) {
   const preview = await (await post('analyze',area)).json()
   assert.equal(preview.source,'osm')
+  assert.equal(preview.area.locality,'Mokotów · Sielce')
+  assert.equal(preview.scores.area_km2,2.011)
   assert.deepEqual(preview.organizations[0].types,['bus_stop'])
 }
 assert(requests.some(url=>url.includes('overpass.kumi.systems')))
 assert(!requests.some(url=>/apify.com|places.googleapis/.test(url)))
+assert.equal(requests.filter(u=>u.includes('nominatim')).length,1)
+const smaller=await (await post('analyze',{...area,circle:{...area.circle,radius:400}})).json()
+assert.equal(smaller.scores.area_km2,0.503)
+assert.equal(smaller.freshness.cached,false)
+const regularFetch=global.fetch
+global.fetch=async target=>String(target).includes('photon.komoot.io') ? Response.json({features:[
+  {properties:{osm_key:'place',osm_value:'neighbourhood',name:'Низкий Рынок'},geometry:{coordinates:[27.554,53.906]}}
+]}) : new Response(null,{status:503})
+const testReport=async bbox=>(await (await post('report',{bbox,scores:{overall:54,total_places:245}})).json()).report
+const nearbyFallback=await testReport('53.90,27.55,53.912,27.56')
+assert.match(nearbyFallback,/Низкий Рынок/)
+assert.doesNotMatch(nearbyFallback,/временно недоступ|Куда стоит|Явных проблем|Существенных минусов|Первый слепок/)
+global.fetch=async()=>new Response(null,{status:503})
+const missing=await testReport('53.91,27.55,53.922,27.56')
+assert.doesNotMatch(missing,/Районы и жилые|OpenStreetMap|Что изменилось/)
+const unavailable=await post('analyze',{bbox:'53.91,27.55,53.922,27.56'})
+assert.equal(unavailable.status,503)
+assert.doesNotMatch(await unavailable.text(),/OpenStreetMap/)
+global.fetch=regularFetch
+console.log('District labels, radius changes, Photon fallback and empty reports OK')
 const {token} = await (await post('auth/session',{access_token:'test'})).json()
 assert(token)
 const config={action:'config',enabled:1,daily:1,fee:60,other:135}

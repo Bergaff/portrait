@@ -80,11 +80,12 @@ export function landScore(lat: number, lon: number): number {
   return Math.max(0.05, Math.min(0.95, s))
 }
 
-export type PlaceInfo = { name: string; lat: number; lon: number; source: string }
+type LocationEnv = { YANDEX_GEOCODER_KEY?:string; PORTRAIT_KV?:import('./env').Env['PORTRAIT_KV'] }
+export type PlaceInfo = { district?:string; quarter?:string; name: string; lat: number; lon: number; source: string }
 
 /** Реверс-геокодинг координат в город/территорию — с уважением к Бали. */
 export async function reversePlace(
-  env: { YANDEX_GEOCODER_KEY?: string },
+  env: LocationEnv,
   lat: number,
   lon: number,
 ): Promise<PlaceInfo | null> {
@@ -108,25 +109,47 @@ export async function reversePlace(
       /* fall through */
     }
   }
+  return osmLocation(env,lat,lon)
+}
+
+// Cache only area names. Never persist the house number or street returned by a geocoder.
+export async function osmLocation(env:LocationEnv,lat:number,lon:number):Promise<PlaceInfo|null> {
+  const key='locality:v1:'+lat.toFixed(5)+','+lon.toFixed(5)
   try {
-    const r = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=ru&zoom=14`,
-      { headers: { 'User-Agent': 'QuarterPortrait/2.0 (cloudflare workers)' }, signal: AbortSignal.timeout(7000) },
-    )
-    if (r.ok) {
-      const d = (await r.json()) as any
-      const a = d.address || {}
-      // Бали: city/town/village часто пустые, а district/suburb = "Ubud"
-      const name =
-        a.city || a.town || a.village || a.municipality || a.county || a.state_district || a.state || ''
-      if (name) return { name, lat, lon, source: 'nominatim-address' }
-      const full = String(d.display_name || '')
-      if (full) return { name: full.split(',')[0], lat, lon, source: 'nominatim' }
-    }
-  } catch {
-    /* ignore */
+    const raw=await env.PORTRAIT_KV?.get(key)
+    if(raw) return {...JSON.parse(raw),lat,lon}
+  } catch { /* optional cache */ }
+  const clean=(v:unknown)=>typeof v==='string' ? v.replace(/[\r\n*#<>]/g,' ').trim().slice(0,90) : ''
+  const coords='lat='+lat+'&lon='+lon
+  let best:PlaceInfo|null=null
+  let city=""
+  for(const [source,url] of [
+    ['nominatim-address','https://nominatim.openstreetmap.org/reverse?'+coords+'&format=json&accept-language=ru&zoom=18&addressdetails=1'],
+    ['photon','https://photon.komoot.io/reverse?'+coords+'&limit=1']
+  ]) {
+    try {
+      const r=await fetch(url,{headers:{'User-Agent':'QuarterPortrait/2.0 (https://portrait.tgmg.workers.dev)'},signal:AbortSignal.timeout(4200)})
+      if(!r.ok) continue
+      const d=await r.json() as {address?:Record<string,string>;features?:{properties:Record<string,string>}[]}
+      const a=d.address||d.features?.[0]?.properties
+      if(!a) continue
+      const name=clean(a.city||a.town||a.village||a.municipality||a.county||a.state_district||a.state)
+      const district=clean(a.city_district||a.borough||a.district||a.suburb)
+      const quarter=clean(a.neighbourhood||a.quarter||a.locality||a.city_block||a.suburb)
+      city=name||city
+      best={lat,lon,source,name:city,district:district!==name?district:'',quarter:quarter!==district&&quarter!==name?quarter:''}
+      if(district||quarter) break
+    } catch { /* try the other index */ }
   }
-  return null
+  if(best) {
+    const {name,district,quarter,source}=best
+    try { await env.PORTRAIT_KV?.put(key,JSON.stringify({name,district,quarter,source}),{expirationTtl:district||quarter?86400:600}) } catch {}
+  }
+  return best
+}
+
+export function localityNames(p:PlaceInfo|null) {
+  return [p?.district,p?.quarter].filter(Boolean).join(' · ')
 }
 
 export type GeoHit = { display_name: string; lat: number; lon: number }

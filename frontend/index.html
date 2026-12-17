@@ -6,8 +6,8 @@
     <title>Atlas · Проверьте район перед арендой</title>
     <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до трёх адресов по расстоянию до работы.">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=37">
-    <link rel="stylesheet" href="/css/theme-print.css?v=37">
+    <link rel="stylesheet" href="/css/style.css?v=38">
+    <link rel="stylesheet" href="/css/theme-print.css?v=38">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -75,7 +75,6 @@
                     <button id="geo-share" class="btn-primary">Поделиться</button>
                     <button id="geo-close" aria-label="Закрыть уведомление">×</button>
                 </aside>
-                <div id="map-freshness" style="display:none;"></div>
                 <!-- Один блок на всё управление картой: зум, область, правка,
                      удаление. Кнопки собираются в buildMapControls(), чтобы
                      не дублировать разметку и держать подсветку режима. -->
@@ -101,7 +100,7 @@
                 <section id="rent" aria-label="Обзор для арендатора">
                     <div class="rent-label">ПЕРЕД АРЕНДОЙ</div>
                     <h2 id="rent-title">Что рядом с домом?</h2>
-                    <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — покажем магазины, остановки, аптеки и парки в радиусе 800 м. Радиус можно изменить.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой.<br><br><b>Обзор — бесплатно.</b> Разбор с рейтингами и сводкой доступных отзывов — <b>от €4,99 за один разбор.</b></p>
+                    <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — выберите радиус и нажмите «Обзор района», чтобы найти магазины, остановки, аптеки и парки.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой.<br><br><b>Обзор — бесплатно.</b> Разбор с рейтингами и сводкой доступных отзывов — <b>от €4,99 за один разбор.</b></p>
                     <button class="plans-link" onclick="showPlans()">Все тарифы и сравнение цен ↗</button>
                     <div id="work-info"></div>
                     <div id="rent-controls" hidden>
@@ -325,7 +324,7 @@
             <button class="modal-close" onclick="toggleHelp()">×</button>
             <h2>Как пользоваться</h2>
             <p style="text-align:left;line-height:1.6;">
-                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Бесплатный обзор откроется сразу. В нём можно выбрать радиус 400 м, 800 м или 1,2 км.<br><br>
+                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км, нажмите «Обзор района» и подтвердите запуск.<br><br>
                 <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
                 <b>3. Сравните варианты.</b> После разбора нажмите «Сравнить». Compare позволяет сопоставить три квартиры, Relocation — семь.<br><br>
                 <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
@@ -354,8 +353,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=37"></script>
-<script src="/js/rent.js?v=37"></script>
+<script src="/js/app.js?v=38"></script>
+<script src="/js/rent.js?v=38"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

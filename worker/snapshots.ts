@@ -80,12 +80,15 @@ function kvKey(key: string) {
   return `snapshot:${key}`
 }
 
-export async function readSnapshot(env: Env, key: string): Promise<Snapshot | null> {
+export async function readSnapshot(env: Env, key: string, bbox?: BBox): Promise<Snapshot | null> {
   try {
     const raw = await env.PORTRAIT_KV.get(kvKey(key))
     if (!raw) return null
     const snap = JSON.parse(raw) as Snapshot
     if (!snap || snap.version !== 2) return null
+    // Keys group nearby centers. An overview needs the exact location and radius.
+    if (bbox && (!snap.bbox || (['north','south','west','east'] as const)
+      .some(side=>Math.abs(snap.bbox[side]-bbox[side])>=0.000001))) return null
     return snap
   } catch {
     return null

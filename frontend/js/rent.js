@@ -24,6 +24,7 @@ function resetRental() {
 
 function selectRental(lat,lon,name) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    previewRequest?.abort();
     clearAreaLayers();
     const radius = Number(rentEl("rent-radius").value);
     const center = L.latLng(lat,lon);
@@ -32,7 +33,7 @@ function selectRental(lat,lon,name) {
     const b = layer.getBounds();
     Object.assign(state,{drawnLayer:layer,areaShape:"circle",circle:{lat,lon,radius},
         bbox:[b.getSouth(),b.getWest(),b.getNorth(),b.getEast()].join(","),
-        reportCache:null,scores:null,organizations:[],scrapedData:[],orgText:"",lastCategories:null});
+        areaName:"",changes:null,brief:null,alerts:[],reportCache:null,scores:null,organizations:[],scrapedData:[],orgText:"",lastCategories:null});
     for (const l of [state.markersLayer,state.heatLayer,state.scrapedMarkersLayer]) if(l) map.removeLayer(l);
     for (const id of ["scores-panel","report-btn","quick-questions"]) rentEl(id).style.display="none";
     rental = {lat,lon,name,radius,center,bbox:state.bbox};
@@ -49,18 +50,17 @@ function selectRental(lat,lon,name) {
     updateSun();
     if (isMobile()) { showAnalyzeToolbar(); openMobileChat(); }
     else rentEl("sidebar").scrollTop = 0;
-    loadRentalPreview(rental);
+    rentEl("rent-note").textContent = "Выберите радиус и нажмите «Обзор района» или «Разбор района».";
+    rentEl("rail-districts").classList.remove("nav-ready");
+    renderChangesBlock();
 }
 
-async function loadRentalPreview(target) {
-    const note = rentEl("rent-note");
-    loadingText(note, "Ищем ближайшие магазины, аптеки и остановки");
-    await runFreeAnalysis([]);
-    if (target !== rental || target.rows || previewRequest) return;
+function previewUnavailable(message) {
+    if (!rental || rental.bbox !== state.bbox) return addBotMessage(message);
     const retry = document.createElement("button");
     retry.textContent = "Повторить";
-    retry.onclick = () => loadRentalPreview(target);
-    note.replaceChildren("Не удалось загрузить данные. ", retry);
+    retry.onclick = () => runFreeAnalysis(state.lastCategories || []);
+    rentEl("rent-note").replaceChildren(message + " ", retry);
 }
 
 function showRental(places,data) {
@@ -80,8 +80,13 @@ function showRental(places,data) {
     }
     rentEl("rent-note").textContent = (nightlife < 250 ?
         "Рядом есть ночные заведения. Проверьте шум вечером и уточните, куда выходят окна. " : "") +
-        (data.demo ? "Демонстрационные данные. " : data.source==="apify" ? "Google Maps. " : "OpenStreetMap. ") +
+        (data.demo ? "Демонстрационные данные. " : "") +
         "В каждой строке — число мест и расстояние по прямой до ближайшего. Прочерк означает, что данных нет.";
+    if (data.area?.locality) {
+        const name = document.createElement("strong");
+        name.textContent = data.area.locality;
+        rentEl("rent-note").prepend(name, document.createElement("br"));
+    }
     rental.rows = rows;
     rentEl("rent-save").hidden = !currentPaidRun() || !(state.paidReport.capacity > 1);
 }

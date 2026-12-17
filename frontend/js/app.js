@@ -2167,8 +2167,6 @@ function isInsideDrawn(lat, lon) {
 }
 
 // ========== АКТУАЛЬНОСТЬ ДАННЫХ ==========
-// Сервер всегда отдаёт возраст данных. Показываем его прямо, без иллюзий
-// «реального времени»: пользователь решает, верить картинке или обновить.
 const SOURCE_LABELS = {
     apify: "Скрапер карт",
     ya: "Яндекс.Карты",
@@ -2176,12 +2174,6 @@ const SOURCE_LABELS = {
     google_places: "Google Places",
     osm: "OpenStreetMap"
 };
-const SOURCE_HINTS = {
-    apify: "данные, которые видит человек в Google Maps",
-    osm: "бесплатный OSM: без рейтингов и статусов",
-    google: "резервный источник Places API"
-};
-
 function applyFreshness(data) {
     if (!data) return;
     state.freshness = data.freshness || null;
@@ -2192,43 +2184,8 @@ function applyFreshness(data) {
     state.brief = data.brief || null;
     state.dataSource = data.source || (data.freshness && data.freshness.source) || "";
     if (data.area && data.area.name) state.areaName = data.area.name;
-    renderFreshnessChip();
     renderChangesBlock();
     if (Array.isArray(data.organizations) && data.organizations.length) renderAlertsInScores();
-}
-
-function renderFreshnessChip() {
-    const el = document.getElementById("map-freshness");
-    if (!el) return;
-    const f = state.freshness;
-    if (!f && !state.dataSource) { el.style.display = "none"; return; }
-    const srcKey = (f && f.source) || state.dataSource;
-    const src = SOURCE_LABELS[srcKey] || "данные";
-    const hint = SOURCE_HINTS[srcKey] || "";
-    const age = f ? f.age_label : "нет данных";
-    const cls = f ? (f.stale ? "stale" : (f.cached ? "cached" : "live")) : "live";
-    const ch = state.changes;
-    let html = '<div class="freshness-top"><span class="freshness-dot ' + cls + '"></span>';
-    html += '<span class="freshness-age">' + (f ? (f.cached ? "Слепок: " : "Данные: ") + age : "Данные получены") + '</span>';
-    html += '<span class="freshness-src" title="' + hint + '">' + src + '</span></div>';
-    if (state.apify) {
-        html += '<div class="freshness-scraper">' + Math.round((state.apify.duration_ms || 0) / 1000) + ' с · ' +
-            state.apify.items_raw + ' строк → ' + state.apify.items_used + ' мест' +
-            (state.apify.cached ? " · кеш" : "") + '</div>';
-    }
-    if (ch && ch.available) {
-        html += '<div class="freshness-changes">' + ch.headline + '</div>';
-    }
-    const closed = state.scores && state.scores.closed_permanently;
-    if (closed) html += '<div class="freshness-warn">Закрыто навсегда: ' + closed + '</div>';
-    html += '<button class="freshness-refresh" onclick="refreshAnalysis()" title="Запросить свежие данные">Обновить</button>';
-    el.innerHTML = html;
-    el.style.display = "block";
-}
-
-function refreshAnalysis() {
-    if (!state.bbox) { addBotMessage("Нажмите на карту и выберите «Дом»."); return; }
-    runFreeAnalysis(state.lastCategories || [], { refresh: true });
 }
 
 function changesTypeLabel(t) {
@@ -2269,7 +2226,7 @@ function changesHtml(changes) {
 function renderChangesBlock() {
     const block = document.getElementById("report-changes");
     if (block) {
-        const html = changesHtml(state.changes);
+        const html = state.changes?.available ? changesHtml(state.changes) : "";
         block.innerHTML = html ? '<div class="changes-card">' + html + '</div>' : "";
     }
     const panel = document.getElementById("changes-modal-body");
@@ -2327,7 +2284,7 @@ function openChanges() {
 
 async function openDistricts() {
     if (!state.bbox) {
-        addBotMessage("Выберите «Дом» на карте, дождитесь обзора и откройте «Кварталы».");
+        addBotMessage("Выберите «Дом», запустите «Обзор района» и откройте «Кварталы».");
         return;
     }
     openDrawer("districts-modal", "Кварталы рядом",
@@ -2353,8 +2310,10 @@ function renderDistricts(d) {
     const body = document.getElementById("districts-body");
     if (!body) return;
 
+    const locationHtml = (d.summary?.locality ? '<div class="districts-areas">У дома — ' + atlasEscape(d.summary.locality) + '</div>' : '') +
+        (d.summary?.nearby ? '<div class="districts-hint">' + atlasEscape(d.summary.nearby).replace(/\n/g,"<br>") + '</div>' : '');
     if (!d.cells || !d.cells.length) {
-        body.innerHTML =
+        body.innerHTML = locationHtml +
             '<div class="changes-empty">' + (d.note || "В этой области слишком мало данных для разбивки на кварталы.") + '</div>' +
             (d.hints || []).map((h) => '<div class="districts-hint">' + h + '</div>').join("");
         return;
@@ -2371,8 +2330,8 @@ function renderDistricts(d) {
         return '<button class="district-row" onclick="focusDistrict(\'' + c.bbox + '\')">' +
             '<span class="district-index">' + c.index + '</span>' +
             '<span class="district-text">' +
-                '<span class="district-name">' + c.label + '</span>' +
-                (place && place !== c.label ? '<span class="district-place">' + place + '</span>' : '') +
+                '<span class="district-name">' + atlasEscape(c.label) + '</span>' +
+                (place && place !== c.label ? '<span class="district-place">' + atlasEscape(place) + '</span>' : '') +
                 '<span class="district-meta">' + c.places + ' мест · ' + c.poi_density + ' на км² · ' +
                     (c.avg_rating ? 'рейтинг ' + c.avg_rating : 'без рейтинга') +
                     (c.closed_permanently ? ' · закрыто навсегда: ' + c.closed_permanently : '') + '</span>' +
@@ -2385,23 +2344,21 @@ function renderDistricts(d) {
 
     const summary = d.summary || {};
     body.innerHTML =
+        locationHtml +
         '<div class="districts-head">' +
             '<span class="changes-stat">' + summary.count + ' кварталов в области</span>' +
-            (summary.best ? '<span class="changes-stat new">живее всех: ' + summary.best + '</span>' : '') +
-            (summary.quietest ? '<span class="changes-stat vanished">спокойнее всех: ' + summary.quietest + '</span>' : '') +
+            (summary.best ? '<span class="changes-stat new">живее всех: ' + atlasEscape(summary.best) + '</span>' : '') +
+            (summary.quietest ? '<span class="changes-stat vanished">спокойнее всех: ' + atlasEscape(summary.quietest) + '</span>' : '') +
         '</div>' +
         ((summary.districts || []).length
-            ? '<div class="districts-areas">Районы: ' + summary.districts.join(', ') + '</div>'
+            ? '<div class="districts-areas">Районы: ' + summary.districts.map(atlasEscape).join(', ') + '</div>'
             : '') +
-        '<div class="districts-freshness">Данные: ' + (d.source || "нет данных") +
-            (d.as_of ? ', собраны ' + ageLabel(d.age_min) : '') +
-            '. Всего мест: ' + d.total_places + '.</div>' +
         '<div class="districts-list">' + rows + '</div>' +
         ((summary.neighbors || []).length
             ? '<div class="districts-neighbors-title">Рядом, но вне области</div>' +
               '<div class="districts-neighbors">' +
               summary.neighbors.map((n) =>
-                  '<div class="neighbor-row"><span class="neighbor-name">' + n.name +
+                  '<div class="neighbor-row"><span class="neighbor-name">' + atlasEscape(n.name) +
                   '</span><span class="neighbor-meta">' + (n.kind === 'district' ? 'район' : 'квартал') +
                   ' · ' + n.places + ' мест в данных</span></div>').join('') +
               '</div>'
@@ -2410,15 +2367,6 @@ function renderDistricts(d) {
 
     paintSvgIcons();
     paintDistricts(d);
-}
-
-function ageLabel(minutes) {
-    const m = Number(minutes) || 0;
-    if (m < 1) return "только что";
-    if (m < 60) return m + " мин назад";
-    const h = Math.round(m / 60);
-    if (h < 24) return h + " ч назад";
-    return Math.round(h / 24) + " дн назад";
 }
 
 /* Подсветка клеток: чем выше индекс, тем плотнее заливка. Один тон, как в остальном интерфейсе. */
@@ -2437,7 +2385,7 @@ function paintDistricts(d) {
             fillColor: "#b07a5a", fillOpacity: intensity
         });
         rect.bindTooltip(
-            "<b>" + c.label + "</b><br>индекс " + c.index + ", мест " + c.places +
+            "<b>" + atlasEscape(c.label) + "</b><br>индекс " + c.index + ", мест " + c.places +
             "<br>" + c.verdict, { direction: "top" }
         );
         rect.addTo(districtsLayer);
@@ -2601,7 +2549,6 @@ function showScores(s) {
             '<span class="status-chip open">Открыто: ' + (s.open_now || 0) + '</span>' +
             '<span class="status-chip temp">⏸ Временно: ' + (s.closed_temporarily || 0) + '</span>' +
             '<span class="status-chip closed">Закрыто навсегда: ' + (s.closed_permanently || 0) + '</span></div>';
-        html += '<div class="score-sub">' + (state.freshness ? "Проверено: " + state.freshness.age_label : "") + '</div>';
         html += '</div>';
     }
 
@@ -3383,23 +3330,19 @@ async function runAnalysis(mode) {
     if (mode==='pro' && !code) { alert('Введите код отчёта'); return; }
     closeAnalyzeModal();
     if (mode==='pro') return runProAnalysis(checked, window._analyzeDepth==='ai', code);
-    state.reportCache = null;
-    state.scrapedData = [];
-    state.scrapeRunId = null;
-    state.organizations = [];
-    if (state.heatLayer) { map.removeLayer(state.heatLayer); state.heatLayer = null; }
-    if (state.markersLayer) { map.removeLayer(state.markersLayer); state.markersLayer = null; }
-    if (state.scrapedMarkersLayer) { map.removeLayer(state.scrapedMarkersLayer); state.scrapedMarkersLayer = null; }
     trackRequest();
     await runFreeAnalysis(checked);
 }
 
 let previewRequest;
-async function runFreeAnalysis(categories, opts) {
+async function runFreeAnalysis(categories) {
     previewRequest?.abort();
     const request = previewRequest = new AbortController();
     const requestedArea = state.bbox;
-    const forceRefresh = !!(opts && opts.refresh);
+    const unavailable = "Не удалось загрузить список мест. Адрес сохранён.";
+    if (typeof rental !== "undefined" && rental?.bbox === requestedArea) {
+        loadingText(rentEl("rent-note"), "Ищем магазины, аптеки и остановки");
+    }
     const btn = document.getElementById("analyze-btn");
     const runBtn = document.getElementById("analyze-pro-btn");
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
@@ -3409,20 +3352,24 @@ async function runFreeAnalysis(categories, opts) {
         paintSvgIcons();
     }
     if (runBtn) runBtn.disabled = true;
-    const loading = addLoading(forceRefresh ? "Запрашиваю свежие данные" : "Загружаю данные о заведениях");
+    const loading = addLoading("Загружаю данные о заведениях");
     try {
-        const r = await fetch("/api/analyze" + (forceRefresh ? "?refresh=1" : ""), {
+        const r = await fetch("/api/analyze", {
             signal: request.signal,
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(Object.assign(areaBody(), { categories: state.lastCategories || [] }))
         });
         const data = await safeJson(r);
-        if (request !== previewRequest || requestedArea !== state.bbox) return;
+        if (request.signal.aborted || request !== previewRequest || requestedArea !== state.bbox) return;
         loading.remove();
-        if (!r.ok) { addBotMessage((data.error || data.detail || ("Ошибка " + r.status))); return; }
-        if (data.error) { addBotMessage(data.error); return; }
+        if (!r.ok || data.error) {
+            previewUnavailable(r.status === 429 ? "Слишком много запросов. Попробуйте позже." : (data.locality ? data.locality + ". " : "") + unavailable);
+            return;
+        }
         state.reportCache = null;
+        state.scrapeRunId = null;
+        if (state.scrapedMarkersLayer) map.removeLayer(state.scrapedMarkersLayer);
         updateChatInputState();
         state.scrapedData = [];
         state.organizations = data.organizations;
@@ -3442,25 +3389,19 @@ async function runFreeAnalysis(categories, opts) {
         }
         renderFilteredMarkers();
         showScores(data.scores);
-    enableDistrictsButton();
+        enableDistrictsButton();
         const namedCount = data.organizations.length;
         const hiddenCount = data.scores.total_places - namedCount;
         let msg = (state.areaName ? state.areaName + " · " : "") + "Индекс: " + data.scores.overall + "/100\nМест: " + namedCount;
         if (hiddenCount > 0) msg += " (скрыто " + hiddenCount + " безымянных)";
         if (state.scores.closed_permanently) msg += "\nЗакрыто навсегда: " + state.scores.closed_permanently;
-        if (state.freshness) msg += "\n⏱ Данные: " + state.freshness.age_label;
-        if (data.apify) msg += "\nСкрапер: " + Math.round((data.apify.duration_ms || 0) / 1000) + " с, " +
-            data.apify.items_raw + " строк → " + data.apify.items_used + " мест" + (data.apify.cached ? " (кеш)" : "");
         if (state.changes && state.changes.available) msg += "\n" + state.changes.headline;
-    if (state.brief && state.brief.recommendation) msg += "\n" + state.brief.recommendation;
-    else if (state.gaps && state.gaps.length) msg += "\nНе хватает: " + state.gaps.slice(0, 3).map(g => g.category.toLowerCase()).join(", ");
-        msg += "\n\nСравнение квартир доступно в пакетах Compare и Relocation.";
         addBotMessage(msg);
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
         document.getElementById("quick-questions").style.display = "flex";
     } catch (e) {
-        if (request === previewRequest && requestedArea === state.bbox) addBotMessage("Ошибка: " + e.message);
+        if (!request.signal.aborted && request === previewRequest && requestedArea === state.bbox) previewUnavailable(unavailable);
     } finally {
         loading.remove();
         if (request !== previewRequest) return;
@@ -3529,12 +3470,12 @@ async function runProAnalysis(categories, enrichData, code) {
                 state.reportCache = d.report;
                 state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, area:state.bbox, report:d.report, user:currentUser.id};
                 updateChatInputState();
-                if (rental?.bbox === state.bbox && d.capacity > 1) {
+                if (rental?.bbox === state.bbox) {
                     if (!rental.rows) showRental(d.data, d);
                     rental.rows["Рейтинг мест"] = state.scores?.avg_rating || "—";
                     rental.rows["Мест в разборе"] = d.data.length;
                     document.getElementById("rent-save").disabled = false;
-                    document.getElementById("rent-save").hidden = false;
+                    document.getElementById("rent-save").hidden = !(d.capacity > 1);
                 }
                 addBotMessage(state.paidReport.plan + " · Полный отчёт готов. Скачайте PDF. Доступны два вопроса в течение часа." +
                     (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
@@ -3545,7 +3486,6 @@ async function runProAnalysis(categories, enrichData, code) {
         }
         if (d.from_cache) addBotMessage("Из кеша (" + (d.cache_age_min || 0) + " мин)");
         applyFreshness(d);
-        if (d.status === "SUCCEEDED" && d.freshness && d.freshness.age_label) addBotMessage("⏱ Данные: " + d.freshness.age_label);
         state.scrapeRunId = d.run_id;
         state.scrapeEnriched = enrichData;
         pollProAnalyze(d.run_id);
@@ -3966,7 +3906,7 @@ if (document.readyState === "loading") {
 setTimeout(() => {
     buildMapControls();
     initLocationNotice();
-    addBotMessage("Найдите адрес и выберите «Дом». Чтобы сравнить расстояния, отметьте вторую точку как «Работа».");
+    addBotMessage("Выберите «Дом», укажите радиус и запустите обзор. Точку «Работа» можно добавить отдельно.");
     paintSvgIcons();
     closeOrphanModals();
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана
