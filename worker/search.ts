@@ -39,7 +39,7 @@ async function lookup(env:Env,q:string,url:URL,geo:boolean) {
       params.set('viewbox',[lon-.25,lat+.18,lon+.25,lat-.18].map(n=>n.toFixed(2)).join(','))
   }
   const cache=(globalThis.caches as CacheStorage & {default?:Cache})?.default
-  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(source+params.toString()))
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('v2:'+source+params.toString()))
   const key=url.origin+'/__address/'+Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
   const cached=await cache?.match(key)
   if(cached) return {source,results:await cached.json() as Hit[]}
@@ -54,11 +54,11 @@ async function lookup(env:Env,q:string,url:URL,geo:boolean) {
     const lat=Number(p.lat),lon=Number(p.lon)
     const display_name=String(p.formatted||p.display_name||'').slice(0,220)
     if(!display_name || !(Math.abs(lat)<=90 && Math.abs(lon)<=180)) continue
-    const type=geo?p.result_type:p.category==='highway' && p.place_rank===26?'street':p.addresstype
+    const type=geo?p.result_type:p.category==='highway' || p.class==='highway'?'street':p.addresstype
     const kind=['city','town','village','municipality','hamlet'].includes(type)?'city':
       ['state','county','country','region'].includes(type)?'region':
       ['district','suburb','neighbourhood','quarter','borough','city_district'].includes(type)?'district':
-      ['street','road','highway'].includes(type)?'street':
+      ['street','road','highway','primary','secondary','trunk','tertiary','residential','pedestrian','living_street','service','unclassified'].includes(type)?'street':
       ['building','house','amenity','shop','office','tourism'].includes(type)||p.housenumber?'point':'district'
     if(results.some(r=>r.display_name===display_name || (kind==='street' && r.kind==='street' &&
       r.display_name.split(',')[0]===display_name.split(',')[0] && Math.abs(lat-r.lat)<.015 && Math.abs(lon-r.lon)<.025))) continue

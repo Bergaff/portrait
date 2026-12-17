@@ -16,7 +16,7 @@ globalThis.fetch=async url=>{
   const u=new URL(url)
   calls.push(u)
   const p={formatted:'Marszałkowska 104, Warszawa',lat:52.23,lon:21.01,result_type:'building'}
-  return Response.json(u.hostname==='api.geoapify.com'?{results:[p,p]}:[{display_name:'Warszawa',lat:52,lon:21,addresstype:'city'},{category:'highway',addresstype:'secondary',place_rank:26,lat:52.23,lon:21.01,display_name:'Marszałkowska, Centrum'}])
+  return Response.json(u.hostname==='api.geoapify.com'?{results:[p,p]}:[{display_name:'Warszawa',lat:52,lon:21,addresstype:'city'},{addresstype:'secondary',lat:52.23,lon:21.01,display_name:'Marszałkowska, Centrum'}])
 }
 async function search(q='Marsz',extra='') {
   const req=new Request('https://cityportrait.app/api/search?lat=52.232&lon=21.014&q='+q+extra)
