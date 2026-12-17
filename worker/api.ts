@@ -1,3 +1,4 @@
+import {saveSample,syncVenues,venueKind} from './venue-sync'
 import {claim,metric,deepReport,followUp} from './budget'
 import { nearbyReport, reviewReport, type countTopics } from './rental-report'
 /**
@@ -108,6 +109,7 @@ type AnalyzeCore = {
   locality: string
   placeName: string
   verify: Awaited<ReturnType<typeof verifyArea>>
+  fallback?: boolean
   freshness: Freshness
 }
 
@@ -129,7 +131,7 @@ async function analyzeCore(
   let truncated = false
   let coverage = ''
 
-  if (fresh && prev) {
+  async function fromSnapshot(prev:NonNullable<typeof stored>,fallback:boolean):Promise<AnalyzeCore> {
     const place=await reversePlace(env,(bbox.north+bbox.south)/2,(bbox.west+bbox.east)/2)
     source = prev.source === "osm" ? "osm" : "apify"
     places = prev.places.map((p) => ({
@@ -148,10 +150,11 @@ async function analyzeCore(
       source: (prev.source as NormalizedPlace['source']) || 'apify',
       fetched_at: prev.as_of,
     }))
-    coverage = 'Данные из недавнего слепка (< 20 мин) — без нового запуска скрапера.'
+    coverage = fallback ? 'Сохранённые данные за последние сутки.' : 'Сохранённые данные за последние 20 минут.'
     return {
       places,
       snapshot: prev,
+      fallback,
       diff: diffSnapshots(prev, places),
       source,
       requests: 0,
@@ -165,6 +168,8 @@ async function analyzeCore(
       freshness: buildFreshness({ asOf: prev.as_of, source, cached: true, ttlMin: FRESH_TTL_MIN, changes: 0 }),
     }
   }
+
+  if(fresh && prev) return fromSnapshot(prev,false)
 
   let apifyInfo: AnalyzeCore['apify'] = undefined
   // Public previews and scheduled updates must never start paid actors.
@@ -183,7 +188,14 @@ async function analyzeCore(
   }
   if (!places.length) {
     source = 'osm'
-    places = await fetchOsmPlaces(bbox, 1500, env.OVERPASS_URL)
+    try {
+      places = await fetchOsmPlaces(bbox, 1500, env.OVERPASS_URL)
+    } catch (error) {
+      // Never renew stale data or use it for scheduled refreshes.
+      if (!opts.warmOnly && prev?.source==='osm' && prev.places.length && Date.now()-prev.as_of<86400000)
+        return fromSnapshot(prev,true)
+      throw error
+    }
     coverage = `OpenStreetMap (бесплатно). ${places.length} объектов; рейтинги и статусы недоступны — для них нужен ключ Google Places.`
   }
 
@@ -310,15 +322,21 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
     /* Для круга засчитываем только точки внутри круга: скрапер ищет по
        описанному прямоугольнику, и его углы выходят за пределы выделения.
        Без этого отсечения в круге оказались бы места из-за его края. */
-    const kept = shape.kind === 'circle'
+    const inside = shape.kind === 'circle'
       ? core.places.filter((p) => pointInShape(shape, p.lat, p.lon))
       : core.places
+    const {places:kept,synced} = core.source==='osm' ? await syncVenues(env,shape,inside) : {places:inside,synced:false}
+    // A provider change does not constitute a real opening or closure.
+    if(synced) {
+      core.diff=diffSnapshots(null,kept)
+      core.coverage='Для сверенных типов заведений показана выборка Google Maps. Остальные объекты взяты из OpenStreetMap.'
+    }
     const scores = calculateScores(kept, bbox, core.source === 'google',areaKm2)
     const cats = categoriesForPlaces(kept)
     const alerts = buildAlerts(kept, core.diff)
     const gaps = findGaps(cats, scores)
     const brief = buildBrief(core.placeName, scores, cats, core.diff)
-    if (shape.kind === 'circle' && kept.length !== core.places.length) {
+    if (!synced && shape.kind === 'circle' && kept.length !== core.places.length) {
       core.coverage = (core.coverage ? core.coverage + ' ' : '') +
         `Внутри круга ${kept.length} мест из ${core.places.length} найденных по рамке.`
     }
@@ -326,6 +344,7 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
     return json({
       // ---- контракт старого фронта ----
       organizations: toOrganizations(kept),
+      synced, fallback:!!core.fallback,
       scores,
       categories: cats,
       org_text: toOrgText(kept),
@@ -398,9 +417,10 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   try {
     const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true})
     const places = res.places.filter(p=>pointInShape(area,p.lat,p.lon))
-    const data = toOrganizations(places).map((item,i)=>({
-      ...item, reviewStats:res.reviewStats[places[i].id]
-    }))
+    const data = toOrganizations(places).map((item,i)=>{
+      const kind=venueKind(places[i])
+      return {...item, types:kind?[kind,...item.types]:item.types, reviewStats:res.reviewStats[places[i].id]}
+    })
     const summary = reviewReport(data)
     const review_count = data.reduce((n,p)=>n+(p.reviewStats?.count||0),0)
     if(!places.length) throw Error('Empty dataset')
@@ -419,6 +439,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:3600})
     await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=?,tokens_in=?,tokens_out=? WHERE digest=?")
       .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ai.input,ai.output,ticket.key).run()
+    await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
     return json(payload)
   } catch {
     await env.LEDGER.prepare("UPDATE orders SET status='failed' WHERE digest=? AND status='running'").bind(ticket.key).run()

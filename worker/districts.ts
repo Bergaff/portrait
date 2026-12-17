@@ -1,3 +1,4 @@
+import {syncVenues} from './venue-sync'
 /**
  * Разбор соседних кварталов внутри выделенной области.
  *
@@ -198,7 +199,7 @@ export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Pro
 
   /* Снапшот хранит урезанные точки: категорию, координаты, статус, рейтинг.
      Для сетки этого достаточно, а лишние поля восстанавливаем заглушками. */
-  const places: NormalizedPlace[] = snap.places.filter(p=>pointInShape(shape,p.lat,p.lon)).map((p) => ({
+  const raw: NormalizedPlace[] = snap.places.filter(p=>pointInShape(shape,p.lat,p.lon)).map((p) => ({
     id: p.id,
     name: p.name || '',
     lat: p.lat,
@@ -215,6 +216,7 @@ export async function buildDistrictReport(env: Env, area: AreaShape | BBox): Pro
     fetched_at: snap.as_of,
   }))
 
+  const places = snap.source==="osm" ? (await syncVenues(env,shape,raw)).places : raw
   base.total_places = places.length
 
   /* Сетка по области. Клетка может быть «пустой»: такие не показываем,

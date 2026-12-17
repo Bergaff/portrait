@@ -1,7 +1,7 @@
 // Address selection shares the existing circle, report and district workflows.
 const rentEl = key => document.getElementById(key);
 if (new URLSearchParams(location.search).get("tools") === "1") rentEl("map-tools").classList.add("tools-enabled");
-let rental, sunRay, housePin, workplace, workPin, commuteLine;
+let rental, housePin, workplace, workPin, commuteLine;
 const comparisons = [];
 const initialNote = rentEl("rent-note").innerHTML;
 const needs = {
@@ -16,7 +16,7 @@ const needs = {
 function resetRental() {
     rental = null;
     updateCommute();
-    [housePin,sunRay].forEach(layer => { if (layer) map.removeLayer(layer); });
+    if (housePin) map.removeLayer(housePin);
     rentEl("rent-controls").hidden = true;
     rentEl("rent-title").textContent = "Что рядом с домом?";
     rentEl("rent-note").innerHTML = initialNote;
@@ -47,7 +47,7 @@ function selectRental(lat,lon,name) {
     rentEl("rent-save").hidden = true;
     updateChatInputState();
     rentEl("actions-panel").style.display = "flex";
-    updateSun();
+    rentEl("sun").open = false;
     if (isMobile()) { showAnalyzeToolbar(); openMobileChat(); }
     else rentEl("sidebar").scrollTop = 0;
     rentEl("rent-note").textContent = "Выберите радиус и нажмите «Обзор района» или «Разбор района».";
@@ -69,7 +69,7 @@ function showRental(places,data) {
     let nightlife = Infinity;
     rentEl("rent-list").replaceChildren();
     for (const [label,tags] of Object.entries(needs)) {
-        const distances = places.filter(p=>p.types?.some(t=>tags.includes(t)))
+        const distances = places.filter(p=>p.status!=="CLOSED_PERMANENTLY" && p.types?.some(t=>tags.includes(t)))
             .map(p=>Math.round(rental.center.distanceTo([p.lat,p.lon])));
         const nearest = Math.min(...distances);
         if (tags.includes("bar")) nightlife = nearest;
@@ -82,6 +82,8 @@ function showRental(places,data) {
         "Рядом есть ночные заведения. Проверьте шум вечером и уточните, куда выходят окна. " : "") +
         (data.demo ? "Демонстрационные данные. " : "") +
         "В каждой строке — число мест и расстояние по прямой до ближайшего. Прочерк означает, что данных нет.";
+    if (data.synced) rentEl("rent-note").append(" Для сверенных типов заведений показаны только места из выборки Google Maps. Она может быть неполной.");
+    if (data.fallback) rentEl("rent-note").append(" Использованы сохранённые данные за последние сутки.");
     if (data.area?.locality) {
         const name = document.createElement("strong");
         name.textContent = data.area.locality;
@@ -203,7 +205,7 @@ rentEl("mobile-handle").onkeydown = e=>{ if (e.key==="Enter") openMobileChat(); 
 // NOAA fractional-year approximation. UTC prevents the browser's timezone
 // from being mistaken for the property's timezone.
 function updateSun() {
-    if (sunRay) map.removeLayer(sunRay);
+    rentEl("sun-result").textContent = "";
     const date = rentEl("sun-date").valueAsDate;
     if (!rental || !date || !rentEl("sun").open) return;
     const hour = +rentEl("sun-hour").value;
@@ -215,12 +217,17 @@ function updateSun() {
     const h = (hour*15+eq/4+rental.lon-180)*D, lat = rental.lat*D;
     const elevation = Math.asin(sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(h))/D;
     const az = Math.atan2(-sin(h),Math.tan(dec)*cos(lat)-sin(lat)*cos(h));
-    rentEl("sun-result").textContent = hour+":00 UTC · "+(elevation<=0 ? "Солнце за горизонтом" :
-        "азимут "+Math.round((az/D+360)%360)+"°, высота "+Math.round(elevation)+"°");
+    const degrees = Math.round((az/D+360)%360)%360;
+    const direction = ["север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"][Math.round(degrees/45)%8];
+    const result = rentEl("sun-result");
+    result.textContent = hour+":00 UTC · "+(elevation<=0 ? "Солнце за горизонтом" :
+        direction+", азимут "+degrees+"°, высота "+Math.round(elevation)+"°");
     if (elevation>0) {
-        const delta = rental.radius/111320;
-        sunRay = L.polyline([rental.center,[rental.lat+delta*cos(az),rental.lon+delta*sin(az)/cos(lat)]],
-            {color:"#ffbf57",weight:4,interactive:false}).addTo(map);
+        const arrow=document.createElement("span");
+        arrow.setAttribute("aria-hidden","true");
+        arrow.textContent="↑";
+        arrow.style.transform="rotate("+degrees+"deg)";
+        result.prepend(arrow);
     }
 }
 rentEl("sun-date").valueAsDate = new Date();

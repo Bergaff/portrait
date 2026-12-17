@@ -49,7 +49,10 @@ global.fetch = async (target,init) => {
     ]})
     if (url.includes('overpass-api.de')) return Response.json({remark:'runtime error: timeout',elements:[]})
     if (query.includes(']();')) return new Response(null,{status:400})
-    return Response.json({elements:[{id:1,type:'node',lat:52.2,lon:21,tags:{highway:'bus_stop'}}]})
+    return Response.json({elements:[{id:1,type:'node',lat:52.2,lon:21,tags:{highway:'bus_stop'}},
+      {id:2,type:'node',lat:52.201,lon:21,tags:{name:'Old Cafe',amenity:'cafe'}},
+      {id:3,type:'node',lat:52.202,lon:21,tags:{name:'Apotheke',amenity:'pharmacy'}},
+      {id:4,type:'node',lat:52.209,lon:21,tags:{name:'Outside',amenity:'cafe'}}]})
   }
   if (url.includes('/acts/nwua9Gu5YrADL7ZDj/runs?maxTotalChargeUsd=1')) {
     const input = JSON.parse(init.body)
@@ -75,6 +78,7 @@ for (let i=0;i<2;i++) {
   assert.equal(preview.source,'osm')
   assert.equal(preview.area.locality,'Mokotów · Sielce')
   assert.equal(preview.scores.area_km2,2.011)
+  assert(preview.organizations.some(p=>p.name==='Old Cafe'))
   assert.deepEqual(preview.organizations[0].types,['bus_stop'])
 }
 assert(requests.some(url=>url.includes('overpass.kumi.systems')))
@@ -133,7 +137,29 @@ assert.equal(stats.days[0].tin,160)
 assert(!JSON.stringify(stats).includes(area.code))
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
-assert.equal((await (await post('analyze',area)).json()).source,'osm')
+const checked=await (await post('analyze',area)).json()
+assert.equal(checked.source,'osm')
+assert.equal(checked.synced,true)
+assert.equal(checked.scores.total_places,3)
+assert(checked.organizations.some(p=>p.name==='Cafe' && !p.rating))
+assert(checked.organizations.some(p=>p.name==='Apotheke'))
+assert(checked.organizations.some(p=>p.types.includes('bus_stop')))
+assert.doesNotMatch(JSON.stringify(checked),/Old Cafe|PrivateText|Памятка/)
+const larger=await (await post('analyze',{...area,circle:{...area.circle,radius:1200}})).json()
+assert(larger.organizations.some(p=>p.name==='Outside'))
+assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
+await post("analyze",area) // restore the exact 800 m snapshot after the wider search
+const now=Date.now
+Date.now=()=>now()+3600000
+global.fetch=async()=>new Response(null,{status:503})
+const stale=await (await post('analyze',area)).json()
+assert(stale.fallback && stale.synced)
+Date.now=()=>now()+25*3600000
+assert.equal((await post('analyze',area)).status,503)
+global.fetch=regularFetch
+const expired=await (await post('analyze',area)).json()
+assert(!expired.synced && expired.organizations.some(p=>p.name==='Old Cafe'))
+Date.now=now
 console.log('Rental preview, access control, Google actor, review summary, circle and cache OK')
 for(const ai of [env.AI,undefined]){
   env.AI=ai

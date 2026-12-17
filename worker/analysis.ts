@@ -31,6 +31,9 @@ export type UiCategory = (typeof UI_CATEGORIES)[number]
  * Один и тот же справочник — чтобы маркеры и метрики совпадали.
  */
 export const TYPE_TO_CATEGORY: Record<string, UiCategory> = {
+  convenience: 'Шопинг', clothes:'Шопинг', clinic:'Здоровье', fitness_centre:'Спорт',
+  beauty:'Красота', hairdresser:'Красота', kindergarten:'Образование', cinema:'Досуг',
+  nightclub:'Досуг', pub:'Еда', fast_food:'Еда',
   // Еда
   cafe: 'Еда',
   coffee_shop: 'Еда',

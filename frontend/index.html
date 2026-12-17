@@ -6,8 +6,8 @@
     <title>Atlas · Проверьте район перед арендой</title>
     <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до трёх адресов по расстоянию до работы.">
     <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=38">
-    <link rel="stylesheet" href="/css/theme-print.css?v=38">
+    <link rel="stylesheet" href="/css/style.css?v=39">
+    <link rel="stylesheet" href="/css/theme-print.css?v=39">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -107,11 +107,6 @@
                         <label>Радиус <select id="rent-radius"><option value="400">400 м</option><option value="800" selected>800 м</option><option value="1200">1,2 км</option></select></label>
                         <button id="rent-save" hidden disabled>Сравнить</button>
                         <div id="rent-list"></div>
-                        <details id="sun"><summary>Положение солнца</summary>
-                            <input type="date" id="sun-date" aria-label="Дата">
-                            <input type="range" min="0" max="23" value="12" id="sun-hour" aria-label="Час UTC">
-                            <p id="sun-result"></p><small>Направление от дома. Без учёта соседних зданий, этажа и облачности.</small>
-                        </details>
                     </div>
                     <div id="rent-compare"></div>
                 </section>
@@ -129,7 +124,7 @@
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-free" class="plan-details" hidden>Бесплатно. Посмотрите, где ближайшие магазины, остановки, аптеки и парки. Расстояния считаем по прямой от дома по данным OpenStreetMap.</p>
+                    <p id="details-free" class="plan-details" hidden>Бесплатно. Посмотрите, где ближайшие магазины, остановки, аптеки и парки. Расстояния считаем по прямой. Для мест, сверенных с Google Maps, используем последнюю выборку за сутки. Остальные данные берём из OpenStreetMap.</p>
 
                     <div class="btn-with-info">
                         <button id="analyze-pro-btn" class="btn-outline" onclick="openAnalyzeModal('pro')">
@@ -313,6 +308,15 @@
                 <div class="chart-box-full"><canvas id="barChart"></canvas></div>
             </div>
             <div id="chart-legend" class="chart-legend"></div>
+            <details id="sun" hidden>
+                <summary>Положение солнца</summary>
+                <div class="sun-controls">
+                    <input type="date" id="sun-date" aria-label="Дата">
+                    <input type="range" min="0" max="23" value="12" id="sun-hour" aria-label="Час UTC">
+                </div>
+                <p id="sun-result" role="status"></p>
+                <small>Время указано по UTC. Расчёт для выбранного дома не учитывает соседние здания, этаж и облачность.</small>
+            </details>
             <div id="report-text"></div>
         </div>
     </div>
@@ -324,7 +328,7 @@
             <button class="modal-close" onclick="toggleHelp()">×</button>
             <h2>Как пользоваться</h2>
             <p style="text-align:left;line-height:1.6;">
-                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км, нажмите «Обзор района» и подтвердите запуск.<br><br>
+                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км и нажмите «Обзор района».<br><br>
                 <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
                 <b>3. Сравните варианты.</b> После разбора нажмите «Сравнить». Compare позволяет сопоставить три квартиры, Relocation — семь.<br><br>
                 <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
@@ -353,8 +357,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=38"></script>
-<script src="/js/rent.js?v=38"></script>
+<script src="/js/app.js?v=39"></script>
+<script src="/js/rent.js?v=39"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

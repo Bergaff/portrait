@@ -2610,6 +2610,16 @@ document.addEventListener("click", (e) => {
 });
 
 // ========== REPORT ==========
+function displayReport() {
+    document.getElementById("report-modal").style.display = "flex";
+    document.getElementById("report-export-area").scrollTop = 0;
+    const sun = document.getElementById("sun");
+    sun.hidden = typeof rental === "undefined" || !rental || rental.bbox !== state.bbox;
+    sun.open = false;
+    renderCharts();
+    renderChartLegend();
+}
+
 async function generateReport() {
     document.getElementById("pdf-btn").style.display = currentPaidRun() ? "inline-flex" : "none";
     const snapshot = state.organizations;
@@ -2617,9 +2627,7 @@ async function generateReport() {
     const btn = document.getElementById("report-btn");
     if (state.reportCache) {
         document.getElementById("report-text").innerHTML = markdownToHtml(state.reportCache);
-        renderCharts();
-        renderChartLegend();
-        document.getElementById("report-modal").style.display = "flex";
+        displayReport();
         return;
     }
     btn.disabled = true;
@@ -2656,9 +2664,7 @@ async function generateReport() {
         if (area !== state.bbox || snapshot !== state.organizations) return;
         state.reportCache = data.report;
         document.getElementById("report-text").innerHTML = markdownToHtml(data.report);
-        renderCharts();
-        renderChartLegend();
-        document.getElementById("report-modal").style.display = "flex";
+        displayReport();
     } catch (e) {
         if (e.name === 'AbortError') {
             addBotMessage("Превышено время ожидания (>90 сек). AI перегружен, попробуйте ещё раз.");
@@ -2704,12 +2710,33 @@ function reportShares() {
     });
 }
 
+// Use the very same repeating tile for a slice, both legends and PDF export.
+function hatchTile(row,index) {
+    const tile=document.createElement("canvas");
+    const size=index<6 ? 9 : 13;
+    tile.width=tile.height=size;
+    const ctx=tile.getContext("2d");
+    ctx.fillStyle=row.color;
+    ctx.fillRect(0,0,size,size);
+    ctx.strokeStyle=index%2 ? "#fff4dfba" : "#39231999";
+    ctx.lineWidth=1.5;
+    const kind=index%6;
+    if(index>=6) ctx.setLineDash([4,2]);
+    ctx.beginPath();
+    if(kind===0 || kind===4){ctx.moveTo(-1,size+1);ctx.lineTo(size+1,-1)}
+    if(kind===1 || kind===4){ctx.moveTo(-1,-1);ctx.lineTo(size+1,size+1)}
+    if(kind===2 || kind===5){ctx.moveTo(0,size/2);ctx.lineTo(size,size/2)}
+    if(kind===3 || kind===5){ctx.moveTo(size/2,0);ctx.lineTo(size/2,size)}
+    ctx.stroke();
+    return tile;
+}
+
 function renderCharts() {
     if (typeof Chart === "undefined") return;
     const s = state.scores || {};
     const rows = reportShares();
 
-    /* Круг: только цвета из палитры категорий, в том же порядке, что и легенда. */
+    const ink=getComputedStyle(document.getElementById("report-text")).color;
     if (state.pieChart) { state.pieChart.destroy(); state.pieChart = null; }
     const pieEl = document.getElementById("pieChart");
     if (pieEl && rows.length) {
@@ -2719,17 +2746,17 @@ function renderCharts() {
                 labels: rows.map((r) => r.name + " · " + r.value),
                 datasets: [{
                     data: rows.map((r) => r.value),
-                    backgroundColor: rows.map((r) => r.color),
+                    backgroundColor: rows.map((r,i) => pieEl.getContext("2d").createPattern(hatchTile(r,i),"repeat") || r.color),
                     borderColor: "#2b2724",
                     borderWidth: 1
                 }]
             },
             options: {
-                responsive: true, maintainAspectRatio: false, cutout: "58%",
+                animation:false, responsive: true, maintainAspectRatio: false, cutout: "54%",
                 plugins: {
                     legend: {
                         position: "right",
-                        labels: { color: "#d8d2ca", font: { size: 10 }, boxWidth: 10, padding: 8 }
+                        labels: { color: ink, font: { size: 10 }, boxWidth: 16, boxHeight: 12, padding: 8 }
                     },
                     tooltip: {
                         callbacks: {
@@ -2768,7 +2795,7 @@ function renderCharts() {
                 indexAxis: "y", responsive: true, maintainAspectRatio: false,
                 scales: {
                     x: { max: 100, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#a9a29a" } },
-                    y: { grid: { display: false }, ticks: { color: "#d8d2ca", font: { size: 11 } } }
+                    y: { grid: { display: false }, ticks: { color: ink, font: { size: 11 } } }
                 },
                 plugins: {
                     legend: { display: false },
@@ -2808,7 +2835,7 @@ function renderCharts() {
                         min: 0, max: 100,
                         grid: { color: "rgba(255,255,255,0.08)" },
                         angleLines: { color: "rgba(255,255,255,0.08)" },
-                        pointLabels: { color: "#d8d2ca", font: { size: 10 } },
+                        pointLabels: { color: ink, font: { size: 10 } },
                         ticks: { color: "#7d7770", backdropColor: "transparent", stepSize: 25 }
                     }
                 },
@@ -2824,10 +2851,15 @@ function renderChartLegend() {
     if (!box) return;
     const rows = reportShares();
     if (!rows.length) { box.innerHTML = ""; return; }
-    box.innerHTML = rows.map((r) =>
-        '<span class="legend-item"><span class="legend-swatch" style="background:' + r.color + '"></span>' +
-        r.name + " · " + r.value + " (" + r.share + "%)</span>"
-    ).join("");
+    box.replaceChildren(...rows.map((r,i)=>{
+        const item=document.createElement("span");
+        item.className="legend-item";
+        const swatch=hatchTile(r,i);
+        swatch.className="legend-swatch";
+        swatch.setAttribute("aria-hidden","true");
+        item.append(swatch,r.name+" · "+r.value+" ("+r.share+"%)");
+        return item;
+    }));
 }
 
 function closeReport() { document.getElementById("report-modal").style.display = "none"; }
@@ -3239,7 +3271,12 @@ function openAnalyzeModal(mode) {
         addBotMessage("Нажмите на карту и выберите «Дом».");
         return;
     }
-    const isPro = mode === 'pro';
+    if (previewRequest || document.getElementById("analyze-pro-btn").disabled) return;
+    if (mode === "free") {
+        if (isMobile()) openMobileChat();
+        trackRequest();
+        return runFreeAnalysis([]);
+    }
     const cats = ["Еда", "Здоровье", "Шопинг", "Красота", "Спорт", "Образование", "Досуг", "Авто", "Финансы", "Услуги"];
     const container = document.getElementById("analyze-modal-content");
     container.innerHTML = "";
@@ -3249,12 +3286,11 @@ function openAnalyzeModal(mode) {
     closeBtn.onclick = closeAnalyzeModal;
     container.appendChild(closeBtn);
     const h2 = document.createElement("h2");
-    h2.textContent = isPro ? "Разбор района" : "Обзор района";
+    h2.textContent = "Разбор района";
     container.appendChild(h2);
     const p = document.createElement("p");
-    p.textContent = isPro ? "Google Maps · от €4,99" : "Данные из OpenStreetMap (бесплатно)";
     container.appendChild(p);
-    if (isPro) {
+    {
         const voucher = document.createElement('input');
         voucher.id='report-code';
         voucher.placeholder='Код заказа';
@@ -3304,11 +3340,11 @@ function openAnalyzeModal(mode) {
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
-    runBtn.textContent = isPro ? "Использовать 1 анализ" : "Получить бесплатный обзор";
-    runBtn.onclick = function() { runAnalysis(mode); };
+    runBtn.textContent = "Использовать 1 анализ";
+    runBtn.onclick = function() { runAnalysis(); };
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
-    if (isPro) selectDepth("ai");
+    selectDepth("ai");
 }
 
 function closeAnalyzeModal() {
@@ -3323,15 +3359,30 @@ function selectDepth(d) {
     if (ai) ai.classList.toggle("active", d === "ai");
 }
 
-async function runAnalysis(mode) {
+async function runAnalysis() {
     const checked = Array.from(document.querySelectorAll('input[name="cat-opt"]:checked')).map(x => x.value);
     if (checked.length === 0) { alert("Выберите хотя бы одну категорию"); return; }
     const code = document.getElementById("report-code")?.value.trim();
-    if (mode==='pro' && !code) { alert('Введите код отчёта'); return; }
+    if (!code) { alert('Введите код отчёта'); return; }
     closeAnalyzeModal();
-    if (mode==='pro') return runProAnalysis(checked, window._analyzeDepth==='ai', code);
-    trackRequest();
-    await runFreeAnalysis(checked);
+    return runProAnalysis(checked, window._analyzeDepth==='ai', code);
+}
+
+// Only the free read is safe to retry. Paid launches always require confirmation.
+async function fetchPreview(body, signal) {
+    for (let attempt=0; attempt<2; attempt++) {
+        signal.throwIfAborted();
+        try {
+            const response = await fetch("/api/analyze", {
+                signal, method:"POST", headers:{"Content-Type":"application/json"}, body
+            });
+            if (attempt || ![502,503,504].includes(response.status)) return response;
+            await response.body?.cancel();
+        } catch (error) {
+            if (attempt || signal.aborted) throw error;
+        }
+        await new Promise(resolve=>setTimeout(resolve,1200));
+    }
 }
 
 let previewRequest;
@@ -3354,12 +3405,7 @@ async function runFreeAnalysis(categories) {
     if (runBtn) runBtn.disabled = true;
     const loading = addLoading("Загружаю данные о заведениях");
     try {
-        const r = await fetch("/api/analyze", {
-            signal: request.signal,
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(Object.assign(areaBody(), { categories: state.lastCategories || [] }))
-        });
+        const r = await fetchPreview(JSON.stringify(areaBody()),request.signal);
         const data = await safeJson(r);
         if (request.signal.aborted || request !== previewRequest || requestedArea !== state.bbox) return;
         loading.remove();
@@ -3380,6 +3426,10 @@ async function runFreeAnalysis(categories) {
         applyFreshness(data);
         if (state.heatLayer) map.removeLayer(state.heatLayer);
         const filtered = data.organizations.filter(o => isInsideDrawn(o.lat, o.lon));
+        if (rental?.bbox === requestedArea) {
+            const tags = [...needs["Транспорт"],...needs["Парки"]];
+            rental.infrastructure = filtered.filter(p=>p.types?.some(t=>tags.includes(t)));
+        }
         showRental(filtered, data);
         if (filtered.length > 0) {
             state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
@@ -3471,7 +3521,7 @@ async function runProAnalysis(categories, enrichData, code) {
                 state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, area:state.bbox, report:d.report, user:currentUser.id};
                 updateChatInputState();
                 if (rental?.bbox === state.bbox) {
-                    if (!rental.rows) showRental(d.data, d);
+                    showRental(d.data.concat(rental.infrastructure || []), d);
                     rental.rows["Рейтинг мест"] = state.scores?.avg_rating || "—";
                     rental.rows["Мест в разборе"] = d.data.length;
                     document.getElementById("rent-save").disabled = false;

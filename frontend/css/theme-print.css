@@ -2023,3 +2023,18 @@ body[data-theme="light"] .score-overall.combined-card { background:#ffc29f !impo
     #plans .plans-scroll::before { content:"Листайте таблицу вправо →"; display:block; font-size:12px; margin-bottom:8px }
     .analyze-toolbar .btn-tag { letter-spacing:0; font-size:9px; padding:1px 3px }
 }
+
+#sun { padding:12px 0; border-block:1px solid var(--border); margin:14px 0; font:14px/1.5 system-ui }
+#sun summary { cursor:pointer; font-weight:600 }
+#sun .sun-controls { display:flex; flex-wrap:wrap; gap:12px; margin:12px 0; align-items:center }
+#sun input { min-width:0; accent-color:var(--primary) }
+#sun input[type=date] { background:var(--background); color:var(--foreground); padding:6px; border:1px solid var(--border) }
+#sun input[type=range] { flex:1; min-width:96px }
+#sun-result { display:flex; align-items:center; gap:12px; margin-bottom:8px }
+#sun-result span { display:grid; place-items:center; flex:0 0 34px; height:34px; border:1px solid var(--primary); border-radius:50%; font:24px/1 system-ui; color:var(--primary) }
+#chart-legend .legend-swatch { width:16px; height:16px }
+#chart-legend { color:var(--foreground); font-size:12px }
+@media(max-width:500px){
+    #report-export-area { padding:14px }
+    #report-charts .chart-box { min-width:0; flex:1 1 100% }
+}
