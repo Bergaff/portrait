@@ -69,53 +69,76 @@ export async function mapFeatures<T>(query:string,endpoint?:string,end=3,start=0
 
 export async function fetchOsmPlaces(bbox: BBox, limit = 1500, endpoint?: string): Promise<NormalizedPlace[]> {
   const q = overpassQuery(bbox)
-  for (const server of overpassServers(endpoint)) {
-    try {
-      const r = await fetch(server, {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/x-www-form-urlencoded',
-          'User-Agent': 'QuarterPortrait/2.0 (cloudflare workers)',
-        },
-        body: `data=${encodeURIComponent(q)}`,
-        signal: AbortSignal.timeout(15000),
+  // A slow mirror must not hold subsequent attempts for 15 seconds each.
+  // Start the next one after 3s or immediately after a failure, whichever comes first.
+  const servers=overpassServers(endpoint)
+  const controller=new AbortController()
+  const lookup=async (server:string):Promise<NormalizedPlace[]> => {
+    const r = await fetch(server, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/x-www-form-urlencoded',
+        'User-Agent': 'QuarterPortrait/2.0 (cloudflare workers)',
+      },
+      body: `data=${encodeURIComponent(q)}`,
+      signal: controller.signal,
+    })
+    if (!r.ok) throw Error('Mirror unavailable')
+    const d = (await r.json()) as { elements?: any[], remark?: string }
+    if (d.remark || !Array.isArray(d.elements)) throw Error('Incomplete response')
+    const elements = d.elements
+    if (!elements.length) return []
+    const out: NormalizedPlace[] = []
+    for (const el of elements) {
+      const lat = el.lat ?? el.center?.lat
+      const lon = el.lon ?? el.center?.lon
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue
+      const tags = el.tags || {}
+      const amenity = tags.amenity || tags.shop || tags.leisure || tags.tourism || tags.office || tags.railway || tags.highway || ''
+      out.push({
+        id: `osm:${el.type}:${el.id}`,
+        name: tags['name:ru'] || tags.name || 'Без названия',
+        lat,
+        lon,
+        category: osmCategory(amenity),
+        types: [amenity].filter(Boolean),
+        rating: 0,
+        reviews_count: 0,
+        status: 'UNKNOWN',
+        open_now: null,
+        price_level: null,
+        address: [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' '),
+        source: 'osm',
+        fetched_at: Date.now(),
       })
-      if (!r.ok) continue
-      const d = (await r.json()) as { elements?: any[], remark?: string }
-      if (d.remark || !Array.isArray(d.elements)) continue
-      const elements = d.elements
-      if (!elements.length) return []
-      const out: NormalizedPlace[] = []
-      for (const el of elements) {
-        const lat = el.lat ?? el.center?.lat
-        const lon = el.lon ?? el.center?.lon
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue
-        const tags = el.tags || {}
-        const amenity = tags.amenity || tags.shop || tags.leisure || tags.tourism || tags.office || tags.railway || tags.highway || ''
-        out.push({
-          id: `osm:${el.type}:${el.id}`,
-          name: tags['name:ru'] || tags.name || 'Без названия',
-          lat,
-          lon,
-          category: osmCategory(amenity),
-          types: [amenity].filter(Boolean),
-          rating: 0,
-          reviews_count: 0,
-          status: 'UNKNOWN',
-          open_now: null,
-          price_level: null,
-          address: [tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' '),
-          source: 'osm',
-          fetched_at: Date.now(),
-        })
-        if (out.length >= limit) break
-      }
-      if (out.length) return out
-    } catch {
-      continue
+      if (out.length >= limit) break
     }
+    if (!out.length) throw Error('Missing coordinates')
+    return out
   }
-  throw new Error("OpenStreetMap временно недоступен")
+  let timer:ReturnType<typeof setTimeout>|undefined
+  const deadline=setTimeout(()=>controller.abort(),19000)
+  try {
+    return await new Promise<NormalizedPlace[]>((resolve,reject)=>{
+      let pending=0
+      function next() {
+        clearTimeout(timer)
+        const server=controller.signal.aborted ? undefined : servers.shift()
+        if (!server) {
+          if (!pending) reject(Error("OpenStreetMap временно недоступен"))
+          return
+        }
+        pending++
+        lookup(server).then(resolve,()=>{ pending--; next() })
+        if(servers.length) timer=setTimeout(next,3000)
+      }
+      next()
+    })
+  } finally {
+    clearTimeout(deadline)
+    clearTimeout(timer)
+    controller.abort()
+  }
 }
 
 /** Плотность/жизнь в зоне по данным OSM — заменяет проверку «пусто → океан». */

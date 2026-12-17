@@ -215,10 +215,20 @@ function updateChatInputState() {
 async function socialLogin(provider) {
     showAuthError("Открываем " + provider + "...");
     if (!["google","x"].includes(provider)) return;
-    const { error } = await supabaseClient.auth.signInWithOAuth({
-        provider, options: { redirectTo: window.location.origin + "/" }
-    });
-    if (error) showAuthError(error.message);
+    try {
+        if (provider==="x") {
+            // A disabled provider returns JSON instead of redirecting to X.
+            const probe=await fetch(SUPABASE_URL+"/auth/v1/authorize?provider=x",{
+                redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(3500)
+            }).catch(()=>null);
+            if (probe?.status===400 && (await probe.text()).includes("provider is not enabled"))
+                return showAuthError("Вход через X пока не подключён. Выберите другой способ входа.");
+        }
+        const {error}=await supabaseClient.auth.signInWithOAuth({
+            provider,options:{redirectTo:window.location.origin+"/"}
+        });
+        if (error) showAuthError(error.message);
+    } catch { showAuthError("Не удалось открыть вход. Повторите попытку."); }
 }
 
 // ========== ВХОД: TELEGRAM, GOOGLE, X ==========
@@ -244,43 +254,51 @@ function loginOAuth(provider) {
     window.location.href = "/api/auth/" + provider + "/start";
 }
 
+let telegramScript;
 function loginTelegram() {
-    const slot = document.getElementById("telegram-slot");
-    const bot = authConfig && authConfig.telegram && authConfig.telegram.bot;
-    if (!slot || !bot) {
-        showAuthError("Вход через Telegram не настроен: нужен бот и его токен");
-        return;
-    }
-    /* Официальный виджет Telegram: рисует кнопку «войти» и после подтверждения
-       возвращает подписанные данные на серверный адрес. Скрипт грузим только
-       по нажатию: это единственное внешнее подключение, без него вход не работает. */
-    slot.style.display = "block";
-    slot.innerHTML = "";
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = "https://telegram.org/js/telegram-widget.js?22";
-    script.setAttribute("data-telegram-login", bot);
-    script.setAttribute("data-size", "medium");
-    script.setAttribute("data-userpic", "false");
-    script.setAttribute("data-auth-url", window.location.origin + "/api/auth/telegram/callback");
-
-    slot.appendChild(script);
-    showAuthError("Подтвердите вход в Telegram");
+    const botId=authConfig?.telegram?.botId;
+    if (!botId || !window.Telegram?.Login?.auth) return showAuthError("Вход через Telegram недоступен.");
+    showAuthError("");
+    try {
+        // Called synchronously in the click handler so browsers allow the popup.
+        window.Telegram.Login.auth({bot_id:botId,lang:"ru"}, data=>{
+            if (!data?.hash) return showAuthError("Вход через Telegram отменён.");
+            const form=document.createElement("form");
+            form.method="post";
+            form.action="/api/auth/telegram/callback";
+            for(const [name,value] of Object.entries(data)) {
+                if(value!=null) form.append(Object.assign(document.createElement("input"),{type:"hidden",name,value}));
+            }
+            document.body.append(form);
+            form.submit();
+        });
+        if (window.Telegram.Login.popups?.[botId]?.window===null)
+            showAuthError("Разрешите всплывающие окна для входа в Telegram.");
+    } catch { showAuthError("Не удалось открыть Telegram."); }
 }
 
-/** Оформление кнопок по тому, что реально настроено на сервере. */
 async function renderAuthProviders() {
-    const cfg = await loadAuthConfig();
-    const notes = {telegram: document.getElementById("auth-telegram-note")};
-    ["telegram"].forEach((key) => {
-        const btn = document.getElementById("auth-" + key);
-        const ready = cfg[key] && cfg[key].ready;
-        if (btn) {
-            btn.classList.toggle("is-off", !ready);
-            btn.disabled = !ready;
-        }
-        if (notes[key] && !ready) notes[key].textContent = "не настроен";
-    });
+    const btn=document.getElementById("auth-telegram");
+    const note=document.getElementById("auth-telegram-note");
+    const cfg=await loadAuthConfig();
+    if (!cfg.telegram?.ready || !cfg.telegram.botId) {
+        note.textContent="не настроен";
+        btn.disabled=true;
+        return;
+    }
+    if (document.getElementById("auth-modal").style.display==="none") return;
+    function ready() {
+        btn.disabled=!window.Telegram?.Login?.auth;
+        note.textContent=btn.disabled ? "недоступен" : "";
+    }
+    if (window.Telegram?.Login?.auth) return ready();
+    if (telegramScript) return;
+    note.textContent="Подключаем…";
+    telegramScript=document.createElement("script");
+    telegramScript.src="https://telegram.org/js/telegram-widget.js?22";
+    telegramScript.onload=ready;
+    telegramScript.onerror=()=>{telegramScript.remove();telegramScript=null;ready();};
+    document.head.append(telegramScript);
 }
 
 /** Кто вошёл: профиль берём у сервера, он же знает тариф из токена. */
@@ -366,6 +384,7 @@ function toggleAuth() {
     m.style.display = opening ? "flex" : "none";
     showAuthError("");
     if (opening) {
+        if (!authConfig?.telegram?.ready) authConfig=null;
         renderAuthProviders();
         loadServerAccount().then((acc) => {
             if (!acc) return;
@@ -436,6 +455,11 @@ function openProfile() {
         '<div class="profile-row"><span class="profile-label">Регистрация</span><span>' + d + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Запросов</span><span>' + userStats.requests + '</span></div>';
     container.appendChild(info);
+    if(currentUser.serverSession && currentUser.app_metadata?.provider==="telegram") {
+        const tg=document.createElement("p");
+        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Тестовые разборы включены":"");
+        container.appendChild(tg);
+    }
     const history = JSON.parse(localStorage.getItem(getHistoryKey()) || "[]");
     const histHeader = document.createElement("div");
     histHeader.style.cssText = "margin-top:16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px";
@@ -3241,10 +3265,13 @@ function openAnalyzeModal(mode) {
         addBotMessage("Нажмите на карту и выберите «Дом».");
         return;
     }
-    if (previewRequest || document.getElementById("analyze-pro-btn").disabled) return;
-    if (mode === "free") {
+    if ((previewRequest && !previewRequest.signal.aborted) || paidPending) {
         if (isMobile()) openMobileChat();
-        trackRequest();
+        return;
+    }
+    if (mode === "free") {
+        if (isMobile() && !mobileOverlay.classList.contains("active")) openMobileChat();
+        try { trackRequest(); } catch { /* browser storage is optional */ }
         return runFreeAnalysis([]);
     }
     const cats = ["Еда", "Здоровье", "Шопинг", "Красота", "Спорт", "Образование", "Досуг", "Авто", "Финансы", "Услуги"];
@@ -3261,20 +3288,24 @@ function openAnalyzeModal(mode) {
     const p = document.createElement("p");
     container.appendChild(p);
     {
-        const voucher = document.createElement('input');
-        voucher.id='report-code';
-        voucher.placeholder='Код заказа';
-        voucher.className='search-input';
-        voucher.type='password';
-        voucher.autocomplete='off';
-        voucher.setAttribute('aria-label', voucher.placeholder);
-        container.appendChild(voucher);
-        const plans=document.createElement("button");
-        plans.className="plans-link";
-        plans.textContent="Нет кода? Тарифы и оплата ↗";
-        plans.onclick=()=>{closeAnalyzeModal();showPlans();};
-        container.appendChild(plans);
-        p.textContent='Single — €4,99 · Compare — €9,79 · Relocation — €19,49. Радиус до 1,2 км. В течение часа можно задать два вопроса по отчёту. Вводите один код для всех адресов пакета. Изменение адреса или параметров при новом запуске расходует ещё один анализ.';
+        if (currentUser.serverSession && currentUser.can_test_reports) {
+            p.textContent="Тест без оплаты. Apify расходует до $1 за запуск, дополнительно возможны расходы на ИИ. До трёх запусков в сутки по UTC.";
+        } else {
+            const voucher = document.createElement('input');
+            voucher.id='report-code';
+            voucher.placeholder='Код заказа';
+            voucher.className='search-input';
+            voucher.type='password';
+            voucher.autocomplete='off';
+            voucher.setAttribute('aria-label', voucher.placeholder);
+            container.appendChild(voucher);
+            const plans=document.createElement("button");
+            plans.className="plans-link";
+            plans.textContent="Нет кода? Тарифы и оплата ↗";
+            plans.onclick=()=>{closeAnalyzeModal();showPlans();};
+            container.appendChild(plans);
+            p.textContent='Single — €4,99 · Compare — €9,79 · Relocation — €19,49. Радиус до 1,2 км. В течение часа можно задать два вопроса по отчёту. Вводите один код для всех адресов пакета. Изменение адреса или параметров при новом запуске расходует ещё один анализ.';
+        }
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
         depthSection.innerHTML = '<h3>Глубина анализа</h3>';
@@ -3315,7 +3346,7 @@ function openAnalyzeModal(mode) {
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
-    runBtn.textContent = "Использовать 1 анализ";
+    runBtn.textContent = currentUser.serverSession && currentUser.can_test_reports ? "Запустить тестовый разбор" : "Использовать 1 анализ";
     runBtn.onclick = function() { runAnalysis(); };
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
@@ -3338,30 +3369,44 @@ async function runAnalysis() {
     const checked = Array.from(document.querySelectorAll('input[name="cat-opt"]:checked')).map(x => x.value);
     if (checked.length === 0) { alert("Выберите хотя бы одну категорию"); return; }
     const code = document.getElementById("report-code")?.value.trim();
-    if (!code) { alert('Введите код отчёта'); return; }
+    const test=!!(currentUser?.serverSession && currentUser.can_test_reports && !document.getElementById("report-code"));
+    if (!test && !code) { alert('Введите код отчёта'); return; }
     closeAnalyzeModal();
-    return runProAnalysis(checked, window._analyzeDepth==='ai', code);
+    return runProAnalysis(checked, window._analyzeDepth==='ai', code, test);
 }
 
 // Only the free read is safe to retry. Paid launches always require confirmation.
 async function fetchPreview(body, signal) {
-    for (let attempt=0; attempt<2; attempt++) {
-        signal.throwIfAborted();
+    for(let attempt=0;attempt<2;attempt++) {
+        const controller=new AbortController();
+        const abort=()=>controller.abort();
+        if(signal.aborted) abort();
+        signal.addEventListener("abort",abort,{once:true});
+        const timer=setTimeout(abort,32000);
         try {
-            const response = await fetch("/api/analyze", {
-                signal, method:"POST", headers:{"Content-Type":"application/json"}, body
+            const response=await fetch("/api/analyze",{
+                signal:controller.signal,method:"POST",headers:{"Content-Type":"application/json"},body
             });
-            if (attempt || ![502,503,504].includes(response.status)) return response;
-            await response.body?.cancel();
-        } catch (error) {
-            if (attempt || signal.aborted) throw error;
+            const data=await response.json().catch(()=>null);
+            const temporary=[408,500,502,503,504,520,522,524].includes(response.status);
+            const valid=data?.scores && Array.isArray(data.organizations);
+            if(!temporary && (!response.ok || valid)) return {r:response,data:data||{}};
+            if(attempt) return {r:response,data:valid?data:{error:true,locality:data?.locality}};
+        } catch(error) {
+            if(attempt || signal.aborted) throw error;
+        } finally {
+            clearTimeout(timer);
+            signal.removeEventListener("abort",abort);
         }
-        await new Promise(resolve=>setTimeout(resolve,1200));
+        if(signal.aborted) throw Error("cancelled");
+        if(rental?.bbox===state.bbox) loadingText(rentEl("rent-note"),"Источник не ответил, повторяем запрос");
+        await new Promise(resolve=>setTimeout(resolve,900));
     }
 }
 
 let previewRequest;
 async function runFreeAnalysis(categories) {
+    if(paidPending) return;
     previewRequest?.abort();
     const request = previewRequest = new AbortController();
     const requestedArea = state.bbox;
@@ -3379,9 +3424,12 @@ async function runFreeAnalysis(categories) {
     }
     if (runBtn) runBtn.disabled = true;
     const loading = addLoading("Загружаю данные о заведениях");
+    const progress=setTimeout(()=>{
+        if(request===previewRequest && !request.signal.aborted && rental?.bbox===requestedArea)
+            loadingText(rentEl("rent-note"),"Ждём данные карты. Повторно нажимать не нужно");
+    },5500);
     try {
-        const r = await fetchPreview(JSON.stringify(areaBody()),request.signal);
-        const data = await safeJson(r);
+        const {r,data} = await fetchPreview(JSON.stringify(areaBody()),request.signal);
         if (request.signal.aborted || request !== previewRequest || requestedArea !== state.bbox) return;
         loading.remove();
         if (!r.ok || data.error) {
@@ -3428,14 +3476,15 @@ async function runFreeAnalysis(categories) {
     } catch (e) {
         if (!request.signal.aborted && request === previewRequest && requestedArea === state.bbox) previewUnavailable(unavailable);
     } finally {
+        clearTimeout(progress);
         loading.remove();
         if (request !== previewRequest) return;
         previewRequest = null;
         if (btn) {
-            btn.disabled = false;
+            btn.disabled = paidPending;
             btn.innerHTML = '<span data-icon="activity"></span> Обзор района <span class="btn-tag tag-free">Бесплатно</span>';
         }
-        if (runBtn) runBtn.disabled = false;
+        if (runBtn) runBtn.disabled = paidPending;
         paintSvgIcons();
     }
 }
@@ -3455,7 +3504,9 @@ async function atlasAuthHeaders() {
         return headers;
 }
 
-async function runProAnalysis(categories, enrichData, code) {
+let paidPending=false;
+async function runProAnalysis(categories, enrichData, code, test=false) {
+    if(paidPending || (previewRequest && !previewRequest.signal.aborted)) return;
     // Authorization is checked by the Worker.
     if (!currentUser) {
         addBotMessage("Разбор района доступен после входа.");
@@ -3465,6 +3516,8 @@ async function runProAnalysis(categories, enrichData, code) {
     const requestedArea = state.bbox;
     const btn = document.getElementById("analyze-pro-btn");
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
+    paidPending=true;
+    document.getElementById("analyze-btn").disabled=true;
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
@@ -3478,7 +3531,7 @@ async function runProAnalysis(categories, enrichData, code) {
             headers,
             body: JSON.stringify(Object.assign(areaBody(), {
                 categories: categories,
-                code,
+                code,test,
                 max_results: enrichData ? 60 : 100,
                 enrich_data: enrichData
             }))
@@ -3516,11 +3569,11 @@ async function runProAnalysis(categories, enrichData, code) {
         pollProAnalyze(d.run_id);
     } catch (e) { addBotMessage("Ошибка: " + e.message); }
     finally {
-        setTimeout(() => {
-            btn.disabled = false;
-            btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">от €4,99</span>';
-            paintSvgIcons();
-        }, 2000);
+        paidPending=false;
+        document.getElementById("analyze-btn").disabled=false;
+        btn.disabled = false;
+        btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">от €4,99</span>';
+        paintSvgIcons();
     }
 }
 

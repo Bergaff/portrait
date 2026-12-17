@@ -20,6 +20,7 @@ export interface Env {
   MAILRU_CLIENT_ID: string
   ALLOWED_ORIGINS: string
   /** Имя бота без @: нужно виджету входа Telegram */
+  ADMIN_TELEGRAM_ID?: string
   TELEGRAM_BOT_NAME?: string
   SNAPSHOT_TTL_DAYS: string
   SNAPSHOT_STORE_NAMES: string

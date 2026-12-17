@@ -1,3 +1,4 @@
+import {createHash,createHmac} from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync } from 'node:fs'
 const db = new DatabaseSync(':memory:')
@@ -224,6 +225,38 @@ assert.equal(totals.credits,12)
 assert.equal(totals.expenses,4*60+12*135)
 assert.equal(totals.revenue,503*2+988+1968)
 console.log('Package ownership, concurrent retries, 3/7 credits, 6/14 questions and revenue OK')
+// The role is granted only by the signed Telegram login, never a body field.
+env.TELEGRAM_BOT_TOKEN='123456:mock'
+env.ADMIN_TELEGRAM_ID='778899'
+const origin='https://atlas.test'
+const tgCall=(path,init)=>worker.fetch(new Request(origin+'/api/'+path,init),env,{waitUntil(){}})
+const fields={auth_date:String(Math.floor(Date.now()/1000)),id:'778899'}
+const hash=createHmac('sha256',createHash('sha256').update(env.TELEGRAM_BOT_TOKEN).digest())
+  .update('auth_date='+fields.auth_date+'\nid='+fields.id).digest('hex')
+const signed=new URLSearchParams({...fields,hash})
+const login=await tgCall('auth/telegram/callback',{method:'POST',headers:{origin},body:signed})
+assert.equal(login.status,302)
+const cookie=login.headers.get('set-cookie').split(';')[0]
+const me=async()=> (await tgCall('auth/me',{headers:{cookie}})).json()
+assert.equal((await me()).can_test_reports,true)
+const testRun=(radius,site=origin)=>tgCall('scrape/start',{method:'POST',headers:{origin:site,cookie,'content-type':'application/json'},
+ body:JSON.stringify({...area,code:'',test:true,circle:{...area.circle,radius}})})
+assert.equal((await testRun(810,'https://other.invalid')).status,403)
+env.ADMIN_TELEGRAM_ID='778890'
+assert.equal((await testRun(810)).status,403)
+assert.equal((await me()).can_test_reports,false)
+env.ADMIN_TELEGRAM_ID=fields.id
+const parallel=await Promise.all([testRun(810),testRun(810)])
+const first=await parallel.find(r=>r.ok).json()
+assert.equal(first.plan,'Тест')
+assert.equal((await (await testRun(810)).json()).run_id,first.run_id)
+for(const radius of [820,830]) assert.equal((await testRun(radius)).status,200)
+assert.equal((await testRun(840)).status,409)
+const afterTest=(await (await tgCall('admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}})).json()).days[0]
+assert.equal(afterTest.tests,3)
+assert.equal(afterTest.sales,totals.sales)
+assert.equal(afterTest.revenue,totals.revenue)
+console.log('Signed Telegram tests, origin, role revocation, idempotency, spending and revenue OK')
 const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
 assert.equal((await health()).d1_schema,true)
 db.exec('ALTER TABLE orders RENAME COLUMN questions TO unavailable')

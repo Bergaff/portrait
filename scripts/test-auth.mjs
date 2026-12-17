@@ -41,6 +41,7 @@ let r = await call('/api/auth/config')
 let cfg = await r.json()
 check('конфиг отвечает 200', r.status === 200)
 check('конфигурация без Яндекса', cfg.telegram.ready && !cfg.yandex && cfg.mailru.ready, JSON.stringify(cfg.telegram))
+check('Telegram publishes only bot ID',cfg.telegram.botId==='123456' && !JSON.stringify(cfg).includes(env.TELEGRAM_BOT_TOKEN))
 check('адрес возврата Telegram абсолютный', cfg.telegram.callback === base + '/api/auth/telegram/callback')
 
 // 2) старт OAuth: 302 на провайдера и state в KV

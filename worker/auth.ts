@@ -17,6 +17,7 @@ import { fail, json } from './http'
 export type Plan = 'free' | 'pro' | 'vip' | 'trial'
 
 export type TokenClaims = {
+  telegramLogin?: boolean
   sub: string
   email: string
   plan: Plan
@@ -56,6 +57,7 @@ function signingSecret(env: Env): string {
 export async function signToken(env: Env, claims: Omit<TokenClaims, 'iat' | 'exp'> & { ttlSec?: number }): Promise<string> {
   const now = Math.floor(Date.now() / 1000)
   const body: TokenClaims = {
+    telegramLogin: claims.telegramLogin,
     sub: claims.sub,
     email: claims.email,
     plan: claims.plan,

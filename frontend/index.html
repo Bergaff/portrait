@@ -6,8 +6,8 @@
     <title>Atlas · Проверьте район перед арендой</title>
     <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до трёх адресов по расстоянию до работы.">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/atlas.svg">
-    <link rel="stylesheet" href="/css/style.css?v=40">
-    <link rel="stylesheet" href="/css/theme-print.css?v=40">
+    <link rel="stylesheet" href="/css/style.css?v=41">
+    <link rel="stylesheet" href="/css/theme-print.css?v=41">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -203,7 +203,7 @@
             <p class="modal-sub">Войдите для оплаты и доступа к истории анализов. Бесплатный обзор доступен без входа.</p>
 
             <div class="auth-providers" id="auth-providers">
-                <button class="btn-social" id="auth-telegram" onclick="loginTelegram()">
+                <button class="btn-social" id="auth-telegram" disabled onclick="loginTelegram()">
                     <svg class="social-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#229ED9"/><path fill="white" d="M5 11.6 18.1 6c.7-.3 1.1.1 1 .8l-2 10.7c-.1.8-.6 1-1.3.6l-5-3.6c-.5-.4-.4-.7 0-1.1l5-4.6c.3-.3.1-.5-.3-.2l-6.7 4.3c-.4.3-.9.3-1.4.2l-2.5-.8c-.5-.2-.5-.5.1-.7Z"/></svg>
                     <span class="social-text">Telegram</span>
                     <span class="social-note" id="auth-telegram-note">Вход через бота</span>
@@ -217,7 +217,7 @@
                 </button>
             </div>
 
-            <div id="telegram-slot" class="telegram-slot" style="display:none;"></div>
+
 
             <div id="auth-error" role="alert"></div>
             <a class="btn-link" href="/terms.html">Условия использования</a>
@@ -317,8 +317,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=40"></script>
-<script src="/js/rent.js?v=40"></script>
+<script src="/js/app.js?v=41"></script>
+<script src="/js/rent.js?v=41"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

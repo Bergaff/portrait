@@ -53,7 +53,7 @@ export async function admin(req:Request,env:Env) {
     const days=await db.prepare(`WITH dates AS (
       SELECT day FROM traffic UNION SELECT date(started) FROM orders WHERE started IS NOT NULL
       UNION SELECT date(issued) FROM orders UNION SELECT date('now')
-    ), sales AS (SELECT date(issued) day,sum(price>0) sales,count(*) credits,
+    ), sales AS (SELECT date(issued) day,sum(price>0) sales,count(*) credits,sum(ref LIKE 'test:%') tests,
       sum(CASE WHEN price=500 THEN price ELSE price*${FX}/100 END) revenue,sum(fee+other) expenses
       FROM orders GROUP BY 1), work AS (
       SELECT date(started) day,count(*) attempts,sum(status='done') done,sum(status='failed') failed,
@@ -102,6 +102,27 @@ export async function admin(req:Request,env:Env) {
     return res.meta.changes===plan.count ? json({code,plan:plan.name,credits:plan.count}) : fail(409,'Заказ уже существует или выдача выключена')
   }
   return fail(400,'Проверьте номер операции и подтверждение оплаты')
+}
+
+// Separate zero-revenue entries. The write reserves both daily budgets atomically.
+export async function claimTest(env:Env,user:string,selection:string) {
+  const db=env.LEDGER
+  if(!db) return null
+  const owner=await digest(user),area=await digest(selection),run=crypto.randomUUID()
+  const key=await digest(run)
+  const ticket={plan:'Тест',capacity:3}
+  const result=await db.prepare(`INSERT INTO orders(ref,digest,price,fee,other,owner,area,run,started,status)
+    SELECT ?,?,0,0,0,?,?,?,CURRENT_TIMESTAMP,'running' FROM limits_config
+    WHERE id=1 AND enabled=1
+    AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily
+    AND (SELECT count(*) FROM orders WHERE ref LIKE 'test:%' AND started>=date('now'))<3
+    AND NOT EXISTS(SELECT 1 FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
+      AND started>=datetime('now','-1 hour') AND status IN ('running','done'))`)
+    .bind('test:'+run,key,owner,area,run,owner,area).run()
+  if(result.meta.changes===1) return {...ticket,run,key,replay:false}
+  const previous=await db.prepare(`SELECT run FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
+    AND status='done' AND started>=datetime('now','-1 hour')`).bind(owner,area).first<{run:string}>()
+  return previous ? {...ticket,run:previous.run,key:'',replay:true} : null
 }
 
 export async function claim(env:Env,code:string,user:string,area:string) {

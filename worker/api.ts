@@ -1,5 +1,5 @@
 import {saveSample,syncVenues,venueKind} from './venue-sync'
-import {buyerReference,claim,metric,deepReport,followUp} from './budget'
+import {buyerReference,claimTest,claim,metric,deepReport,followUp} from './budget'
 import { nearbyReport, reviewReport, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -50,7 +50,7 @@ import { demoPlaces, nearUbud } from './demo'
 import { apifyConfigured, fetchApifyPlaces } from './apify'
 import { buildDistrictReport } from './districts'
 import { parseArea, pointInShape, shapeAreaKm2, shapeBBox } from './area'
-import { clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
+import { canTestReports, clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
 import type { Provider } from './signin'
 
 const LEGACY_SLUG: Record<string, string> = {
@@ -120,6 +120,8 @@ async function analyzeCore(
   opts: { refresh?: boolean; radius?: number; maxRequests?: number; warmOnly?: boolean } = {},
 ): Promise<AnalyzeCore> {
   const key = snapshotKey(bbox)
+  const middle = { lat: (bbox.south + bbox.north) / 2, lon: (bbox.west + bbox.east) / 2 }
+  const location=reversePlace(env,middle.lat,middle.lon).catch(()=>null)
   const stored = await readSnapshot(env, key, bbox)
   const prev = stored?.source === 'osm' || (env as Env & { DEMO_ANALYSIS?: string }).DEMO_ANALYSIS === 'true' ? stored : null
   const fresh = prev && Date.now() - prev.as_of < FRESH_TTL_MIN * 60000 && !opts.refresh
@@ -132,7 +134,7 @@ async function analyzeCore(
   let coverage = ''
 
   async function fromSnapshot(prev:NonNullable<typeof stored>,fallback:boolean):Promise<AnalyzeCore> {
-    const place=await reversePlace(env,(bbox.north+bbox.south)/2,(bbox.west+bbox.east)/2)
+    const place=await location
     source = prev.source === "osm" ? "osm" : "apify"
     places = prev.places.map((p) => ({
       id: p.id,
@@ -199,8 +201,7 @@ async function analyzeCore(
     coverage = `OpenStreetMap (бесплатно). ${places.length} объектов; рейтинги и статусы недоступны — для них нужен ключ Google Places.`
   }
 
-  const middle = { lat: (bbox.south + bbox.north) / 2, lon: (bbox.west + bbox.east) / 2 }
-  const place = await reversePlace(env, middle.lat, middle.lon)
+  const place=await location
   const placeName = place?.name || prev?.city || (demo ? 'Убуд, Бали (демо)' : '')
   const snapKey = key
   const diff = diffSnapshots(prev, places)
@@ -392,7 +393,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   if (!apifyConfigured(env)) return fail(503, 'Сбор Google Maps пока не подключён')
   if (!req.headers.get('content-type')?.includes('application/json')) return fail(415, 'Ожидается JSON')
   const body = await req.json().catch(() => null) as {
-    code?: string; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
+    test?: boolean; code?: string; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
   } | null
   if (!body || typeof body.bbox !== 'string') return fail(400, 'Укажите область')
   const c = body.circle
@@ -411,7 +412,11 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   if (!categories.length) return fail(400,'Выберите категорию')
   if (!(await rateLimit(env,req,'pro:'+status.user_id,14,3600))) return fail(429,'Лимит глубоких проверок исчерпан')
   const selection=JSON.stringify([area,categories,body.enrich_data===true])
-  const ticket=await claim(env,body.code||'',status.user_id,selection)
+  const test=body.test===true
+  if(test && (req.headers.get('origin')!==new URL(req.url).origin || !await canTestReports(env,req,status.user_id)))
+    return fail(403,'Тестовый разбор недоступен для этого аккаунта.')
+  const ticket=test ? await claimTest(env,status.user_id,selection) : await claim(env,body.code||'',status.user_id,selection)
+  if(test && !ticket) return fail(409,'Проверьте включение выдачи и суточный лимит в админке. Возможно, разбор уже запущен.')
   if(!ticket) return fail(409,'Код недействителен, уже использован или достигнут лимит. Повторный запуск не выполнен.')
   if(ticket.replay) return handleScrapeStatus(env,req,ticket.run)
   try {
@@ -793,7 +798,7 @@ export async function handleApi(
   }
   if (path === '/api/auth/mailru/start') return startOAuth(env, 'mailru', url.origin)
   if (path === '/api/auth/mailru/callback') return oauthCallback(env, 'mailru', url)
-  if (path === '/api/auth/telegram/callback') return telegramCallback(env, url)
+  if (path === '/api/auth/telegram/callback') return telegramCallback(env, url, req)
 
   // --- watchlist / digest ---
   if (path === '/api/watchlist') return handleWatchlist(env)

@@ -89,11 +89,11 @@ async function refresh(){
  const reserve=sum('credits')*(stats.actor+stats.ai)
  const residual=sum('revenue')-sum('expenses')-reserve
  el('cards').replaceChildren()
- for(const [name,value] of [['Обзоры',sum('previews')],['Продажи по расчётному курсу',usd(sum('revenue'))],['Готовые заказы',sum('done')],['Плановый остаток',usd(residual)]]){
+ for(const [name,value] of [['Обзоры',sum('previews')],['Продажи по расчётному курсу',usd(sum('revenue'))],['Готовые отчёты',sum('done')],['Плановый остаток',usd(residual)]]){
    const section=document.createElement('section')
    section.append(name,Object.assign(document.createElement('b'),{textContent:value}));el('cards').append(section)
  }
- el('detail').textContent='Выдано кодов — '+sum('sales')+'. Резерв API по продажам — '+usd(reserve)+'. Расчёт до корректировки по счетам. DeepSeek · вход / выход, токены — '+sum('tin')+' / '+sum('tout')+'. Сегодня использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
+ el('detail').textContent='Выдано кодов — '+sum('sales')+'. Тестовых запусков — '+sum('tests')+'. Резерв API с тестами — '+usd(reserve)+'. Расчёт до корректировки по счетам. DeepSeek · вход / выход, токены — '+sum('tin')+' / '+sum('tout')+'. Сегодня использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
  el('health').textContent=(c.enabled?'Выдача включена':'Выдача остановлена')+' · '+(stats.ready?'Ключи сбора заданы':'Проверьте привязки')+' · '+(stats.deepseek?'Ключ DeepSeek задан':'Шаблон без DeepSeek')
  el('issue').disabled=!c.enabled||!stats.ready
  el('daily').value=c.daily;el('enabled').checked=!!c.enabled

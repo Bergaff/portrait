@@ -21,7 +21,7 @@
  */
 
 import type { Env } from './env'
-import { readSessionToken, signToken } from './auth'
+import { readSessionToken, signToken, verifyToken } from './auth'
 import { fail, json } from './http'
 
 export type Provider = 'telegram' | 'mailru'
@@ -134,8 +134,8 @@ function sessionCookie(value: string, maxAge: number): string {
  * Завершение входа: аккаунт в KV, подписанный токен в HttpOnly cookie.
  * Ставим cookie до редиректа, чтобы первый же запрос страницы уже знал тариф.
  */
-async function finish(env: Env, account: Account, origin: string): Promise<Response> {
-  const token = await signToken(env, { sub: account.id, email: account.email, plan: 'free' })
+async function finish(env: Env, account: Account, origin: string, telegramLogin=false): Promise<Response> {
+  const token = await signToken(env, { telegramLogin, sub: account.id, email: account.email, plan: 'free' })
   /* Приватный адрес не кешируем и не индексируем: в URL был код обмена. */
   return new Response(null, {
     status: 302,
@@ -154,6 +154,7 @@ export async function signinConfig(env: Env, origin: string): Promise<Response> 
     {
       telegram: {
         bot: env.TELEGRAM_BOT_NAME || '',
+        botId: env.TELEGRAM_BOT_TOKEN?.match(/^([1-9]\d+):/)?.[1] || '',
         callback: `${origin}/api/auth/telegram/callback`,
         ready: Boolean(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_BOT_NAME && env.SUPABASE_SERVICE_KEY && env.PORTRAIT_KV),
       },
@@ -161,7 +162,7 @@ export async function signinConfig(env: Env, origin: string): Promise<Response> 
         authorize: `${origin}/api/auth/mailru/start`,
         ready: Boolean(env.MAILRU_CLIENT_ID && env.MAILRU_CLIENT_SECRET),
       },
-      email: { ready: Boolean(env.SUPABASE_SERVICE_KEY) },
+      email: { ready: false },
     },
     { headers: { 'cache-control': 'no-store' } },
   )
@@ -201,7 +202,7 @@ export async function verifyTelegram(env: Env, params: URLSearchParams): Promise
   if (!authDate || Date.now() / 1000 - authDate > 86400) return null
 
   const externalId = fields.id
-  if (!externalId) return null
+  if (!/^[1-9]\d{0,18}$/.test(externalId || "")) return null
 
   const name = [fields.first_name, fields.last_name].filter(Boolean).join(' ')
   const id = accountId('telegram', externalId)
@@ -330,11 +331,24 @@ export async function oauthCallback(env: Env, provider: Provider, url: URL): Pro
   return finish(env, account, origin)
 }
 
-export async function telegramCallback(env: Env, url: URL): Promise<Response> {
+export async function canTestReports(env:Env,req:Request,user:string) {
+  const id=env.ADMIN_TELEGRAM_ID?.trim()
+  if(!env.SUPABASE_SERVICE_KEY || !id || !/^[1-9]\d{0,18}$/.test(id) || user!=='telegram_'+id) return false
+  const claims=await verifyToken(env,readSessionToken(req))
+  return claims?.telegramLogin===true && claims.sub===user
+}
+
+export async function telegramCallback(env: Env, url: URL, req:Request): Promise<Response> {
   if (!env.SUPABASE_SERVICE_KEY || !env.PORTRAIT_KV) return back(url.origin,'Вход Telegram пока не настроен')
-  const account = await verifyTelegram(env, url.searchParams)
+  const direct=req.method==='POST'
+  if(direct && (req.headers.get('origin')!==url.origin || !req.headers.get('content-type')?.startsWith('application/x-www-form-urlencoded')))
+    return fail(403,'Недопустимый источник входа')
+  const params=direct ? new URLSearchParams(await req.text()) : url.searchParams
+  const age=Date.now()/1000-Number(params.get('auth_date'))
+  if(direct && (!Number.isFinite(age)||age < -60||age>300)) return back(url.origin,'Подтвердите вход в Telegram заново')
+  const account = await verifyTelegram(env, params)
   if (!account) return back(url.origin, 'подпись Telegram не совпала, попробуйте ещё раз')
-  return finish(env, account, url.origin)
+  return finish(env, account, url.origin, direct)
 }
 
 /** Ошибка входа возвращает на главную с понятным текстом, без стека. */
@@ -359,6 +373,7 @@ export async function signinMe(env: Env, req: Request): Promise<Response> {
   if (!account) return json({ signed_in: false })
   return json({
     signed_in: true,
+    can_test_reports: account.provider==='telegram' && await canTestReports(env,req,account.id),
     id: account.id,
     provider: account.provider,
     name: account.name,
