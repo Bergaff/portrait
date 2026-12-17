@@ -40,6 +40,7 @@ export interface Env {
   /** Опциональный резерв: Google Places API (New) */
   GOOGLE_MAPS_API_KEY?: string
   SUPABASE_SERVICE_KEY?: string
+  GEOAPIFY_API_KEY?: string
   YANDEX_GEOCODER_KEY?: string
   OPENROUTER_API_KEY?: string
   MAILRU_SECRET?: string

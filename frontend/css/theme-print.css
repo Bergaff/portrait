@@ -2105,3 +2105,12 @@ body[data-theme="light"] .score-overall.combined-card { background:#ffc29f !impo
 #nearby-dialog button { width:44px; height:44px; font-size:24px; cursor:pointer; background:transparent; color:inherit; border:0 }
 #nearby-content { overflow:auto; overscroll-behavior:contain; padding:18px; font:15px/1.5 system-ui; overflow-wrap:anywhere }
 #nearby-content b { display:block; border-left:4px solid; padding-left:8px; margin:16px 0 5px }
+
+#search-results:empty { display:none }
+#header #search-results { top:calc(100% + 5px); max-height:min(46dvh,390px); overscroll-behavior:contain }
+#search-results .search-item { display:flex; align-items:center; gap:10px; text-align:left; width:100%; min-height:46px; color:var(--foreground); font:500 14px/1.35 system-ui; background:transparent; border:0; border-bottom:1px solid var(--border); overflow-wrap:anywhere }
+#search-results .search-item:is(:hover,.chosen,:focus-visible) { background:var(--card-hover); box-shadow:inset 3px 0 var(--primary) }
+#search-results .search-item span { color:var(--primary); font-size:20px }
+#search-results small { display:block; color:var(--muted-fg); font-size:12px }
+#search-results footer, #search-results p { display:flex; flex-wrap:wrap; gap:4px 10px; padding:7px 12px; font:12px system-ui; color:var(--foreground) }
+#search-results a { color:inherit; text-decoration:underline }

@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=44">
-    <link rel="stylesheet" href="/css/theme-print.css?v=44">
+    <link rel="stylesheet" href="/css/style.css?v=45">
+    <link rel="stylesheet" href="/css/theme-print.css?v=45">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -49,7 +49,7 @@
                 </button>
                 <form class="search-box" role="search" autocomplete="off" onsubmit="return false">
                     <span class="search-icon" data-icon="search"></span>
-                    <input type="search" id="search-input" aria-label="Адрес квартиры" placeholder="Найти адрес дома или работы" class="search-input" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" data-1p-ignore data-lpignore="true" data-bwignore>
+                    <input type="search" id="search-input" aria-label="Адрес квартиры" placeholder="Город, улица или дом" class="search-input" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" data-1p-ignore data-lpignore="true" data-bwignore>
                     <div id="search-results"></div>
                 </form>
                 <button id="theme-toggle" onclick="toggleTheme()" title="Тема" aria-label="Тема">
@@ -337,8 +337,9 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=44"></script>
-<script src="/js/rent.js?v=44"></script>
+<script src="/js/app.js?v=45"></script>
+<script src="/js/rent.js?v=45"></script>
+<script src="/js/search.js?v=45"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

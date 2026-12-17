@@ -1779,75 +1779,6 @@ document.querySelectorAll(".info-tooltip-trigger").forEach(button => {
 });
 
 // ========== SEARCH ==========
-let searchTimeout;
-document.getElementById("search-input").addEventListener("input", e => {
-    clearTimeout(searchTimeout);
-    const q = e.target.value.trim();
-    const resultsContainer = document.getElementById("search-results");
-
-    if (q.length < 2) {
-        resultsContainer.innerHTML = "";
-        return;
-    }
-
-
-    searchTimeout = setTimeout(async () => {
-        try {
-            const r = await fetch("/api/search?q=" + encodeURIComponent(q));
-            if (!r.ok) return;
-            const d = await r.json();
-
-            resultsContainer.innerHTML = "";
-            if (document.getElementById("search-input").value.trim() !== q) return;
-            if (!d.results || !d.results.length) {
-                resultsContainer.innerHTML = '<div class="search-item">Не найдено</div>';
-                return;
-            }
-
-            d.results.forEach(item => {
-                const div = document.createElement("div");
-                div.className = "search-item";
-                div.textContent = item.display_name.substring(0, 70);
-                div.onclick = () => {
-                    document.querySelector(".search-box").classList.remove("search-open");
-                    choosePoint(+item.lat, +item.lon, item.display_name, true);
-                    resultsContainer.innerHTML = "";
-                    document.getElementById("search-input").value = item.display_name.substring(0, 50);
-                };
-                resultsContainer.appendChild(div);
-            });
-        } catch (e) {
-            console.error("Ошибка поиска:", e);
-        }
-    }, 400);
-});
-
-
-    const searchBoxEl = document.querySelector(".search-box");
-    const searchInputEl = document.getElementById("search-input");
-
-    if (searchInputEl && searchBoxEl) {
-        searchInputEl.addEventListener("focus", () => {
-            if (isMobile()) {
-                searchBoxEl.classList.add("search-open");
-                searchInputEl.removeAttribute("readonly");
-            }
-        });
-
-        document.addEventListener("click", (e) => {
-            if (isMobile() && searchBoxEl.classList.contains("search-open")) {
-                if (!e.target.closest(".search-box")) {
-                    searchBoxEl.classList.remove("search-open");
-                    document.getElementById("search-results").innerHTML = "";
-                }
-            }
-        });
-    }
-
-
-
-
-
 function processApifyResults(items, fromCache, freshness, changes, alerts) {
     const filtered = items.filter(o => o.lat && o.lon && isInsideDrawn(o.lat, o.lon));
     if (filtered.length === 0) {
@@ -3638,7 +3569,6 @@ async function askQuick(q) {
 }
 
 document.getElementById("chat-input").addEventListener("keypress", e => { if (e.key === "Enter" && !state.chatBusy) sendMessage(); });
-document.addEventListener("click", e => { if (!e.target.closest(".search-box")) document.getElementById("search-results").innerHTML = ""; });
 
 function toggleHelp() {
     const p = document.getElementById("help-popup");

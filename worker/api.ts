@@ -31,7 +31,8 @@ import {
   findGaps,
   reportFallbackMarkdown,
 } from './analysis'
-import { bboxAreaKm2, bboxToString, geocodeSearch, parseBbox, reversePlace, localityNames } from './geo'
+import { geocodeSearch } from "./search"
+import { bboxAreaKm2, bboxToString, parseBbox, reversePlace, localityNames } from './geo'
 import { verifyArea } from './geo-verify'
 import { fetchOsmPlaces } from './osm'
 import { placesConfigured, type NormalizedPlace } from './places'
@@ -750,8 +751,9 @@ export async function handleApi(
   // --- geocoding ---
   if (path === '/api/search' || path === '/api/geocode/search') {
     const q = (url.searchParams.get('q') || '').trim()
-    if (q.length < 2) return json({ results: [] })
-    const res = await geocodeSearch(env, q)
+    if (q.length < 3 || q.length > 160) return json({ results: [] })
+    if (!await rateLimit(env,req,"search",90,60)) return fail(429,"Подождите минуту")
+    const res = await geocodeSearch(env, q, url)
     return json(res)
   }
   if (path === '/api/geocode/resolve') {
