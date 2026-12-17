@@ -2038,3 +2038,18 @@ body[data-theme="light"] .score-overall.combined-card { background:#ffc29f !impo
     #report-export-area { padding:14px }
     #report-charts .chart-box { min-width:0; flex:1 1 100% }
 }
+
+#plans #buyer-start:not([hidden]) { margin:0 6px 6px 0 }
+#plans [hidden] { display:none }
+#buyer-status strong { font-family:monospace; overflow-wrap:anywhere; cursor:text }
+.history-item-content strong { display:block; overflow-wrap:anywhere; margin-bottom:4px }
+@media(max-width:1100px) {
+    #header { gap:6px; padding:0 8px }
+    #header .header-right, #header #user-info { gap:5px }
+    #user-info .user-provider, #user-info a.btn-ghost { display:none }
+    #header .nav-btn { margin:0; padding:0 7px; min-width:32px; justify-content:center }
+}
+@media(max-width:365px) {
+    #header .header-title { display:none }
+}
+@media(max-width:920px) { #mobile-handle:active { transform:scale(.97) } }

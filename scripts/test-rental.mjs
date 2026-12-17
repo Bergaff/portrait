@@ -106,12 +106,17 @@ console.log('District labels, radius changes, Photon fallback and empty reports 
 const {token} = await (await post('auth/session',{access_token:'test'})).json()
 assert(token)
 const config={action:'config',enabled:1,daily:1,fee:60,other:135}
-const confirmed={action:'issue',ref:'op-001',confirmed:true}
+assert.equal((await post('buyer',{})).status,401)
+const {buyer}=await (await post('buyer',{},token)).json()
+assert.match(buyer,/^[a-f0-9]{20}$/)
+const confirmed={buyer,action:'issue',ref:'op-001',confirmed:true}
 const admin=body=>post('admin',body,env.ADMIN_TOKEN)
 assert.equal((await post('admin',config,token)).status,401)
 assert.equal((await admin(confirmed)).status,409)
 assert.equal((await admin({...config,fee:61})).status,400)
 assert.equal((await admin(config)).status,200)
+assert.equal((await admin({...confirmed,buyer:''})).status,400)
+assert.equal((await admin({action:'verify',buyer})).status,200)
 area.code=(await (await admin(confirmed)).json()).code
 assert(area.code)
 assert.equal((await admin(confirmed)).status,409)
@@ -188,6 +193,13 @@ for(const [plan,count] of [['Compare',3],['Relocation',7]]) {
   assert.equal((await admin({...purchase,plan:'Relocation'})).status,409)
   for(const key of store.keys()) if(key.startsWith('rl:pro:')) store.delete(key)
   const use=(n,auth=token)=>post('scrape/start',{...area,code,circle:{...area.circle,radius:800+n}},auth)
+  assert.equal(db.prepare('SELECT price FROM orders WHERE ref=?').get(plan).price,count===3?979:1949)
+  const stranger=global.fetch
+  global.fetch=async()=>Response.json({id:'stranger'})
+  const guest=await (await post('auth/session',{access_token:'stranger'})).json()
+  global.fetch=stranger
+  assert(guest.token)
+  assert.equal((await use(0,guest.token)).status,409)
   const results=await Promise.all([use(0),use(0)])
   assert(results.some(r=>r.ok))
   assert.equal(db.prepare('SELECT count(*) n FROM orders WHERE ref LIKE ? AND started IS NOT NULL').get(plan+'%').n,1)
@@ -210,7 +222,7 @@ const totals=(await (await worker.fetch(new Request('https://atlas.test/api/admi
 assert.equal(totals.sales,4)
 assert.equal(totals.credits,12)
 assert.equal(totals.expenses,4*60+12*135)
-assert.equal(totals.revenue,503*2+1008+2018)
+assert.equal(totals.revenue,503*2+988+1968)
 console.log('Package ownership, concurrent retries, 3/7 credits, 6/14 questions and revenue OK')
 const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
 assert.equal((await health()).d1_schema,true)

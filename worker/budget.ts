@@ -16,14 +16,25 @@ const AI_CENTS=5, remaining=195
 const FX=101 // minimum USD cents received per euro, checked at manual issue
 const plans = [
   {name:'Single',count:1,eur:499,target:200},
-  {name:'Compare',count:3,eur:999,target:150},
-  {name:'Relocation',count:7,eur:1999,target:175}
+  {name:'Compare',count:3,eur:979,target:150},
+  {name:'Relocation',count:7,eur:1949,target:175}
 ].map(plan=>({...plan,price:Math.floor(plan.eur*FX/100)}))
 
 async function digest(text:string) {
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
   return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
 }
+// A public reference for manual payment, never an access token.
+export async function buyerReference(env:Env,user:string) {
+  if(!user) return fail(401,'Войдите перед оплатой.')
+  if(!env.PORTRAIT_KV) return fail(503,'Оформление временно недоступно.')
+  const owner=await digest(user)
+  const buyer=(await digest('buyer:'+owner)).slice(0,20)
+  const key='buyer:'+buyer
+  if(!await env.PORTRAIT_KV.get(key)) await env.PORTRAIT_KV.put(key,owner)
+  return json({buyer},{headers:{'Cache-Control':'no-store'}})
+}
+
 export async function metric(env:Env, field:'previews'|'blocked'|'reports') {
   try {
     await env.LEDGER?.prepare(`INSERT INTO traffic(day,${field}) VALUES(date('now'),1)
@@ -57,7 +68,7 @@ export async function admin(req:Request,env:Env) {
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
   }
   if(req.method!=='POST') return fail(405,'Метод недоступен')
-  const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean;plan?:string})|null
+  const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean;plan?:string;buyer?:string})|null
   if(b?.action==='config'){
     if(![0,1].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
        b.daily<1||b.daily>100||b.fee<0||b.other<0||b.fee+b.other>remaining)
@@ -65,6 +76,13 @@ export async function admin(req:Request,env:Env) {
     await db.prepare('UPDATE limits_config SET enabled=?,daily=?,fee=?,other=? WHERE id=1')
       .bind(b.enabled,b.daily,b.fee,b.other).run()
     return json({ok:true})
+  }
+  let owner:string|null=null
+  if(b?.action==='issue'||b?.action==='verify'){
+    if(typeof b.buyer==='string' && /^[a-f0-9]{20}$/.test(b.buyer))
+      owner=await env.PORTRAIT_KV?.get('buyer:'+b.buyer)
+    if(!owner) return fail(400,'Проверьте номер покупателя из раздела «Тарифы».')
+    if(b.action==='verify') return json({ok:true})
   }
   if(b?.action==='issue' && b.confirmed===true && typeof b.ref==='string' && /^[a-zA-Z0-9._-]{3,80}$/.test(b.ref)){
     const plan=plans.find(p=>p.name===(b.plan??'Single'))
@@ -76,11 +94,11 @@ export async function admin(req:Request,env:Env) {
       i ? b.ref+':'+(i+1) : b.ref, await digest(i ? code+':'+i : code), i ? 0 : plan.eur
     ]))
     const res=await db.prepare(`WITH credits(ref,digest,price) AS (VALUES ${rows.map(()=>'(?,?,?)').join(',')})
-      INSERT INTO orders(ref,digest,price,fee,other)
-      SELECT ref,digest,price,CASE WHEN price>0 THEN fee ELSE 0 END,other
+      INSERT INTO orders(ref,digest,price,fee,other,owner)
+      SELECT ref,digest,price,CASE WHEN price>0 THEN fee ELSE 0 END,other,?
       FROM credits CROSS JOIN limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
       AND fee+(other+?)*?<=? AND NOT EXISTS(SELECT 1 FROM orders WHERE ref=?)`)
-      .bind(...rows.flat(),remaining,APIFY_CENTS+AI_CENTS,plan.count,plan.price-plan.target,b.ref).run()
+      .bind(...rows.flat(),owner,remaining,APIFY_CENTS+AI_CENTS,plan.count,plan.price-plan.target,b.ref).run()
     return res.meta.changes===plan.count ? json({code,plan:plan.name,credits:plan.count}) : fail(409,'Заказ уже существует или выдача выключена')
   }
   return fail(400,'Проверьте номер операции и подтверждение оплаты')
@@ -92,7 +110,9 @@ export async function claim(env:Env,code:string,user:string,area:string) {
   const root=await db.prepare('SELECT ref,price FROM orders WHERE digest=?')
     .bind(await digest(code)).first<{ref:string;price:number}>()
   if(!root) return null
-  const plan=root.price===500 ? plans[0] : plans.find(p=>p.eur===root.price)
+  // Preserve redemption of packages sold before the price change.
+  const legacy:Record<number,string>={500:'Single',999:'Compare',1999:'Relocation'}
+  const plan=plans.find(p=>p.eur===root.price || p.name===legacy[root.price])
   if(!plan) return null
   const refs=Array.from({length:plan.count},(_,i)=>i ? root.ref+':'+(i+1) : root.ref)
   const group='ref IN ('+refs.map(()=>'?').join(',')+')'

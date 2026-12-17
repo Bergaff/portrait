@@ -4,19 +4,6 @@ const APP_VERSION = "1.0";
 
 
 
-// Настройка: принудительная регистрация только с почтами РФ (.ru, .su, .рф, Yandex, Mail.ru и др.)
-const REQUIRE_RU_EMAIL = false; // Поставь false, чтобы отключить ограничение
-
-function isRussianEmail(email) {
-    if (!email || !email.includes("@")) return false;
-    const domain = email.split("@")[1].toLowerCase();
-    const ruTLDs = [".ru", ".su", ".рф"];
-    const ruDomains = ["yandex.ru", "mail.ru", "bk.ru", "inbox.ru", "list.ru", "rambler.ru", "ya.ru", "vk.com"];
-    return ruTLDs.some(tld => domain.endsWith(tld)) || ruDomains.includes(domain);
-}
-
-
-
 async function safeJson(response) {
     const text = await response.text();
     try {
@@ -284,17 +271,13 @@ function loginTelegram() {
 /** Оформление кнопок по тому, что реально настроено на сервере. */
 async function renderAuthProviders() {
     const cfg = await loadAuthConfig();
-    const notes = {
-        telegram: document.getElementById("auth-telegram-note"),
-        mailru: document.getElementById("auth-mailru-note"),
-    };
-    ["telegram", "mailru"].forEach((key) => {
+    const notes = {telegram: document.getElementById("auth-telegram-note")};
+    ["telegram"].forEach((key) => {
         const btn = document.getElementById("auth-" + key);
         const ready = cfg[key] && cfg[key].ready;
         if (btn) {
             btn.classList.toggle("is-off", !ready);
             btn.disabled = !ready;
-            if (key === "mailru") btn.style.display = ready ? "" : "none";
         }
         if (notes[key] && !ready) notes[key].textContent = "не настроен";
     });
@@ -321,32 +304,7 @@ async function loadServerAccount() {
 
 function processOAuthCallback() {
     var sp = new URLSearchParams(window.location.search);
-    var hp = new URLSearchParams(window.location.hash.substring(1));
-
-    var code = sp.get("code");
     var error = sp.get("error");
-
-    var isRecovery =
-        sp.get("reset") === "1" ||
-        sp.get("reset_password") === "1" ||
-        sp.get("type") === "recovery" ||
-        hp.get("type") === "recovery" ||
-        localStorage.getItem("qp_recovery_pending") === "1";
-
-    if (isRecovery) {
-        localStorage.removeItem("qp_recovery_pending");
-
-        setTimeout(function() {
-            var modal = document.getElementById("reset-password-modal");
-            if (modal) {
-                modal.style.display = "flex";
-                paintSvgIcons();
-                window.history.replaceState({}, document.title, window.location.pathname);
-            }
-        }, 200);
-
-        return;
-    }
 
     if (error) {
         document.getElementById("auth-modal").style.display = "flex";
@@ -391,42 +349,6 @@ function saveMapPosition() {
 // OAuth callback запускаем ПОСЛЕ инициализации карты
 window.addEventListener("hashchange", processOAuthCallback);
 
-// ========== EMAIL AUTH ==========
-async function emailSignIn() {
-    const e = document.getElementById("auth-email").value.trim();
-    const p = document.getElementById("auth-password").value;
-    if (!e || !p) { showAuthError("Заполните поля"); return; }
-
-    if (REQUIRE_RU_EMAIL === true && !isRussianEmail(e)) {
-        showAuthError("Согласно ФЗ №405, регистрация возможна только через российскую почту (.ru, .su, .рф)");
-        return;
-    }
-
-    const { error } = await supabaseClient.auth.signInWithPassword({ email: e, password: p });
-    if (error) showAuthError(translateError(error.message));
-}
-
-async function emailSignUp() {
-    const e = document.getElementById("auth-email").value.trim();
-    const p = document.getElementById("auth-password").value;
-    if (!e || !p) { showAuthError("Заполните поля"); return; }
-    if (p.length < 6) { showAuthError("Минимум 6 символов"); return; }
-
-    if (REQUIRE_RU_EMAIL === true && !isRussianEmail(e)) {
-        showAuthError("Согласно ФЗ №405, регистрация возможна только через российскую почту (.ru, .su, .рф)");
-        return;
-    }
-
-    const { error } = await supabaseClient.auth.signUp({ email: e, password: p });
-    if (error) showAuthError(translateError(error.message));
-    else showAuthError("Проверьте почту");
-}
-function translateError(m) {
-    if (m.includes("rate limit")) return "Подождите час";
-    if (m.includes("Invalid login")) return "Неверный email/пароль";
-    if (m.includes("already registered")) return "Email занят";
-    return m;
-}
 function confirmSignOut() { document.getElementById("confirm-modal").style.display = "flex"; }
 function closeConfirm() { document.getElementById("confirm-modal").style.display = "none"; }
 async function doSignOut() {
@@ -496,7 +418,7 @@ function saveStats() { if (currentUser) localStorage.setItem("stats_" + currentU
 function trackRequest() { userStats.requests++; saveStats(); }
 function openProfile() {
     if (!currentUser) { toggleAuth(); return; }
-    const d = new Date(currentUser.created_at).toLocaleDateString("ru-RU");
+    const d = !currentUser.created_at ? "—" : new Date(currentUser.created_at).toLocaleDateString("ru-RU");
     const p = currentUser.app_metadata?.provider || "email";
     const container = document.getElementById("profile-content");
     container.innerHTML = "";
@@ -509,15 +431,15 @@ function openProfile() {
 
     info.innerHTML =
         '<div class="profile-row"><span class="profile-label">Тариф</span><span>' + planBadge + '</span></div>' +
-        '<div class="profile-row"><span class="profile-label">Email</span><span>' + (currentUser.email || "не указан") + '</span></div>' +
-        '<div class="profile-row"><span class="profile-label">Способ входа</span><span style="text-transform:capitalize">' + p + '</span></div>' +
+        '<div class="profile-row"><span class="profile-label">Email</span><span>' + atlasEscape(currentUser.email || "не указан") + '</span></div>' +
+        '<div class="profile-row"><span class="profile-label">Способ входа</span><span style="text-transform:capitalize">' + atlasEscape(p) + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Регистрация</span><span>' + d + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Запросов</span><span>' + userStats.requests + '</span></div>';
     container.appendChild(info);
     const history = JSON.parse(localStorage.getItem(getHistoryKey()) || "[]");
     const histHeader = document.createElement("div");
     histHeader.style.cssText = "margin-top:16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px";
-    histHeader.innerHTML = '<span class="profile-label" style="font-weight:600">История анализов (' + history.length + ')</span>';
+    histHeader.innerHTML = '<span class="profile-label" style="font-weight:600">История в этом браузере (' + history.length + ')</span>';
     if (history.length > 0) {
         const clearBtn = document.createElement("button");
         clearBtn.className = "btn-ghost";
@@ -548,6 +470,11 @@ function openProfile() {
             itemContent.innerHTML =
                 '<div class="history-item-title">' + modeLabel + ', ' + shapeLabel + ', индекс: ' + (item.score || "?") + '/100, мест: ' + (item.places || 0) + '</div>' +
                 '<div class="history-item-meta"><span>' + dtStr + '</span><span>' + (item.mode || "free") + '</span></div>';
+            if (item.address) {
+                const address=document.createElement("strong");
+                address.textContent=item.address;
+                itemContent.prepend(address);
+            }
             itemContent.onclick = function() { loadFromHistory(idx); };
             const delBtn = document.createElement("button");
             delBtn.className = "history-item-del";
@@ -566,10 +493,11 @@ function closeProfile() { document.getElementById("profile-modal").style.display
 
 // ========== ИСТОРИЯ ЗАПРОСОВ ==========
 function getHistoryKey() {
-    return currentUser ? "qp_history_" + currentUser.id : "qp_history_guest";
+    return "qp_history_" + currentUser.id;
 }
 
 function saveToHistory(mode, placesCount, score) {
+    if (!currentUser) return;
     if (!state.bbox) return;
     const key = getHistoryKey();
     let history = [];
@@ -578,7 +506,7 @@ function saveToHistory(mode, placesCount, score) {
     } catch (e) {}
     const center = state.drawnLayer ? state.drawnLayer.getBounds().getCenter() : null;
     let shapeData = null;
-    if (state.drawnLayer) {
+    if (state.drawnLayer && !state.circle) {
         try {
             const isRectangle = state.drawnLayer instanceof L.Rectangle;
             const latlngs = state.drawnLayer.getLatLngs();
@@ -594,6 +522,7 @@ function saveToHistory(mode, placesCount, score) {
         }
     }
     history.unshift({
+        address: rental?.bbox === state.bbox ? rental.name : state.areaName,
         bbox: state.bbox,
         areaShape: state.areaShape,
         circle: state.circle,
@@ -610,14 +539,24 @@ function saveToHistory(mode, placesCount, score) {
         date: new Date().toISOString()
     });
     history = history.slice(0, 20);
-    localStorage.setItem(key, JSON.stringify(history));
+    try { localStorage.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
 }
 
 function loadFromHistory(idx) {
+    if (!currentUser) return;
     const key = getHistoryKey();
     const history = JSON.parse(localStorage.getItem(key) || "[]");
     if (!history[idx]) return;
     const h = history[idx];
+    previewRequest?.abort();
+    clearAreaLayers();
+    if (h.circle && [400,800,1200].includes(h.circle.radius)) {
+        rentEl("rent-radius").value=String(h.circle.radius);
+        selectRental(h.circle.lat,h.circle.lon,h.address || "Дом из истории");
+    }
+    state.areaName=h.address || "";
+    state.paidReport=null;
+    state.activeFilter=null;
     state.bbox = h.bbox;
     state.areaShape = h.areaShape || (h.shape && h.shape.type === "polygon" ? "polygon" : "rectangle");
     state.circle = h.circle || null;
@@ -627,9 +566,12 @@ function loadFromHistory(idx) {
     state.orgText = h.orgText || "";
     state.categories = h.categories || {};
     state.reportCache = null;
-    drawnItems.clearLayers();
     let shape = null;
-    if (h.shape && h.shape.points && h.shape.points.length >= 2) {
+    if (rental) {
+        rental.bbox=state.bbox;
+        showRental(state.organizations,{});
+        if (h.places>state.organizations.length) rentEl("rent-note").append(" В истории сохранены только первые 100 мест.");
+    } else if (h.shape && h.shape.points && h.shape.points.length >= 2) {
         const latlngs = h.shape.points.map(p => [p.lat, p.lng]);
         const style = { color: "#b07a5a", fillOpacity: 0.15, weight: 2 };
         if (h.shape.type === "polygon") {
@@ -675,18 +617,20 @@ function loadFromHistory(idx) {
 }
 
 function clearHistory() {
+    if (!currentUser) return;
     if (!confirm("Удалить всю историю?")) return;
     localStorage.removeItem(getHistoryKey());
     openProfile();
 }
 
 function deleteHistoryItem(idx, event) {
+    if (!currentUser) return;
     if (event) event.stopPropagation();
     const key = getHistoryKey();
     let history = JSON.parse(localStorage.getItem(key) || "[]");
     if (!history[idx]) return;
     history.splice(idx, 1);
-    localStorage.setItem(key, JSON.stringify(history));
+    try { localStorage.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
     openProfile();
 }
 
@@ -3254,19 +3198,45 @@ async function exportPDF() {
 function showPlans() {
     const dialog = document.getElementById("plans");
     const next = document.getElementById("plan-next");
-    next.textContent = !state.bbox ? "Выбрать адрес" : currentUser ? "Ввести код заказа" : "Войти для разбора";
+    const buyer = document.getElementById("buyer-start");
+    const status = document.getElementById("buyer-status");
+    status.hidden=true;
+    buyer.hidden=!currentUser;
+    buyer.onclick=async()=>{
+        if (!currentUser) { dialog.close(); toggleAuth(); return; }
+        const user=currentUser.id;
+        buyer.disabled=true;
+        status.hidden=false;
+        status.textContent="Проверяем аккаунт…";
+        try {
+            const headers=await atlasAuthHeaders();
+            if (!currentUser?.serverSession && !headers.Authorization) throw Error();
+            const r=await fetch("/api/buyer",{method:"POST",headers,body:"{}"});
+            if (r.status===401) { dialog.close(); toggleAuth(); return; }
+            const data=await safeJson(r);
+            if (!r.ok || !data.buyer || user!==currentUser?.id) throw Error();
+            const id=document.createElement("strong");
+            id.textContent=data.buyer;
+            id.style.userSelect="all";
+            status.replaceChildren("Ваш номер покупателя — ",id,". Передайте его администратору до оплаты вместе с названием тарифа.");
+            buyer.hidden=true;
+        } catch { status.textContent="Не удалось проверить аккаунт. Войдите заново перед оплатой."; }
+        finally { buyer.disabled=false; }
+    };
+    next.textContent = !currentUser ? "Войти для оплаты" : !state.bbox ? "Выбрать адрес" : "Ввести код заказа";
     next.onclick = () => {
         dialog.close();
+        if (!currentUser) return toggleAuth();
         if (!state.bbox) {
             if (isMobile()) closeMobileChat();
             document.getElementById("search-input").focus();
-        } else if (currentUser) openAnalyzeModal("pro");
-        else toggleAuth();
+        } else openAnalyzeModal("pro");
     };
     dialog.showModal();
 }
 
 function openAnalyzeModal(mode) {
+    if (mode === "pro" && !currentUser) return toggleAuth();
     if (!state.bbox) {
         addBotMessage("Нажмите на карту и выберите «Дом».");
         return;
@@ -3299,7 +3269,12 @@ function openAnalyzeModal(mode) {
         voucher.autocomplete='off';
         voucher.setAttribute('aria-label', voucher.placeholder);
         container.appendChild(voucher);
-        p.textContent='Single — €4,99 · Compare — €9,99 · Relocation — €19,99. Радиус до 1,2 км. В течение часа можно задать два вопроса по отчёту. Вводите один код для всех адресов пакета. Изменение адреса или параметров при новом запуске расходует ещё один анализ.';
+        const plans=document.createElement("button");
+        plans.className="plans-link";
+        plans.textContent="Нет кода? Тарифы и оплата ↗";
+        plans.onclick=()=>{closeAnalyzeModal();showPlans();};
+        container.appendChild(plans);
+        p.textContent='Single — €4,99 · Compare — €9,79 · Relocation — €19,49. Радиус до 1,2 км. В течение часа можно задать два вопроса по отчёту. Вводите один код для всех адресов пакета. Изменение адреса или параметров при новом запуске расходует ещё один анализ.';
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
         depthSection.innerHTML = '<h3>Глубина анализа</h3>';
@@ -3681,36 +3656,6 @@ function checkGuestActionAllowed() {
 
 
 
-async function submitNewPassword() {
-    const pw = document.getElementById("new-password-input").value;
-    const confirmPw = document.getElementById("confirm-password-input").value;
-    const errorEl = document.getElementById("reset-password-error");
-
-    if (!pw || pw.length < 6) {
-        errorEl.textContent = "Минимум 6 символов";
-        return;
-    }
-    if (pw !== confirmPw) {
-        errorEl.textContent = "Пароли не совпадают";
-        return;
-    }
-
-    errorEl.textContent = "Сохраняем...";
-    const { error } = await supabaseClient.auth.updateUser({ password: pw });
-
-    if (error) {
-        errorEl.textContent = "Ошибка: " + error.message;
-    } else {
-        errorEl.textContent = "";
-        document.getElementById("reset-password-modal").style.display = "none";
-        addBotMessage("Пароль изменён. Войдите с новым паролем.");
-        toggleAuth(); // Открываем окно входа
-    }
-}
-
-
-
-
 async function sendMessage() {
     if (state.chatBusy) return;
 
@@ -3827,7 +3772,7 @@ function moveChatToMobile() {
 
     if (!mobileBody || !chat) return;
 
-    mobileBody.prepend(document.getElementById("rent"), document.getElementById("actions-panel"));
+    mobileBody.prepend(document.getElementById("rent"), document.getElementById("scores-panel"), document.getElementById("actions-panel"));
 
     if (quick) {
         quick.style.display = quick.style.display === "none" ? "none" : "flex";
@@ -3844,7 +3789,7 @@ function moveChatBackToSidebar() {
 
     if (!sidebarEl || !chat) return;
 
-    sidebarEl.prepend(document.getElementById("rent"));
+    sidebarEl.prepend(document.getElementById("rent"), document.getElementById("scores-panel"));
     document.getElementById("scores-panel").after(document.getElementById("actions-panel"));
     if (quick && mobileBody && mobileBody.contains(quick)) {
         sidebarEl.appendChild(quick);
@@ -3923,7 +3868,7 @@ window.addEventListener("resize", () => {
  */
 function closeOrphanModals() {
     ["auth-modal", "profile-modal", "confirm-modal",
-     "reset-password-modal", "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
+     "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
         const el = document.getElementById(id);
         if (!el) return;
         if (el.style.display === "none" || el.style.display === "") return;
@@ -3939,7 +3884,7 @@ function closeOrphanModals() {
 document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
     ["auth-modal", "profile-modal", "confirm-modal",
-     "reset-password-modal", "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
+     "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
         const el = document.getElementById(id);
         if (el && el.style.display === "flex") el.style.display = "none";
     });
@@ -3966,32 +3911,6 @@ setTimeout(() => {
 }, 100);
 
 
-function togglePasswordVisibility() {
-    var pw = document.getElementById("auth-password");
-    var btn = document.querySelector("#auth-modal .btn-toggle-pw");
-    if (!pw) return;
-    if (pw.type === "password") {
-        pw.type = "text";
-        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
-    } else {
-        pw.type = "password";
-        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
-    }
-}
-
-function toggleNewPasswordVisibility() {
-    var pw = document.getElementById("new-password-input");
-    var btn = document.querySelector("#reset-password-modal .btn-toggle-pw");
-    if (!pw) return;
-    if (pw.type === "password") {
-        pw.type = "text";
-        if (btn) btn.innerHTML = '<span data-icon="eye-off"></span>';
-    } else {
-        pw.type = "password";
-        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
-    }
-}
-
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('input').forEach(function(input) {
         input.setAttribute('autocomplete', 'off');
@@ -4000,44 +3919,3 @@ document.addEventListener('DOMContentLoaded', function() {
         input.setAttribute('spellcheck', 'false');
     });
 });
-
-
-async function forgotPassword() {
-    const email = document.getElementById("auth-email").value.trim();
-    if (!email) {
-        showAuthError("Введите email, затем нажмите «Забыли пароль?»");
-        return;
-    }
-
-    const btn = document.querySelector('[onclick="forgotPassword()"]');
-    if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Отправляем...";
-    }
-
-    try {
-        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.origin + "?reset=1"
-        });
-
-        if (error) {
-            if (error.message.includes("rate limit") || error.status === 429) {
-                showAuthError("Слишком много запросов. Попробуйте через 15 минут.");
-            } else {
-                showAuthError("Ошибка: " + translateError(error.message));
-            }
-        } else {
-            showAuthError("Ссылка отправлена на почту, проверьте папку «Спам».");
-            localStorage.setItem("qp_recovery_pending", "1");
-        }
-    } catch (e) {
-        showAuthError("Ошибка сети. Попробуйте позже.");
-    } finally {
-        if (btn) {
-            btn.disabled = false;
-            btn.textContent = "Забыли пароль?";
-        }
-    }
-}
-
-

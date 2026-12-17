@@ -1,5 +1,5 @@
 import {saveSample,syncVenues,venueKind} from './venue-sync'
-import {claim,metric,deepReport,followUp} from './budget'
+import {buyerReference,claim,metric,deepReport,followUp} from './budget'
 import { nearbyReport, reviewReport, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -775,6 +775,7 @@ export async function handleApi(
   }
 
   // --- auth / plans ---
+  if (path === '/api/buyer' && method === 'POST') return buyerReference(env,(await planStatus(env,req)).user_id)
   if (path === '/api/auth/status') return handleStatus(env, req)
   if (path === '/api/auth/session' && method === 'POST') return handleSession(env, req)
   if (path === '/api/auth/trial' && method === 'POST') return handleTrial(env, req)

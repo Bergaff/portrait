@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Atlas · Проверьте район перед арендой</title>
     <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до трёх адресов по расстоянию до работы.">
-    <link rel="shortcut icon" type="image/png" href="/favicon.png">
-    <link rel="stylesheet" href="/css/style.css?v=39">
-    <link rel="stylesheet" href="/css/theme-print.css?v=39">
+    <link rel="icon" type="image/svg+xml" sizes="any" href="/atlas.svg">
+    <link rel="stylesheet" href="/css/style.css?v=40">
+    <link rel="stylesheet" href="/css/theme-print.css?v=40">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -35,8 +35,6 @@
                      иконка помогает узнать их с одного взгляда. -->
                 <button class="nav-btn" id="rail-prices" data-label="Тарифы" title="Тарифы" aria-label="Тарифы" onclick="showPlans()"><span aria-hidden="true">€</span></button>
                 <button class="nav-btn" id="rail-districts" data-label="Кварталы" data-icon="layers" title="Кварталы рядом" aria-label="Кварталы рядом" onclick="openDistricts()"></button>
-                <button class="nav-btn" id="rail-changes" data-label="Изменения" data-icon="clock" title="Что изменилось в районе" aria-label="Что изменилось" onclick="openChanges()"></button>
-                <button class="nav-btn" id="rail-watch" data-label="Мои зоны" data-icon="bell" title="Мои зоны и дайджест" aria-label="Мои зоны и дайджест" onclick="openWatchlist()"></button>
             </nav>
 
             <div class="header-right">
@@ -135,7 +133,7 @@
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-pro" class="plan-details" hidden>Single — €4,99 за адрес. Compare — €9,99 за три, Relocation — €19,99 за семь. В разбор входят рейтинги мест на Google Maps и два вопроса по отчёту в течение часа. В режиме «Обзор отзывов» добавим сводку без имён и фото, если отзывы доступны. Для запуска нужны вход и код заказа.</p>
+                    <p id="details-pro" class="plan-details" hidden>Single — €4,99 за адрес. Compare — €9,79 за три, Relocation — €19,49 за семь. В разбор входят рейтинги мест на Google Maps и два вопроса по отчёту в течение часа. В режиме «Обзор отзывов» добавим сводку без имён и фото, если отзывы доступны. Для запуска нужны вход и код заказа.</p>
 
                     <button id="report-btn" class="btn-outline" style="display:none;" onclick="generateReport()">
                         <span data-icon="pdf" id="report-icon"></span> Полный отчёт
@@ -148,7 +146,6 @@
                     <button class="btn-chip" onclick="askQuick('Какие есть возможные источники шума?')">Шум</button>
                     <button class="btn-chip" onclick="askQuick('Подходит для семьи?')">Для семьи?</button>
                     <button class="btn-chip" onclick="askQuick('Чего не хватает?')">Чего нет?</button>
-                    <button class="btn-chip" onclick="openChanges()">Что изменилось?</button>
                 </div>
 
                 <!-- AI Чат -->
@@ -182,9 +179,9 @@
             <table>
                 <thead><tr><th scope="col">Тариф</th><th>Explorer</th><th>Single</th><th>Compare</th><th>Relocation</th></tr></thead>
                 <tbody>
-                    <tr><th>Цена</th><td>Бесплатно</td><td>€4,99</td><td><strong>€9,99</strong></td><td>€19,99</td></tr>
+                    <tr><th>Цена</th><td>Бесплатно</td><td>€4,99</td><td><strong>€9,79</strong></td><td>€19,49</td></tr>
                     <tr><th>Анализов</th><td>Базовые</td><td>1</td><td>3</td><td>7</td></tr>
-                    <tr><th>Цена за анализ</th><td>—</td><td>€4,99</td><td>€3,33</td><td>€2,86</td></tr>
+                    <tr><th>Цена за анализ</th><td>—</td><td>€4,99</td><td>€3,26</td><td>€2,78</td></tr>
                     <tr><th>Анализ отзывов</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
                     <tr><th>Сравнение квартир</th><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
                     <tr><th>Вопросов AI</th><td>—</td><td>2</td><td>6</td><td>14</td></tr>
@@ -193,16 +190,17 @@
             </table>
         </div>
         <p>В каждом платном отчёте доступны два вопроса в течение часа. Сводка отзывов зависит от наличия данных.</p>
-        <p>Для платного разбора войдите и введите код заказа. Один код действует для всех адресов пакета в одном аккаунте. Оплата пока подтверждается вручную.</p>
+        <p>Перед оплатой войдите в аккаунт. Оплату подтверждаем вручную. Код пакета работает только в аккаунте покупателя.</p>
+        <p id="buyer-status" role="status" hidden></p>
+        <button class="btn-outline" id="buyer-start" hidden>Получить номер покупателя</button>
         <button class="btn-primary" id="plan-next"></button>
     </dialog>
-    <!-- Auth Modal: три входа через сервер, почта остаётся отдельной вкладкой -->
     <div id="auth-modal" style="display:none;">
         <div class="modal-bg" onclick="toggleAuth()"></div>
         <div class="modal-box">
             <button class="modal-close" onclick="toggleAuth()">×</button>
             <h2>Вход</h2>
-            <p class="modal-sub">Аккаунт нужен для истории анализов, зон и отчётов. Сами данные района видны и без входа.</p>
+            <p class="modal-sub">Войдите для оплаты и доступа к истории анализов. Бесплатный обзор доступен без входа.</p>
 
             <div class="auth-providers" id="auth-providers">
                 <button class="btn-social" id="auth-telegram" onclick="loginTelegram()">
@@ -217,32 +215,12 @@
                 <button class="btn-social" id="auth-x" onclick="socialLogin('x')">
                     <svg class="social-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.9 2h3.4l-7.5 8.6L23.6 22h-6.9l-5.4-7-6.2 7H1.7l8-9.2L1.3 2h7.1l4.9 6.4zM17.7 20h1.9L7.4 3.9H5.3z"/></svg><span class="social-text">X (Twitter)</span>
                 </button>
-                <button class="btn-social" id="auth-mailru" style="display:none" onclick="loginOAuth('mailru')">
-                    <span class="social-mark">@</span>
-                    <span class="social-text">Mail.ru</span>
-                    <span class="social-note" id="auth-mailru-note">почта на Mail.ru</span>
-                </button>
             </div>
 
             <div id="telegram-slot" class="telegram-slot" style="display:none;"></div>
 
-            <div class="divider"><span>или по почте</span></div>
-            <div id="auth-email-block">
-                <input type="email" id="auth-email" placeholder="Email" class="auth-input">
-                <div class="password-wrapper">
-                    <input type="password" id="auth-password" placeholder="Пароль" class="auth-input" autocomplete="new-password">
-                    <button type="button" class="btn-toggle-pw" onclick="togglePasswordVisibility()" title="Показать/скрыть пароль" aria-label="Показать пароль"><span data-icon="eye"></span></button>
-                </div>
-                <div id="auth-error"></div>
-                <div class="auth-links">
-                    <button class="btn-link" onclick="forgotPassword()">Забыли пароль?</button>
-                    <a class="btn-link" href="/terms.html">Условия</a>
-                </div>
-                <div class="modal-actions auth-buttons">
-                    <button class="btn-primary" onclick="emailSignIn()">Войти</button>
-                    <button class="btn-outline" onclick="emailSignUp()">Регистрация</button>
-                </div>
-            </div>
+            <div id="auth-error" role="alert"></div>
+            <a class="btn-link" href="/terms.html">Условия использования</a>
         </div>
     </div>
 
@@ -266,24 +244,6 @@
                 <button class="btn-primary" onclick="doSignOut()">Да, выйти</button>
                 <button class="btn-outline" onclick="closeConfirm()">Отмена</button>
             </div>
-        </div>
-    </div>
-
-    <!-- Reset Password Modal -->
-    <div id="reset-password-modal" style="display:none;">
-        <div class="modal-bg"></div>
-        <div class="modal-box">
-            <h2>Смена пароля</h2>
-            <p>Придумайте новый пароль для входа</p>
-            <div class="password-wrapper">
-                <input type="password" id="new-password-input" placeholder="Новый пароль" class="auth-input" autocomplete="new-password">
-                <button type="button" class="btn-toggle-pw" onclick="toggleNewPasswordVisibility()" title="Показать/скрыть пароль" aria-label="Показать пароль"><span data-icon="eye"></span></button>
-            </div>
-            <div class="password-wrapper">
-                <input type="password" id="confirm-password-input" placeholder="Повторите пароль" class="auth-input" autocomplete="new-password">
-            </div>
-            <div id="reset-password-error" style="color:var(--destructive);font-size:12px;min-height:18px;margin-bottom:4px;"></div>
-            <button class="btn-primary" onclick="submitNewPassword()">Сохранить</button>
         </div>
     </div>
 
@@ -357,8 +317,8 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=39"></script>
-<script src="/js/rent.js?v=39"></script>
+<script src="/js/app.js?v=40"></script>
+<script src="/js/rent.js?v=40"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>
