@@ -486,7 +486,7 @@ function openProfile() {
     }
     if(currentUser.serverSession && currentUser.app_metadata?.provider==="telegram") {
         const tg=document.createElement("p");
-        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Тариф «Админ» · до 7 разборов в сутки":"");
+        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Тариф «Админ» · 7 разборов в сутки на всех администраторов":"");
         container.appendChild(tg);
     }
     const history = JSON.parse(window.cpData.getItem(getHistoryKey()) || "[]");

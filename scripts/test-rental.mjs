@@ -265,22 +265,36 @@ env.TELEGRAM_BOT_TOKEN='123456:mock'
 env.ADMIN_TELEGRAM_ID='778899'
 const origin='https://atlas.test'
 const tgCall=(path,init)=>worker.fetch(new Request(origin+'/api/'+path,init),env,{waitUntil(){}})
-const fields={auth_date:String(Math.floor(Date.now()/1000)),id:'778899'}
+async function telegramSession(id){
+const fields={auth_date:String(Math.floor(Date.now()/1000)),id}
 const hash=createHmac('sha256',createHash('sha256').update(env.TELEGRAM_BOT_TOKEN).digest())
   .update('auth_date='+fields.auth_date+'\nid='+fields.id).digest('hex')
 const signed=new URLSearchParams({...fields,hash})
 const login=await tgCall('auth/telegram/callback',{method:'POST',headers:{origin},body:signed})
 assert.equal(login.status,302)
-const cookie=login.headers.get('set-cookie').split(';')[0]
-const me=async()=> (await tgCall('auth/me',{headers:{cookie}})).json()
+return login.headers.get('set-cookie').split(';')[0]
+}
+const fields={id:'778899'}
+const cookie=await telegramSession(fields.id)
+const secondCookie=await telegramSession('778890')
+const me=async(session=cookie)=> (await tgCall('auth/me',{headers:{cookie:session}})).json()
 assert.equal((await me()).can_test_reports,true)
+assert.equal((await me(secondCookie)).can_test_reports,false)
+for(const list of ['778890,778899','778899; 778890','778890 778899','778890\n778899']){
+  env.ADMIN_TELEGRAM_ID=list
+  assert.equal((await me()).can_test_reports,true)
+  assert.equal((await me(secondCookie)).can_test_reports,true)
+}
+env.ADMIN_TELEGRAM_ID='7788990,telegram_778899,0778899'
+assert.equal((await me()).can_test_reports,false)
+env.ADMIN_TELEGRAM_ID='778890,778899'
 const testRun=(radius,site=origin)=>tgCall('scrape/start',{method:'POST',headers:{origin:site,cookie,'content-type':'application/json'},
  body:JSON.stringify({...area,test:true,circle:{...area.circle,radius}})})
 assert.equal((await testRun(810,'https://other.invalid')).status,403)
 env.ADMIN_TELEGRAM_ID='778890'
 assert.equal((await testRun(810)).status,403)
 assert.equal((await me()).can_test_reports,false)
-env.ADMIN_TELEGRAM_ID=fields.id
+env.ADMIN_TELEGRAM_ID='778890,778899'
 assert.equal((await admin({...config,enabled:0,daily:100})).status,200)
 assert.equal((await admin({...confirmed,ref:'disabled-sales'})).status,409)
 const parallel=await Promise.all([testRun(810),testRun(810)])
@@ -293,7 +307,7 @@ assert.equal((await (await testRun(810)).json()).run_id,first.run_id)
 assert.equal((await (await testRun(810)).json()).questions_left,9)
 env.ADMIN_TELEGRAM_ID='778890'
 assert.equal((await testRun(820)).status,403)
-env.ADMIN_TELEGRAM_ID=fields.id
+env.ADMIN_TELEGRAM_ID='778890,778899'
 assert.equal((await admin({...config,enabled:2,daily:100})).status,200)
 for(const radius of [820,830,840,850,860,870]) assert.equal((await testRun(radius)).status,200)
 assert.equal((await testRun(880)).status,409)

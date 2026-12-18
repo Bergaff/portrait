@@ -332,8 +332,8 @@ export async function oauthCallback(env: Env, provider: Provider, url: URL): Pro
 }
 
 export async function canTestReports(env:Env,req:Request,user:string) {
-  const id=env.ADMIN_TELEGRAM_ID?.trim()
-  if(!env.SUPABASE_SERVICE_KEY || !id || !/^[1-9]\d{0,18}$/.test(id) || user!=='telegram_'+id) return false
+  const ids=env.ADMIN_TELEGRAM_ID?.split(/[,;\s]+/)
+  if(!env.SUPABASE_SERVICE_KEY || !ids?.some(id=>/^[1-9]\d{0,18}$/.test(id) && user==='telegram_'+id)) return false
   const claims=await verifyToken(env,readSessionToken(req))
   return claims?.telegramLogin===true && claims.sub===user
 }
