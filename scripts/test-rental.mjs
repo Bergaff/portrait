@@ -111,6 +111,17 @@ assert.equal((await post('buyer',{})).status,401)
 const {buyer}=await (await post('buyer',{},token)).json()
 assert.match(buyer,/^[a-f0-9]{20}$/)
 const confirmed={buyer,action:'issue',ref:'op-001',confirmed:true}
+const browserAdmin=(action,cookie='',origin='https://atlas.test')=>worker.fetch(new Request('https://atlas.test/api/admin',{
+  method:action==='session'?'GET':'POST',headers:{origin,cookie,'X-CP-Admin':action,...(action==='login'?{authorization:'Bearer '+env.ADMIN_TOKEN}:{})}
+}),env,{waitUntil(){}})
+const adminLogin=await browserAdmin('login')
+const session=adminLogin.headers.get('set-cookie')
+assert(session.includes('HttpOnly') && session.includes('SameSite=Strict') && !session.includes(env.ADMIN_TOKEN))
+const adminCookie=session.split(';')[0]
+assert.equal((await browserAdmin('session',adminCookie)).status,200)
+assert.equal((await browserAdmin('session',adminCookie,'https://other.invalid')).status,401)
+assert.equal((await browserAdmin('logout',adminCookie)).status,200)
+assert.equal((await browserAdmin('session',adminCookie)).status,401)
 const admin=body=>post('admin',body,env.ADMIN_TOKEN)
 assert.equal((await post('admin',config,token)).status,401)
 assert.equal((await admin(confirmed)).status,409)

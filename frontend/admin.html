@@ -8,7 +8,7 @@
 </style>
 <header>CITY PORTRAIT <small>Управление · USD · UTC</small></header>
 <p id="notice" role="alert"></p>
-<section id="login"><h2>Вход в управление</h2><form id="auth"><input type="password" id="key" autocomplete="off" placeholder="Ключ администратора" aria-label="Ключ администратора" required><button>Войти</button></form></section>
+<section id="login"><h2>Вход в управление</h2><p>Сеанс действует 8 часов. На общем устройстве нажмите «Выйти» после работы.</p><form id="auth"><input type="password" id="key" autocomplete="off" placeholder="Ключ администратора" aria-label="Ключ администратора" required><button>Войти</button></form></section>
 <main hidden id="panel">
 <div class="row"><h1>Обзор за 30 дней</h1><div><button id="refresh" class="secondary">Обновить</button> <button id="logout" class="secondary">Выйти</button></div></div>
 <div id="cards"></div>
@@ -47,10 +47,13 @@
 </main>
 <script>
 const el=id=>document.getElementById(id)
-let secret='',stats
+let stats
 const usd=c=>'$'+(c/100).toFixed(2)
-async function request(data){
- const res=await fetch('/api/admin',{method:data?'POST':'GET',headers:{Authorization:'Bearer '+secret,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,cache:'no-store',redirect:'error'})
+async function request(data,action='session',secret=''){
+ const headers={'X-CP-Admin':action,'Content-Type':'application/json'}
+ if(secret) headers.Authorization='Bearer '+secret
+ const res=await fetch('/api/admin',{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined,cache:'no-store',redirect:'error'})
+ if(res.status===401){el('panel').hidden=true;el('login').hidden=false;stats=null;el('code').textContent=''}
  const value=await res.json()
  if(!res.ok) throw Error(value.error||'Ошибка доступа')
  return value
@@ -114,9 +117,10 @@ function bind(id,event,fn){
    finally{btn.disabled=false;if(stats){calculate();el('issue').disabled=stats.config.enabled!==1||!stats.ready}}
  })
 }
-bind('auth','submit',async()=>{secret=el('key').value;el('key').value='';await refresh()})
+bind('auth','submit',async()=>{const key=el('key').value;el('key').value='';await request({},'login',key);await refresh()})
 bind('refresh','click',refresh)
-el('logout').onclick=()=>location.reload()
+bind('logout','click',async()=>{await request({},'logout');location.reload()})
+refresh().catch(err=>{if(err.message!=='Войдите в админку') el('notice').textContent=err.message})
 el('settings').oninput=calculate
 el('plan').onchange=()=>{el('paid').checked=false;calculate()}
 bind('settings','submit',async()=>{

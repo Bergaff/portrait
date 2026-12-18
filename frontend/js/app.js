@@ -1841,7 +1841,7 @@ function renderApifyMarkers() {
     state.organizations.forEach(o => {
         if (!isInsideDrawn(o.lat, o.lon)) return;
         if (state.activeFilter && state.activeFilter !== "Разнообразие") {
-            if (!(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
+            if (o.category_ui ? o.category_ui!==state.activeFilter : !(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
         }
         /* Один тон на все точки: смысл несёт заливка, а не «радуга рейтингов».
            Закрытые заведения и текущая точка области отличаются рамкой. */
@@ -1961,9 +1961,18 @@ const CHART_TONES = ["#c08a63", "#a9795a", "#d3a17a", "#b98a6e", "#9d7156",
     "#c9a184", "#a67c5c", "#8f6a52", "#d0b39a", "#a89484"];
 
 function toggleFilter(c) {
-    state.activeFilter = state.activeFilter === c ? null : c;
-    renderFilteredMarkers();
-    showScores(state.scores);
+    state.activeFilter = c==="Разнообразие" ? null : c;
+    document.querySelectorAll(".metric-row").forEach(row=>{
+        const active=row.dataset.category===state.activeFilter;
+        row.classList.toggle("active",active);
+        row.setAttribute("aria-pressed",String(active));
+    });
+    if (state.heatLayer) {
+        if(state.activeFilter) map.removeLayer(state.heatLayer);
+        else if(!map.hasLayer(state.heatLayer)) state.heatLayer.addTo(map);
+    }
+    if(state.scrapedData?.length) renderApifyMarkers();
+    else renderFilteredMarkers();
 }
 
 function getAmenityCategoryName(amenity) {
@@ -1982,7 +1991,7 @@ function renderFilteredMarkers() {
         const poiCategory = getAmenityCategoryName(o.amenity);
 
         if (state.activeFilter && state.activeFilter !== "Разнообразие") {
-            if (!(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
+            if (o.category_ui ? o.category_ui!==state.activeFilter : !(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
         }
 
         let name = o.name || o.amenity || "";
@@ -2315,18 +2324,30 @@ function showScores(s) {
         { label: "Образование", value: s.education }, { label: "Досуг", value: s.entertainment },
         { label: "Разнообразие", value: s.diversity }
     ];
-    html += '<div class="score-card"><div class="score-label">Метрики</div><div class="metrics-grid">';
+    html += '<div class="score-card"><div class="score-label">Метрики</div><p class="metric-hint">Один клик выделяет категорию на карте. Двойной клик возвращает все категории.</p><div class="metrics-grid">';
     metrics.forEach(m => {
+        const score=Number.isFinite(m.value) ? m.value : null;
         const color = m.value >= 60 ? "var(--success)" : m.value >= 30 ? "var(--warning)" : "var(--destructive)";
         const active = state.activeFilter === m.label ? "active" : "";
-        html += '<div class="metric-row ' + active + '" onclick="toggleFilter(\'' + m.label + '\')">';
+        html += '<div role="button" tabindex="0" data-category="'+m.label+'" aria-pressed="'+!!active+'" class="metric-row '+active+'">';
+
         html += '<span class="metric-dot" style="background:' + (CAT_COLORS[m.label] || "#b07a5a") + '"></span>';
         html += '<span class="metric-label">' + m.label + '</span>';
-        html += '<div class="metric-bar-bg"><div class="metric-bar-fill" style="width:' + m.value + '%;background:' + color + '"></div></div>';
-        html += '<span class="metric-value">' + m.value + '</span></div>';
+        html += '<div class="metric-bar-bg"><div class="metric-bar-fill" style="width:' + (score ?? 0) + '%;background:' + color + '"></div></div>';
+        html += '<span class="metric-value">' + (score ?? '—') + '</span></div>';
     });
     html += '</div></div>';
     panel.innerHTML = html;
+    panel.querySelectorAll(".metric-row").forEach(row=>{
+        row.onclick=e=>toggleFilter(e.detail>=2 ? null : row.dataset.category);
+        row.ondblclick=()=>toggleFilter(null);
+        row.onkeydown=e=>{
+            if(["Enter"," ","Escape"].includes(e.key)) {
+                e.preventDefault();
+                toggleFilter(e.key==="Escape"||state.activeFilter===row.dataset.category ? null : row.dataset.category);
+            }
+        };
+    });
     renderAlertsInScores();
 }
 
@@ -3237,6 +3258,7 @@ async function runFreeAnalysis(categories) {
         state.activeFilter = null;
         applyFreshness(data);
         if (state.heatLayer) map.removeLayer(state.heatLayer);
+        state.heatLayer=null;
         const filtered = data.organizations.filter(o => isInsideDrawn(o.lat, o.lon));
         if (rental?.bbox === requestedArea) {
             const tags = [...needs["Транспорт"],...needs["Парки"]];
@@ -3502,9 +3524,41 @@ function checkGuestActionAllowed() {
 
 function showDistrictAnswer(d,area) {
     if (area!==state.bbox) return;
-    const value = rental?.rows?.[d.row];
-    const prefix = value ? d.row + (value==="—" ? " · нет данных" : " · мест и расстояние до ближайшего: "+value) + "\n" : "";
-    addBotMessage(prefix + (d.answer || "Пустой ответ"));
+    const answer=d.answer || "Пустой ответ";
+    if(!d.row || !rental?.nearby) return addBotMessage(answer);
+    const groups={...needs,"Школы":["school"],"Детские сады":["kindergarten","preschool"],
+        "Кафе и рестораны":["restaurant","cafe","fast_food"],"Парковка":["parking","parking_entrance"]};
+    const places=tags=>rental.nearby.filter(p=>tags.some(tag=>p.types?.includes(tag)||p.amenity===tag));
+    const radius="в радиусе "+rental.radius+" м";
+    const clean=t=>String(t||"").replace(/[\n\r*]/g," ").trim();
+    function label(p) {
+        const name=clean(p.name);
+        return (name && name!=="Без названия" ? name : clean(p.address)||"Название не указано")+
+            " — "+p.meters+" м"+(Number(p.rating)>0?" · ★ "+Number(p.rating):"");
+    }
+    const facts=[];
+    if(["Обзор","Жители","Пробелы"].includes(d.row)) {
+        const missing=[];
+        for(const [key,tags] of Object.entries(needs)) {
+            const found=places(tags);
+            if(!found.length) missing.push(key.toLowerCase());
+            else if(d.row!=="Пробелы") facts.push(key+" · "+label(found[0]));
+        }
+        if(missing.length) facts.push("Нет данных по категориям: "+missing.join(", ")+".");
+        else if(d.row==="Пробелы") facts.push("В выборке есть места всех шести основных категорий.");
+        facts.unshift("**Что видно по карте "+radius+"**");
+    } else if(groups[d.row]) {
+        const found=places(groups[d.row]);
+        facts.push("**"+d.row+"** · "+radius);
+        if(found.length) {
+            facts.push("Найдено: "+found.length+". Расстояния по прямой от дома.");
+            facts.push(...found.slice(0,5).map(label));
+            if(found.length>5) facts.push("Показаны пять ближайших мест.");
+        } else facts.push("В выборке нет таких мест. Это не исключает их наличия рядом.");
+        if(d.row==="Школы" && !found.length && places(groups["Детские сады"]).length)
+            facts.push("В общей строке образования учтены детские сады. Ближайший — "+label(places(groups["Детские сады"])[0])+".");
+    }
+    addBotMessage([...facts,answer].join("\n"));
 }
 
 async function sendMessage() {

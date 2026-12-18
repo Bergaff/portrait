@@ -42,6 +42,13 @@ function resetAnalysis() {
     ensureChatIntro();
 }
 rentEl("new-analysis").onclick = clearDrawnArea;
+const desktopLayout = matchMedia("(min-width:921px)");
+function placeResetButton() {
+    const host=desktopLayout.matches ? document.querySelector("#rent .rent-label") : rentEl("map-actions");
+    host.append(rentEl("new-analysis"));
+}
+desktopLayout.addEventListener("change",placeResetButton);
+placeResetButton();
 
 function selectRental(lat,lon,name) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
@@ -115,6 +122,9 @@ function showRental(places,data) {
         rentEl("rent-note").prepend(name, document.createElement("br"));
     }
     rental.rows = rows;
+    rental.nearby = places.filter(p=>p.status!=="CLOSED_PERMANENTLY" && Number.isFinite(p.lat) && Number.isFinite(p.lon))
+        .map(p=>({...p,meters:Math.round(rental.center.distanceTo([p.lat,p.lon]))}))
+        .filter(p=>p.meters<=rental.radius).sort((a,b)=>a.meters-b.meters);
     updateChatInputState();
     const save = rentEl("rent-save");
     save.hidden = !comparisonLimit();

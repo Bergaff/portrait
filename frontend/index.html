@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=47">
-    <link rel="stylesheet" href="/css/theme-print.css?v=47">
+    <link rel="stylesheet" href="/css/style.css?v=48">
+    <link rel="stylesheet" href="/css/theme-print.css?v=48">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -50,6 +50,7 @@
                 <form class="search-box" role="search" autocomplete="off" onsubmit="return false">
                     <span class="search-icon" data-icon="search"></span>
                     <input type="search" id="search-input" aria-label="Адрес квартиры" placeholder="Город, улица или дом" class="search-input" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" data-1p-ignore data-lpignore="true" data-bwignore>
+                    <button id="clear-search" type="button" aria-label="Очистить поиск">×</button>
                     <div id="search-results"></div>
                 </form>
                 <button id="theme-toggle" onclick="toggleTheme()" title="Тема" aria-label="Тема">
@@ -115,7 +116,7 @@
             <!-- Правая панель -->
             <aside id="sidebar">
                 <section id="rent" aria-label="Обзор для арендатора">
-                    <div class="rent-label">ПЕРЕД АРЕНДОЙ</div>
+                    <div class="rent-label"><span>ПЕРЕД АРЕНДОЙ</span></div>
                     <h2 id="rent-title">Что рядом с домом?</h2>
                     <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — выберите радиус и нажмите «Обзор района», чтобы найти магазины, остановки, аптеки и парки.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой.<br><br><b>Обзор — бесплатно.</b> Разбор с рейтингами и сводкой доступных отзывов — <b>от €4,99 за один разбор.</b></p>
                     <button class="plans-link" onclick="showPlans()">Все тарифы и сравнение цен ↗</button>
@@ -367,10 +368,10 @@
     <button id="cp-save">Сохранить выбор</button>
     <a target="_blank" href="/cookies.html" rel="noopener">О cookies</a>
 </dialog>
-<script src="/js/preferences.js?v=47"></script>
-<script src="/js/app.js?v=47"></script>
-<script src="/js/rent.js?v=47"></script>
-<script src="/js/search.js?v=47"></script>
+<script src="/js/preferences.js?v=48"></script>
+<script src="/js/app.js?v=48"></script>
+<script src="/js/rent.js?v=48"></script>
+<script src="/js/search.js?v=48"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

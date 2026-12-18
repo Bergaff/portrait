@@ -43,10 +43,38 @@ export async function metric(env:Env, field:'previews'|'blocked'|'reports') {
 }
 
 export async function admin(req:Request,env:Env) {
-  if (!env.ADMIN_TOKEN || env.ADMIN_TOKEN.length<32 ||
-      req.headers.get('authorization')!=='Bearer '+env.ADMIN_TOKEN) return fail(401,'Нет доступа')
+  const token=env.ADMIN_TOKEN
+  if(!token || token.length<32) return fail(401,'Нет доступа')
   const db=env.LEDGER
   if(!db) return fail(503,'Подключите D1 LEDGER и примените миграции')
+  const auth=req.headers.get('authorization')
+  const action=req.headers.get('x-cp-admin')
+  // Keep the existing bearer API independent of browser sessions.
+  if(action || !auth){
+    const origin=new URL(req.url).origin
+    if(!action || (req.method!=='GET' && req.headers.get('origin')!==origin) ||
+       (req.headers.has('origin') && req.headers.get('origin')!==origin) ||
+       (req.headers.has('sec-fetch-site') && req.headers.get('sec-fetch-site')!=='same-origin'))
+      return fail(401,'Нет доступа')
+    const cookie='__Host-cp_admin'
+    const attrs='; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='
+    const raw=req.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
+    const key=raw && /^[a-f0-9-]{36}$/.test(raw)?await digest(token+':admin:'+raw):null
+    if(action==='login' && req.method==='POST'){
+      if(auth!=='Bearer '+token) return fail(401,'Проверьте ключ администратора')
+      const id=crypto.randomUUID()
+      await db.prepare('CREATE TABLE IF NOT EXISTS admin_sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)').run()
+      await db.prepare('DELETE FROM admin_sessions WHERE expires<=unixepoch() OR id=?').bind(key).run()
+      await db.prepare('INSERT INTO admin_sessions VALUES (?,unixepoch()+28800)').bind(await digest(token+':admin:'+id)).run()
+      return json({ok:true},{headers:{'set-cookie':cookie+'='+id+attrs+'28800'}})
+    }
+    if(action==='logout' && req.method==='POST'){
+      if(key) await db.prepare('DELETE FROM admin_sessions WHERE id=?').bind(key).run()
+      return json({ok:true},{headers:{'set-cookie':cookie+'='+attrs+'0'}})
+    }
+    if(action!=='session'||!key||!await db.prepare('SELECT 1 FROM admin_sessions WHERE id=? AND expires>unixepoch()').bind(key).first())
+      return fail(401,'Войдите в админку')
+  } else if(auth!=='Bearer '+token) return fail(401,'Нет доступа')
   const config=await db.prepare('SELECT * FROM limits_config WHERE id=1').first<Settings>()
   if(!config) return fail(503,'Не найдены настройки бюджета')
   if(req.method==='GET'){

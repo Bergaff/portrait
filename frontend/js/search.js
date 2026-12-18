@@ -150,6 +150,12 @@
         if(submit) return remote();
         timer=setTimeout(remote,450);
     }
+    document.getElementById("clear-search").onclick=()=>{
+        cancel();
+        input.value="";
+        input.focus();
+        search();
+    };
     input.maxLength=160;
     input.onfocus=()=>{box.classList.add("search-open"); if(!input.value) search();};
     input.oninput=()=>search();

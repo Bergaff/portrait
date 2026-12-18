@@ -471,9 +471,12 @@ async function handleChat(env: Env, req: Request): Promise<Response> {
   if(!await rateLimit(env,req,'chat',60,3600)) return respond('Лимит вопросов исчерпан. Попробуйте позже.')
   const intent=typeof question==='string' && topicFor(question.trim())
   if(!intent) return respond('Обсуждаю только выбранный район. Спросите про шум, транспорт, магазины, парки, школы или просмотр квартиры.')
+  if(intent.row==='Жители') return json({answer:intent.tip,row:intent.row,response:intent.tip})
   if(typeof body?.run_id==='string' && /^[a-f0-9-]{36}$/.test(body.run_id)){
     const account=await planStatus(env,req)
-    return respond(await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id)) ||
+    const reply=await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id))
+    if(reply) return json({answer:reply,response:reply,row:intent.row})
+    return respond(
       'Проверьте доступ к отчёту. На один разбор доступны два вопроса в течение часа.')
   }
   // Overview mode never invokes a model. The client adds the matching distance row.
