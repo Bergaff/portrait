@@ -49,6 +49,7 @@ function inlineAssets(): { fetch(req: Request): Promise<Response> } {
       const url = new URL(req.url)
       let path = decodeURIComponent(url.pathname)
       if (path === '/' || path === '') path = '/index.html'
+      if (path === '/admin' || path === '/admin/') path = '/admin.html'
       const key = path.replace(/^\//, '')
       const asset = INLINE_ASSETS[key] || INLINE_ASSETS[path]
       if (asset) {

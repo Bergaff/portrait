@@ -19,6 +19,7 @@
  * анализ области и сетка продолжают работать.
  */
 
+import { mapFeatures } from './osm'
 import type { Env } from './env'
 import type { BBox } from './geo'
 
@@ -47,12 +48,12 @@ export type BoundaryResult = {
 
 const CACHE_TTL_SEC = 30 * 24 * 60 * 60
 const MAX_ITEMS = 400
-const DEFAULT_ENDPOINT = 'https://overpass-api.de/api/interpreter'
+
 
 /** Ключ кеша по грубой сетке координат: границы города не зависят от точности до метра. */
 function cacheKey(bbox: BBox): string {
   const round = (n: number) => Math.round(n * 100) / 100
-  return `bounds:${round(bbox.south)},${round(bbox.west)},${round(bbox.north)},${round(bbox.east)}`
+  return `bounds:v2:${round(bbox.south)},${round(bbox.west)},${round(bbox.north)},${round(bbox.east)}`
 }
 
 function bboxAreaKm2(bbox: BBox): number {
@@ -93,8 +94,8 @@ function kindFor(level: number, tags: Record<string, string>): BoundaryKind | nu
   if (level === 8) return 'district'
   if (level === 9) return 'microdistrict'
   if (level === 10) return 'quarter'
-  if (tags.place === 'suburb') return 'district'
-  if (tags.place === 'neighbourhood' || tags.place === 'quarter' || tags.place === 'borough') return 'quarter'
+  if (['suburb','borough','district'].includes(tags.place)) return 'district'
+  if (tags.place === 'neighbourhood' || tags.place === 'quarter' || tags.place === 'city_block') return 'quarter'
   return null
 }
 
@@ -104,12 +105,12 @@ function kindFor(level: number, tags: Record<string, string>): BoundaryKind | nu
  */
 function buildQuery(bbox: BBox): string {
   const b = `${bbox.south},${bbox.west},${bbox.north},${bbox.east}`
-  return `[out:json][timeout:25];
+  return `[out:json][timeout:5];
 (
   relation["boundary"="administrative"]["admin_level"~"^(8|9|10)$"](${b});
   way["boundary"="administrative"]["admin_level"~"^(8|9|10)$"](${b});
-  relation["place"~"^(suburb|neighbourhood|quarter|borough)$"](${b});
-  way["place"~"^(suburb|neighbourhood|quarter|borough)$"](${b});
+  relation["place"~"^(suburb|neighbourhood|quarter|borough|city_block|district)$"](${b});
+  way["place"~"^(suburb|neighbourhood|quarter|borough|city_block|district)$"](${b});
 );
 out tags geom;`
 }
@@ -148,23 +149,10 @@ function ringsOf(el: OverpassElement): number[][][] {
 }
 
 async function fetchFromOverpass(env: Env, bbox: BBox): Promise<BoundaryItem[] | null> {
-  const endpoint = (env.OVERPASS_URL || DEFAULT_ENDPOINT).trim()
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/x-www-form-urlencoded',
-      /* Overpass просит представиться: так его админам видно, кто грузит. */
-      'user-agent': 'Atlas/2 x (district boundaries; contact: tech@tim2030.by)',
-    },
-    body: 'data=' + encodeURIComponent(buildQuery(bbox)),
-    signal: AbortSignal.timeout(30000),
-  })
-  if (!res.ok) return null
-  const data = (await res.json()) as { elements?: OverpassElement[] }
-  if (!Array.isArray(data.elements)) return null
-
+  const elements=await mapFeatures<OverpassElement>(buildQuery(bbox),env.OVERPASS_URL)
+  if(!elements) return null
   const items: BoundaryItem[] = []
-  for (const el of data.elements) {
+  for (const el of elements) {
     const tags = el.tags || {}
     const name = (tags['name:ru'] || tags.name || '').trim()
     if (!name) continue
@@ -202,7 +190,7 @@ export async function loadBoundaries(env: Env, bbox: BBox): Promise<BoundaryResu
     const cached = await env.PORTRAIT_KV.get(key)
     if (cached) {
       const parsed = JSON.parse(cached) as { as_of: number; items: BoundaryItem[] }
-      return { available: true, source: 'cache', as_of: parsed.as_of, items: parsed.items }
+      return { available: parsed.items.length>0, source: 'cache', as_of: parsed.as_of, items: parsed.items }
     }
   } catch {
     /* Кеш не обязателен: без него просто спросим Overpass. */
@@ -221,7 +209,6 @@ export async function loadBoundaries(env: Env, bbox: BBox): Promise<BoundaryResu
       source: 'none',
       as_of: null,
       items: [],
-      note: 'Границы районов сейчас недоступны: OpenStreetMap не ответил. Сетка кварталов считается по данным области.',
     }
   }
 
@@ -229,7 +216,7 @@ export async function loadBoundaries(env: Env, bbox: BBox): Promise<BoundaryResu
      (например, за городом) Overpass будет дёргаться заново. */
   const asOf = Date.now()
   try {
-    await env.PORTRAIT_KV.put(key, JSON.stringify({ as_of: asOf, items }), { expirationTtl: CACHE_TTL_SEC })
+    await env.PORTRAIT_KV.put(key, JSON.stringify({ as_of: asOf, items }), { expirationTtl: items.length ? CACHE_TTL_SEC : 900 })
   } catch {
     /* Не смогли сохранить: не беда, ответ уже есть. */
   }

@@ -80,11 +80,12 @@ export function landScore(lat: number, lon: number): number {
   return Math.max(0.05, Math.min(0.95, s))
 }
 
-export type PlaceInfo = { name: string; lat: number; lon: number; source: string }
+type LocationEnv = { YANDEX_GEOCODER_KEY?:string; PORTRAIT_KV?:import('./env').Env['PORTRAIT_KV'] }
+export type PlaceInfo = { district?:string; quarter?:string; name: string; lat: number; lon: number; source: string }
 
 /** Реверс-геокодинг координат в город/территорию — с уважением к Бали. */
 export async function reversePlace(
-  env: { YANDEX_GEOCODER_KEY?: string },
+  env: LocationEnv,
   lat: number,
   lon: number,
 ): Promise<PlaceInfo | null> {
@@ -108,102 +109,45 @@ export async function reversePlace(
       /* fall through */
     }
   }
-  try {
-    const r = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json&accept-language=ru&zoom=14`,
-      { headers: { 'User-Agent': 'QuarterPortrait/2.0 (cloudflare workers)' }, signal: AbortSignal.timeout(7000) },
-    )
-    if (r.ok) {
-      const d = (await r.json()) as any
-      const a = d.address || {}
-      // Бали: city/town/village часто пустые, а district/suburb = "Ubud"
-      const name =
-        a.city || a.town || a.village || a.municipality || a.county || a.state_district || a.state || ''
-      if (name) return { name, lat, lon, source: 'nominatim-address' }
-      const full = String(d.display_name || '')
-      if (full) return { name: full.split(',')[0], lat, lon, source: 'nominatim' }
-    }
-  } catch {
-    /* ignore */
-  }
-  return null
+  return osmLocation(env,lat,lon)
 }
 
-export type GeoHit = { display_name: string; lat: number; lon: number }
-
-/** Поиск места по названию: Яндекс -> Photon -> Nominatim (как было). */
-export async function geocodeSearch(
-  env: { YANDEX_GEOCODER_KEY?: string },
-  q: string,
-): Promise<{ results: GeoHit[]; source: string }> {
-  const results: GeoHit[] = []
-  const debug: string[] = []
-
-  if (env.YANDEX_GEOCODER_KEY) {
+// Cache only area names. Never persist the house number or street returned by a geocoder.
+export async function osmLocation(env:LocationEnv,lat:number,lon:number):Promise<PlaceInfo|null> {
+  const key='locality:v1:'+lat.toFixed(5)+','+lon.toFixed(5)
+  try {
+    const raw=await env.PORTRAIT_KV?.get(key)
+    if(raw) return {...JSON.parse(raw),lat,lon}
+  } catch { /* optional cache */ }
+  const clean=(v:unknown)=>typeof v==='string' ? v.replace(/[\r\n*#<>]/g,' ').trim().slice(0,90) : ''
+  const coords='lat='+lat+'&lon='+lon
+  let best:PlaceInfo|null=null
+  let city=""
+  for(const [source,url] of [
+    ['nominatim-address','https://nominatim.openstreetmap.org/reverse?'+coords+'&format=json&accept-language=ru&zoom=18&addressdetails=1'],
+    ['photon','https://photon.komoot.io/reverse?'+coords+'&limit=1']
+  ]) {
     try {
-      const r = await fetch(
-        `https://geocode-maps.yandex.ru/1.x/?apikey=${encodeURIComponent(env.YANDEX_GEOCODER_KEY)}&geocode=${encodeURIComponent(q)}&format=json&results=8&lang=ru_RU`,
-        { signal: AbortSignal.timeout(8000) },
-      )
-      debug.push(`yandex_status=${r.status}`)
-      if (r.ok) {
-        const d = (await r.json()) as any
-        const members = d?.response?.GeoObjectCollection?.featureMember ?? []
-        for (const m of members) {
-          const obj = m.GeoObject || {}
-          const name = obj.name || ''
-          const desc = obj.description || ''
-          const pos = obj?.Point?.pos || ''
-          const [lon, lat] = String(pos).split(' ').map(Number)
-          if (name && Number.isFinite(lat) && Number.isFinite(lon)) {
-            results.push({ display_name: (name + (desc ? ', ' + desc : '')).slice(0, 100), lat, lon })
-          }
-        }
-        if (results.length) return { results, source: 'yandex' }
-      }
-    } catch (e) {
-      debug.push(`yandex_exc=${String(e).slice(0, 60)}`)
-    }
+      const r=await fetch(url,{headers:{'User-Agent':'QuarterPortrait/2.0 (https://cityportrait.app)'},signal:AbortSignal.timeout(4200)})
+      if(!r.ok) continue
+      const d=await r.json() as {address?:Record<string,string>;features?:{properties:Record<string,string>}[]}
+      const a=d.address||d.features?.[0]?.properties
+      if(!a) continue
+      const name=clean(a.city||a.town||a.village||a.municipality||a.county||a.state_district||a.state)
+      const district=clean(a.city_district||a.borough||a.district||a.suburb)
+      const quarter=clean(a.neighbourhood||a.quarter||a.locality||a.city_block||a.suburb)
+      city=name||city
+      best={lat,lon,source,name:city,district:district!==name?district:'',quarter:quarter!==district&&quarter!==name?quarter:''}
+      if(district||quarter) break
+    } catch { /* try the other index */ }
   }
-
-  try {
-    const r = await fetch(
-      `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=7&lang=ru`,
-      { headers: { 'User-Agent': 'QuarterPortrait/2.0' }, signal: AbortSignal.timeout(8000) },
-    )
-    if (r.ok) {
-      const d = (await r.json()) as any
-      for (const f of d.features || []) {
-        const p = f.properties || {}
-        const c = f.geometry?.coordinates || [0, 0]
-        const parts = [p.name, p.street, p.city || p.county, p.country].filter(Boolean)
-        const display = parts.slice(0, 4).join(', ')
-        if (display) results.push({ display_name: display.slice(0, 100), lat: Number(c[1]), lon: Number(c[0]) })
-      }
-      if (results.length) return { results, source: 'photon' }
-    }
-  } catch (e) {
-    debug.push(`photon_exc=${String(e).slice(0, 60)}`)
+  if(best) {
+    const {name,district,quarter,source}=best
+    try { await env.PORTRAIT_KV?.put(key,JSON.stringify({name,district,quarter,source}),{expirationTtl:district||quarter?86400:600}) } catch {}
   }
+  return best
+}
 
-  try {
-    const r = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&limit=7&accept-language=ru`,
-      { headers: { 'User-Agent': 'QuarterPortrait/2.0' }, signal: AbortSignal.timeout(8000) },
-    )
-    if (r.ok) {
-      const d = (await r.json()) as any[]
-      for (const item of d) {
-        results.push({
-          display_name: String(item.display_name || '').slice(0, 100),
-          lat: Number(item.lat || 0),
-          lon: Number(item.lon || 0),
-        })
-      }
-    }
-  } catch (e) {
-    debug.push(`nominatim_exc=${String(e).slice(0, 60)}`)
-  }
-
-  return { results, source: 'fallback' }
+export function localityNames(p:PlaceInfo|null) {
+  return [p?.district,p?.quarter].filter(Boolean).join(' · ')
 }

@@ -78,6 +78,30 @@ const d3 = await r.json()
 check('без OSM не падает', r.status === 200, String(r.status))
 check('и объясняет почему', (d3.boundaries && d3.boundaries.available === false) || d3.note, JSON.stringify(d3.boundaries))
 
+// A circle can touch a long edge without containing any polygon vertex.
+const ring=square(-.02,-.02,.02,.02)
+const features=[
+  {type:'relation',tags:{name:'Район',boundary:'administrative'},members:[
+    {type:'way',role:'outer',geometry:ring.slice(0,3)},
+    {type:'way',role:'outer',geometry:ring.slice(2).reverse()},
+    {type:'way',role:'inner',geometry:square(-.005,-.005,.005,.005)}
+  ]},
+  {type:'way',tags:{name:'ЖК Тест'},geometry:square(-.02,.003,.02,.004)},
+  {type:'way',tags:{name:'Разрыв'},geometry:ring.slice(0,4)},
+  {type:'node',tags:{name:'Без контура'},lat:.009,lon:0},
+  {type:'node',tags:{name:'Угол за кругом'},lat:.01,lon:.01}
+]
+let outlines=0
+globalThis.fetch=async()=>{outlines++;return Response.json({elements:features})}
+const query='/api/areas?lat=0&lon=0'
+const {items}=await (await call(query)).json()
+check('внутренняя граница и разрезанный контур',Math.round(items.find(i=>i.name==='Район')?.meters)===556)
+check('ЖК пересекает круг 400 м по ребру',items.some(i=>i.kind==='ЖК' && Math.round(i.meters)===334))
+check('точка без вымышленного полигона',items.some(i=>i.name==='Без контура'&&!i.rings.length))
+check('за кругом и незамкнутые контуры исключены',items.length===3)
+await call('/api/areas?lat=0.0001&lon=0')
+check('границы из общего кеша',outlines===1)
+check('неверные координаты', (await call('/api/areas?lat=99&lon=0')).status===400)
 globalThis.fetch = realFetch
 console.log(report.join('\n'))
 const failed = report.filter((x) => x.startsWith('FAIL'))

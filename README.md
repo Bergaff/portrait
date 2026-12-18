@@ -1,5 +1,9 @@
 # Atlas · «Портрет квартала» — Cloudflare Workers edition
 
+[Настройка входа и Cloudflare](docs/LOGIN.md)
+
+**Аренда.** [Сценарии, сборка и доступ к Google Maps](docs/RENTAL.md). Бесплатный анализ и фоновые обновления используют OSM. Для Apify нужен вход и разбор на балансе. [Админка, D1, DeepSeek и подтверждение оплаты вручную](docs/ADMIN.md).
+
 Сервис анализа городской среды: выделяешь область на карте → получаешь индекс
 квартала, инфраструктурные метрики, «что важно знать», «чего не хватает»,
 AI-отчёт и — главное — **что изменилось с прошлого раза**.
@@ -49,6 +53,7 @@ npm run cf:dev
 ```bash
 npx wrangler login
 npx wrangler kv namespace create PORTRAIT_KV     # id → wrangler.toml
+npx wrangler secret put GEOAPIFY_API_KEY        # подсказки адресов
 npx wrangler secret put APIFY_TOKEN              # скраперы Яндекс/Google карт
 npx wrangler secret put SUPABASE_SERVICE_KEY     # статусы VIP/PRO
 npm run cf:deploy
@@ -69,7 +74,7 @@ npm run cf:deploy
 | GET | `/api/scrape/status/:runId` | результат по `run_id` (в KV, живёт час) |
 | POST | `/api/chat` | `{question\|message, org_text, scores, history}` → `{answer, response}` |
 | POST | `/api/report` | `{scores, org_text, scraped_data, city, changes}` → `{report}` |
-| GET | `/api/search?q=` | геокодинг: Яндекс → Photon → Nominatim |
+| GET | `/api/search?q=` | Geoapify для подсказок, ручной резерв Nominatim при submit=1 |
 | GET | `/api/geocode/resolve?lat=&lon=` | что это за место (Бали-дружелюбно) |
 | GET | `/api/geocode/verify?bbox=` | «тут вообще есть жизнь?» |
 | POST | `/api/auth/status` | план пользователя (`free/pro/vip/trial`) |
@@ -141,3 +146,19 @@ npm run cf:doctor        # проверка живого деплоя (или np
 Если на сайте «Hello world» — это чужой демо-воркер, а не наш код.
 `npm run cf:doctor` покажет это и подскажет команды: см. раздел 4.1 в
 [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md).
+
+### Поиск адресов
+
+Для подсказок используйте отдельный ключ Geoapify на бесплатном тарифе.
+Ключ хранится в секретах Worker. Таблица search_usage в D1 LEDGER создаётся автоматически.
+Счётчик резервирует до 2900 внешних запросов Geoapify за сутки UTC, включая ошибки.
+Повторные ответы доступны до часа в кеше текущего узла Cloudflare.
+Без ключа или при исчерпании квоты доступен поиск по Enter через Nominatim
+(до 500 запросов в сутки, интервал 1,1 с между резервированиями). Без D1
+доступны локальные города, координаты и ранее кешированные ответы.
+
+Справочник городов подготовлен из [GeoNames cities15000](https://download.geonames.org/export/dump/cities15000.zip)
+по [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Отобраны столицы,
+города от 20 тыс. жителей в основном регионе и от 250 тыс. в остальных странах.
+Для обновления запустите `python scripts/cities.py cities15000.zip`, обновите версию
+запроса к cities.json в frontend/js/search.js и пересоберите Worker.

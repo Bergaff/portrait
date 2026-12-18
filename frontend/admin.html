@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>City Portrait · Управление</title>
+<link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
+<style>
+*{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:3vw;background:#232220;color:#f5eee4;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header,.row{flex-wrap:wrap}header{color:#ee996d;font:24px Georgia}small,p{color:#c6beb2;font-size:14px}h1,h2{font:normal 30px Georgia;margin:20px 0}h1{font-size:clamp(29px,4vw,47px)}section{padding:20px;margin-bottom:16px;background:#2c2a27;border:1px solid #49443f;overflow:auto}button,input,select{font:inherit;background:#211f1d;color:inherit;padding:9px;border:1px solid #655b51;max-width:100%}button{background:#ee996d;color:#221c18;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#ede2d7;background:transparent}label{margin:10px 0}input[type=number]{width:100px}input[type=checkbox]{accent-color:#ed9469;width:18px;height:18px}#cards,.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(192px,1fr));gap:14px}.split{grid-template-columns:1fr 1fr}#cards b,output{font:30px Georgia;color:#ffb08a;display:block;margin:6px 0}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}th,td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #46423c}th{font-weight:500;color:#c7baac}td:first-child,th:first-child{text-align:left}#notice{color:#ffa87a}#login{max-width:460px;margin:12vh auto}#login input,#order input[type=text]{width:100%;margin-bottom:14px}#receipt{font:16px monospace;overflow-wrap:anywhere;user-select:all}form{margin:0}#budget{display:flex;height:10px;margin:14px 0}#budget i{min-width:0}#budget i:last-child{background:#a6c89e}#margin{color:#b9dfa8}#notice:empty{display:none}
+@media(max-width:800px){#cards{grid-template-columns:repeat(2,1fr)}.split{display:block}section{padding:13px}#cards{gap:7px}#cards b{font-size:24px}}
+</style>
+<header>CITY PORTRAIT <small>Управление · USD · UTC</small></header>
+<p id="notice" role="alert"></p>
+<section id="login"><h2>Вход в управление</h2><p>Сеанс действует 8 часов. На общем устройстве нажмите «Выйти» после работы.</p><form id="auth"><input type="password" id="key" autocomplete="off" placeholder="Ключ администратора" aria-label="Ключ администратора" required><button>Войти</button></form></section>
+<main hidden id="panel">
+<div class="row"><h1>Обзор за 30 дней</h1><div><button id="refresh" class="secondary">Обновить</button> <button id="logout" class="secondary">Выйти</button></div></div>
+<div id="cards"></div>
+<p id="detail"></p>
+<div class="split">
+<section><h2>Экономика пакета</h2>
+<form id="settings">
+<label>Режим запуска <select id="enabled"><option value="0">Продажи выключены · доступ администратора</option><option value="2">Только тесты Telegram</option><option value="1">Продажи и тесты</option></select></label>
+<label>Общий лимит в сутки (включая до 7 разборов администратора UTC) <input id="daily" type="number" min="1" max="100" required></label>
+<label>Комиссия за оплату, $ <input id="fee" type="number" step=".01" min="0" required></label>
+<label>Прочие расходы на один анализ, $ <input id="other" type="number" step=".01" min="0" required></label>
+<p>Комиссия учитывается один раз за пакет. На каждый анализ резерв на Apify $1 и DeepSeek $0,10. В прочие расходы включите привлечение, налоги, бесплатные проверки, хостинг и возвраты.</p>
+<div id="budget"></div><output id="margin"></output><p id="limit"></p>
+<button id="save">Сохранить лимиты</button>
+</form></section>
+<section><h2>Зачислить разборы</h2>
+<p id="health"></p>
+<p>Сначала проверьте номер покупателя из раздела «Тарифы», затем сверяйте платёж. Подтвердите оплату один раз. Разборы зачислятся на баланс аккаунта.</p>
+<form id="order">
+<input id="buyer" type="text" autocomplete="off" placeholder="Номер покупателя" aria-label="Номер покупателя" required pattern="[a-f0-9]{20}">
+<button type="button" class="secondary" id="verify">Проверить покупателя</button>
+<p id="verified" role="status"></p>
+<input id="ref" type="text" autocomplete="off" placeholder="Номер платёжной операции" aria-label="Номер операции" required pattern="[A-Za-z0-9._\-]{3,80}">
+<label>Тариф <select id="plan"></select></label>
+<p id="payment"></p>
+<label>Сумма и курс проверены <input id="paid" type="checkbox" required></label>
+<button id="issue">Зачислить разборы</button>
+</form>
+<output id="receipt"></output>
+<p>Повторный запуск с теми же параметрами возвращает готовый результат в течение 24 часов. После сбоя проверьте расходы в Apify вручную.</p>
+</section>
+</div>
+<section><h2>Активность по дням</h2><div id="days"></div>
+<p>Дни без активности пропущены. Продажа учитывается при зачислении разборов. Запуски включают ошибки и попадания в кеш. Суммы Apify включают известные расходы по успешным и прерванным запускам. Прочерк означает, что сумма неизвестна.</p></section>
+<section><h2>Последние 25 анализов</h2><div id="recent"></div></section>
+</main>
+<script>
+const el=id=>document.getElementById(id)
+let stats
+const usd=c=>'$'+(c/100).toFixed(2)
+async function request(data,action='session',secret=''){
+ const headers={'X-CP-Admin':action,'Content-Type':'application/json'}
+ if(secret) headers.Authorization='Bearer '+secret
+ const res=await fetch('/api/admin',{method:data?'POST':'GET',headers,body:data?JSON.stringify(data):undefined,cache:'no-store',redirect:'error'})
+ if(res.status===401){el('panel').hidden=true;el('login').hidden=false;stats=null;el('receipt').textContent=''}
+ const value=await res.json()
+ if(!res.ok) throw Error(value.error||'Ошибка доступа')
+ return value
+}
+function table(id,head,rows){
+ const t=document.createElement('table')
+ for(const [i,row] of [head,...rows].entries()){
+  const tr=t.insertRow()
+  for(const value of row){
+   const cell=document.createElement(i?'td':'th')
+   if(value instanceof Node) cell.append(value)
+   else cell.textContent=value??0
+   tr.append(cell)
+  }
+ }
+ el(id).replaceChildren(t)
+}
+function actorCost(row){
+ if(row.actor_usd!=null) return Number(row.actor_usd).toFixed(4)
+ if(row.status!=='failed'||row.cached) return '—'
+ const btn=document.createElement('button')
+ btn.className='secondary'
+ btn.textContent='Указать расход'
+ btn.onclick=async()=>{
+   const value=prompt('Расход по этой операции в Apify, USD. Например, 0,06. Это только запись в статистике.')
+   if(value===null)return
+   const raw=value.trim().replace(',','.')
+   if(!/^\d+(?:\.\d{1,8})?$/.test(raw)||Number(raw)>100) return alert('Проверьте сумму в долларах.')
+   if(!confirm('Сохранить $'+raw+' для '+row.ref+'? Изменить сумму через панель будет нельзя.'))return
+   btn.disabled=true
+   try {await request({action:'record-cost',ref:row.ref,usd:Number(raw)});await refresh()}
+   catch(err){alert(err.message);btn.disabled=false}
+ }
+ return btn
+}
+const cents=id=>Math.round(Number(el(id).value)*100)
+function calculate(){
+ const plan=stats.plans[el('plan').selectedIndex]
+ const parts=[stats.actor*plan.count,stats.ai*plan.count,cents('fee'),cents('other')*plan.count]
+ el('payment').textContent='Расчётный минимум при получении оплаты — '+usd(stats.fx)+' за €1. При меньшем курсе не выдавайте пакет.'
+ const left=plan.price-parts.reduce((a,b)=>a+b,0)
+ el('margin').textContent=usd(left)+' · '+(100*left/plan.price).toFixed(1)+'% остатка'
+ el('margin').style.color=left<plan.target?'#ff9b88':''
+ el('save').disabled=cents('fee')+cents('other')>stats.maxCosts
+ el('limit').textContent='Минимум '+usd(plan.target)+'. Дневной резерв API до '+usd(el('daily').value*(stats.actor+stats.ai))+'.'
+ el('budget').replaceChildren(...parts.concat(left).map((v,i)=>{
+  const bar=document.createElement('i');bar.style.flex=Math.max(0,v);bar.style.backgroundColor=['#ce865e','#e9c398','#a58c77','#716258','#a6c89e'][i];return bar
+ }))
+}
+async function refresh(){
+ stats=await request()
+ const {config:c,days,recent}=stats
+ const sum=k=>days.reduce((a,d)=>a+Number(d[k]||0),0)
+ el('plan').replaceChildren(...stats.plans.map(p=>new Option(p.name+' · €'+(p.eur/100).toFixed(2)+' · '+p.count,p.name)))
+ const reserve=(sum('credits')-sum('tests'))*(stats.actor+stats.ai)
+ const residual=sum('revenue')-sum('expenses')-reserve
+ el('cards').replaceChildren()
+ for(const [name,value] of [['Обзоры',sum('previews')],['Продажи по расчётному курсу',usd(sum('revenue'))],['Готовые отчёты',sum('done')],['Плановый остаток без тестов',usd(residual)],['Apify · учтённые расходы',sum('known')?'$'+sum('actual').toFixed(4):'—']]){
+   const section=document.createElement('section')
+   section.append(name,Object.assign(document.createElement('b'),{textContent:value}));el('cards').append(section)
+ }
+ el('detail').textContent='Покупок — '+sum('sales')+'. Тестовых запусков — '+sum('tests')+'. Резерв API по продажам — '+usd(reserve)+'. Это расчёт, не списание. Известные расходы Apify на тесты — $'+sum('test_usd').toFixed(4)+'. Запусков без суммы — '+sum('unknown_costs')+'. DeepSeek · вход / выход, токены — '+sum('tin')+' / '+sum('tout')+'. Оценка по пиковым ставкам Flash ($0.30 / $1.20 за млн) — $'+((sum('tin')*0.30+sum('tout')*1.20)/1e6).toFixed(4)+'. Разбор и 10 вопросов ≈ $0.0473 по этим ставкам, резерв $0.10. Сегодня использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
+ el('health').textContent=(c.enabled===2?'Только тесты Telegram':c.enabled?'Выдача включена':'Продажи выключены · администратор Telegram сохраняет доступ')+' · '+(stats.ready?'Ключи сбора заданы':'Проверьте привязки')+' · '+(stats.deepseek?'Ключ DeepSeek задан':'Шаблон без DeepSeek')
+ el('issue').disabled=c.enabled!==1||!stats.ready
+ el('daily').value=c.daily;el('enabled').value=c.enabled
+ for(const k of ['fee','other']) el(k).value=(c[k]/100).toFixed(2)
+ calculate()
+ table('days',['Дата','Обзоры','Базовые отчёты','Покупки','Запуски','Готово','Сбои','Блокировки','Кеш','Места','Отзывы','DeepSeek','Вопросы','Apify $','Известно сумм'],
+ days.map(d=>[d.day,d.previews,d.reports,d.sales,d.attempts,d.done,d.failed,d.blocked,d.hits,d.places,d.reviews,d.ai,d.questions,d.known?d.actual.toFixed(4):'—',d.known]))
+ const labels={ready:'Выдан',running:'Начат',failed:'Сбой',done:'Готов'}
+ table('recent',['Операция','Выдан','Запуск','Статус','Места','Отзывы','Apify $','Текст'],recent.map(r=>[r.ref,r.issued,r.started||'—',labels[r.status],r.places,r.reviews,r.cached?'Кеш':actorCost(r),r.ai||'—']))
+ el('login').hidden=true;el('panel').hidden=false
+}
+function bind(id,event,fn){
+ el(id).addEventListener(event,async e=>{
+   e.preventDefault();el('notice').textContent=''
+   const btn=e.submitter||e.target
+   btn.disabled=true
+   try{await fn()}catch(err){el('notice').textContent=err.message;window.scrollTo(0,0)}
+   finally{btn.disabled=false;if(stats){calculate();el('issue').disabled=stats.config.enabled!==1||!stats.ready}}
+ })
+}
+bind('auth','submit',async()=>{const key=el('key').value;el('key').value='';await request({},'login',key);await refresh()})
+bind('refresh','click',refresh)
+bind('logout','click',async()=>{await request({},'logout');location.reload()})
+refresh().catch(err=>{if(err.message!=='Войдите в админку') el('notice').textContent=err.message})
+el('settings').oninput=calculate
+el('plan').onchange=()=>{el('paid').checked=false;calculate()}
+bind('settings','submit',async()=>{
+ await request({action:'config',enabled:+el('enabled').value,daily:+el('daily').value,fee:cents('fee'),other:cents('other')})
+ await refresh();el('notice').textContent='Лимиты сохранены'
+})
+el('buyer').oninput=()=>{el('verified').textContent='';el('paid').checked=false}
+bind('verify','click',async()=>{
+ const buyer=el('buyer').value.trim()
+ el('verified').textContent=''
+ await request({action:'verify',buyer})
+ if(el('buyer').value.trim()===buyer) el('verified').textContent='Аккаунт найден. Номер покупателя '+buyer
+})
+bind('order','submit',async()=>{
+ el("receipt").textContent=""
+ const issued=await request({action:'issue',buyer:el('buyer').value.trim(),plan:el('plan').value,ref:el('ref').value.trim(),confirmed:el('paid').checked})
+ el('receipt').textContent='Зачислено разборов — '+issued.credits+' · '+issued.plan;el('order').reset();el('verified').textContent='';await refresh()
+})
+</script></html>

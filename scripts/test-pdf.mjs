@@ -30,6 +30,7 @@ const dom = new JSDOM(html.replace(/<script[\s\S]*?<\/script>/g, ''), {
   runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://atlas.test/', virtualConsole: vc,
 })
 const { window } = dom
+window.TextEncoder = TextEncoder
 const d = window.document
 
 const bounds = () => ({ getNorth: () => 1, getSouth: () => 0, getEast: () => 1, getWest: () => 0, isValid: () => true })
@@ -66,6 +67,7 @@ window.HTMLCanvasElement.prototype.getContext = () => context2d
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 0), Buffer.from([0xff, 0xd9])])
 window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/jpeg;base64,' + JPEG.toString('base64')
 
+window.eval(fs.readFileSync('frontend/js/preferences.js','utf8'))
 window.eval(app + '\n;window.__t = { pagesToPdf, buildReportPages, inspectPage, stateRef: () => state };')
 await new Promise((r) => setTimeout(r, 200))
 

@@ -1,0 +1,244 @@
+import type {Env} from './env'
+import {json, fail} from './http'
+
+interface Statement {
+  bind(...values:(number|string|null)[]):Statement
+  run():Promise<{meta:{changes:number}}>
+  first<T>():Promise<T|null>
+  all():Promise<{results:unknown[]}>
+}
+export interface Ledger { prepare(sql:string):Statement }
+type Settings = {enabled:number;daily:number;fee:number;other:number}
+export const APIFY_CENTS=100
+export const CHAT_LIMIT=10, CHAT_SECONDS=86400
+const AI_CENTS=10, remaining=195
+// Existing orders store 500 USD cents. New purchases store EUR cents on the
+// first credit and zero on subsequent credits. No additional D1 columns.
+const FX=101 // minimum USD cents received per euro, checked at manual issue
+const plans = [
+  {name:'Single',count:1,eur:499,target:198},
+  {name:'Compare',count:3,eur:979,target:150},
+  {name:'Relocation',count:7,eur:1949,target:175}
+].map(plan=>({...plan,price:Math.floor(plan.eur*FX/100)}))
+
+async function digest(text:string) {
+  const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
+  return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
+}
+// A public reference for manual payment, never an access token.
+export async function buyerReference(env:Env,user:string) {
+  if(!user) return fail(401,'Войдите перед оплатой.')
+  if(!env.PORTRAIT_KV) return fail(503,'Оформление временно недоступно.')
+  const owner=await digest(user)
+  const buyer=(await digest('buyer:'+owner)).slice(0,20)
+  const key='buyer:'+buyer
+  if(!await env.PORTRAIT_KV.get(key)) await env.PORTRAIT_KV.put(key,owner)
+  const balance=await env.LEDGER?.prepare("SELECT count(*) credits FROM orders WHERE owner=? AND status='ready' AND ref NOT LIKE 'test:%'").bind(owner).first<{credits:number}>()
+  return json({buyer,credits:balance?.credits??null},{headers:{'Cache-Control':'no-store'}})
+}
+
+export async function metric(env:Env, field:'previews'|'blocked'|'reports') {
+  try {
+    await env.LEDGER?.prepare(`INSERT INTO traffic(day,${field}) VALUES(date('now'),1)
+      ON CONFLICT(day) DO UPDATE SET ${field}=${field}+1`).run()
+  } catch { /* telemetry must not break public maps */ }
+}
+
+export async function admin(req:Request,env:Env) {
+  const token=env.ADMIN_TOKEN
+  if(!token || token.length<32) return fail(401,'Нет доступа')
+  const db=env.LEDGER
+  if(!db) return fail(503,'Подключите D1 LEDGER и примените миграции')
+  const auth=req.headers.get('authorization')
+  const action=req.headers.get('x-cp-admin')
+  // Keep the existing bearer API independent of browser sessions.
+  if(action || !auth){
+    const origin=new URL(req.url).origin
+    if(!action || (req.method!=='GET' && req.headers.get('origin')!==origin) ||
+       (req.headers.has('origin') && req.headers.get('origin')!==origin) ||
+       (req.headers.has('sec-fetch-site') && req.headers.get('sec-fetch-site')!=='same-origin'))
+      return fail(401,'Нет доступа')
+    const cookie='__Host-cp_admin'
+    const attrs='; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age='
+    const raw=req.headers.get('cookie')?.split(';').map(x=>x.trim()).find(x=>x.startsWith(cookie+'='))?.slice(cookie.length+1)
+    const key=raw && /^[a-f0-9-]{36}$/.test(raw)?await digest(token+':admin:'+raw):null
+    if(action==='login' && req.method==='POST'){
+      if(auth!=='Bearer '+token) return fail(401,'Проверьте ключ администратора')
+      const id=crypto.randomUUID()
+      await db.prepare('CREATE TABLE IF NOT EXISTS admin_sessions (id TEXT PRIMARY KEY, expires INTEGER NOT NULL)').run()
+      await db.prepare('DELETE FROM admin_sessions WHERE expires<=unixepoch() OR id=?').bind(key).run()
+      await db.prepare('INSERT INTO admin_sessions VALUES (?,unixepoch()+28800)').bind(await digest(token+':admin:'+id)).run()
+      return json({ok:true},{headers:{'set-cookie':cookie+'='+id+attrs+'28800'}})
+    }
+    if(action==='logout' && req.method==='POST'){
+      if(key) await db.prepare('DELETE FROM admin_sessions WHERE id=?').bind(key).run()
+      return json({ok:true},{headers:{'set-cookie':cookie+'='+attrs+'0'}})
+    }
+    if(action!=='session'||!key||!await db.prepare('SELECT 1 FROM admin_sessions WHERE id=? AND expires>unixepoch()').bind(key).first())
+      return fail(401,'Войдите в админку')
+  } else if(auth!=='Bearer '+token) return fail(401,'Нет доступа')
+  const config=await db.prepare('SELECT * FROM limits_config WHERE id=1').first<Settings>()
+  if(!config) return fail(503,'Не найдены настройки бюджета')
+  if(req.method==='GET'){
+    const days=await db.prepare(`WITH dates AS (
+      SELECT day FROM traffic UNION SELECT date(started) FROM orders WHERE started IS NOT NULL
+      UNION SELECT date(issued) FROM orders UNION SELECT date('now')
+    ), sales AS (SELECT date(issued) day,sum(price>0) sales,count(*) credits,sum(ref LIKE 'test:%') tests,
+      sum(CASE WHEN price=500 THEN price ELSE price*${FX}/100 END) revenue,sum(fee+other) expenses
+      FROM orders GROUP BY 1), work AS (
+      SELECT date(started) day,count(*) attempts,sum(status='done') done,sum(status='failed') failed,
+      sum(status='running') running,sum(cached) hits,sum(places) places,sum(reviews) reviews,
+      sum(questions) questions,sum(ai='deepseek') ai,sum(tokens_in) tin,sum(tokens_out) tout,
+      sum(COALESCE(actor_usd,0)) actual,
+      sum(CASE WHEN ref LIKE 'test:%' THEN COALESCE(actor_usd,0) ELSE 0 END) test_usd,
+      sum(cached=0 AND actor_usd IS NULL) unknown_costs,sum(actor_usd IS NOT NULL AND cached=0) known
+      FROM orders WHERE started IS NOT NULL GROUP BY 1)
+      SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
+      WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all()
+    const recent=await db.prepare('SELECT ref,issued,started,status,cached,places,reviews,actor_usd,ai FROM orders ORDER BY rowid DESC LIMIT 25').all()
+    return json({config,days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
+      ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
+  }
+  if(req.method!=='POST') return fail(405,'Метод недоступен')
+  const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean;plan?:string;buyer?:string;usd?:number})|null
+  if(b?.action==='record-cost'){
+    if(typeof b.ref!=='string' || typeof b.usd!=='number' || !Number.isFinite(b.usd) || b.usd<0 || b.usd>100)
+      return fail(400,'Проверьте сумму в долларах.')
+    const result=await db.prepare(`UPDATE orders SET actor_usd=? WHERE ref=? AND status='failed'
+      AND cached=0 AND actor_usd IS NULL`).bind(b.usd,b.ref).run()
+    return result.meta.changes===1?json({ok:true}):fail(409,'Расход уже указан или операция недоступна.')
+  }
+  if(b?.action==='config'){
+    if(![0,1,2].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
+       b.daily<1||b.daily>100||b.fee<0||b.other<0||b.fee+b.other>remaining)
+      return fail(400,'Проверьте лимиты. Комиссия и прочие расходы вместе не должны превышать $1,95.')
+    await db.prepare('UPDATE limits_config SET enabled=?,daily=?,fee=?,other=? WHERE id=1')
+      .bind(b.enabled,b.daily,b.fee,b.other).run()
+    return json({ok:true})
+  }
+  let owner:string|null=null
+  if(b?.action==='issue'||b?.action==='verify'){
+    if(typeof b.buyer==='string' && /^[a-f0-9]{20}$/.test(b.buyer))
+      owner=await env.PORTRAIT_KV?.get('buyer:'+b.buyer)
+    if(!owner) return fail(400,'Проверьте номер покупателя из раздела «Тарифы».')
+    if(b.action==='verify') return json({ok:true})
+  }
+  if(b?.action==='issue' && b.confirmed===true && typeof b.ref==='string' && /^[a-zA-Z0-9._-]{3,80}$/.test(b.ref)){
+    const plan=plans.find(p=>p.name===(b.plan??'Single'))
+    if(!plan) return fail(400,'Неизвестный тариф')
+    // One atomic statement, including the duplicate payment check. Colons
+    // are reserved for child credits and cannot occur in a payment reference.
+    const rows=await Promise.all(Array.from({length:plan.count},async(_,i)=>[
+      i ? b.ref+':'+(i+1) : b.ref, crypto.randomUUID(), i ? 0 : plan.eur
+    ]))
+    const res=await db.prepare(`WITH credits(ref,digest,price) AS (VALUES ${rows.map(()=>'(?,?,?)').join(',')})
+      INSERT INTO orders(ref,digest,price,fee,other,owner)
+      SELECT ref,digest,price,CASE WHEN price>0 THEN fee ELSE 0 END,other,?
+      FROM credits CROSS JOIN limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
+      AND fee+(other+?)*?<=? AND NOT EXISTS(SELECT 1 FROM orders WHERE ref=?)`)
+      .bind(...rows.flat(),owner,remaining,APIFY_CENTS+AI_CENTS,plan.count,plan.price-plan.target,b.ref).run()
+    return res.meta.changes===plan.count ? json({plan:plan.name,credits:plan.count}) : fail(409,'Заказ уже существует или выдача выключена')
+  }
+  return fail(400,'Проверьте номер операции и подтверждение оплаты')
+}
+
+// Separate zero-revenue entries. The write reserves both daily budgets atomically.
+export async function claimTest(env:Env,user:string,selection:string) {
+  const db=env.LEDGER
+  if(!db) return null
+  const owner=await digest(user),area=await digest(selection),run=crypto.randomUUID()
+  const key=await digest(run)
+  const ticket={plan:'Тест',capacity:7}
+  const result=await db.prepare(`INSERT INTO orders(ref,digest,price,fee,other,owner,area,run,started,status)
+    SELECT ?,?,0,0,0,?,?,?,CURRENT_TIMESTAMP,'running' FROM limits_config
+    WHERE id=1
+    AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily
+    AND (SELECT count(*) FROM orders WHERE ref LIKE 'test:%' AND started>=date('now'))<7
+    AND NOT EXISTS(SELECT 1 FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
+      AND ((status='running' AND started>=datetime('now','-1 hour')) OR (status='done' AND started>=datetime('now','-24 hours'))))`)
+    .bind('test:'+run,key,owner,area,run,owner,area).run()
+  if(result.meta.changes===1) return {...ticket,run,key,replay:false}
+  const previous=await db.prepare(`SELECT run FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
+    AND status='done' AND started>=datetime('now','-24 hours')`).bind(owner,area).first<{run:string}>()
+  if(previous) return {...ticket,run:previous.run,key:'',replay:true}
+  const limits=await db.prepare(`SELECT enabled,daily,
+    (SELECT count(*) FROM orders WHERE started>=date('now')) AS used,
+    (SELECT count(*) FROM orders WHERE ref LIKE 'test:%' AND started>=date('now')) AS tests,
+    EXISTS(SELECT 1 FROM orders WHERE owner=? AND area=? AND ref LIKE 'test:%' AND status='running'
+      AND started>=datetime('now','-1 hour')) AS busy FROM limits_config WHERE id=1`)
+    .bind(owner,area).first<{enabled:number,daily:number,used:number,tests:number,busy:number}>()
+  if(!limits) return {error:'Не настроены лимиты расходов.'}
+  if(limits.busy) return {error:'Этот разбор уже запущен. Дождитесь результата.'}
+  if(limits.tests>=7) return {error:'Использованы все 7 разборов администратора. Лимит обновится в 00:00 UTC.'}
+  return {error:'Общий дневной лимит исчерпан ('+limits.used+' из '+limits.daily+'). Обновление в 00:00 UTC.'}
+}
+
+export async function claim(env:Env,user:string,selection:string,reopen=false) {
+  const db=env.LEDGER
+  if(!db || !user) return null
+  const owner=await digest(user),area=await digest(selection),run=crypto.randomUUID()
+  // Spend the oldest available credit for this account, even across packages.
+  // Reserve atomically so concurrent clicks cannot spend two credits.
+  const credit=reopen ? null : await db.prepare(`UPDATE orders SET status='running',started=CURRENT_TIMESTAMP,area=?,run=?
+    WHERE rowid=(SELECT rowid FROM orders WHERE owner=? AND status='ready' AND ref NOT LIKE 'test:%'
+      ORDER BY issued,rowid LIMIT 1)
+    AND NOT EXISTS(SELECT 1 FROM orders WHERE owner=? AND area=? AND ref NOT LIKE 'test:%'
+      AND started>=datetime('now','-24 hours'))
+    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
+      AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily)
+    RETURNING digest,ref`).bind(area,run,owner,owner,area,remaining).first<{digest:string,ref:string}>()
+  if(!credit){
+    const prior=await db.prepare(`SELECT run FROM orders WHERE owner=? AND area=? AND ref NOT LIKE 'test:%'
+      AND status='done' AND started>=datetime('now','-24 hours') ORDER BY started DESC LIMIT 1`)
+      .bind(owner,area).first<{run:string}>()
+    if(prior) return {run:prior.run,replay:true} as const
+    if(reopen) return {error:"За последние 24 часа нет готового разбора с такими параметрами."}
+    const ready=await db.prepare("SELECT 1 FROM orders WHERE owner=? AND status='ready' AND ref NOT LIKE 'test:%' LIMIT 1").bind(owner).first()
+    if(!ready) return {error:'Нет доступных разборов. Выберите тариф.',empty:true}
+    return null
+  }
+  const root=await db.prepare('SELECT price FROM orders WHERE ref=? AND owner=?')
+    .bind(credit.ref.split(':')[0],owner).first<{price:number}>()
+  const legacy:Record<number,string>={500:'Single',999:'Compare',1999:'Relocation'}
+  const plan=plans.find(p=>p.eur===root?.price || p.name===legacy[root?.price??0]) ?? plans[0]
+  return {run,key:credit.digest,replay:false,plan:plan.name,capacity:plan.count} as const
+}
+
+export async function deepReport(env:Env,prompt:string,chat=false){
+  const fallback={text:'',model:'template',input:0,output:0}
+  if(!env.DEEPSEEK_API_KEY) return fallback
+  try {
+    const response=await fetch('https://api.deepseek.com/chat/completions',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
+      headers:{authorization:'Bearer '+env.DEEPSEEK_API_KEY,'content-type':'application/json'},
+      body:JSON.stringify({model:'deepseek-flash',thinking:{type:'disabled'},max_tokens:chat?500:1400,
+        messages:[{role:'user',content:new TextDecoder().decode(new TextEncoder().encode(prompt.slice(0,6000)).subarray(0,12000))}]})
+    })
+    if(!response.ok) return fallback
+    const d=await response.json() as {choices?:{message:{content:string}}[];usage?:{prompt_tokens:number;completion_tokens:number}}
+    const text=d.choices?.[0]?.message.content.trim()
+    return text ? {text,model:'deepseek',input:d.usage?.prompt_tokens||0,output:d.usage?.completion_tokens||0} : fallback
+  } catch {return fallback}
+}
+
+// A paid report gives its owner ten short follow-ups within 24 hours.
+export async function followUp(env:Env,run:string,owner:string,question:string,canTest:boolean) {
+  const db=env.LEDGER
+  if(!db || !env.DEEPSEEK_API_KEY || !owner || !env.SUPABASE_SERVICE_KEY) return ''
+  const raw=await env.PORTRAIT_KV.get('run:'+owner+':'+run)
+  if(!raw) return ''
+  const payload=JSON.parse(raw)
+  if(payload.expires && Date.now()>=payload.expires) return ''
+  if(payload.plan==='Тест' && !canTest) return ''
+  const facts=JSON.stringify(payload.chatFacts || {places:payload.data?.length, reviews:payload.review_count})
+  const result=await db.prepare(`UPDATE orders SET questions=questions+1 WHERE run=? AND owner=?
+    AND status='done' AND questions<${CHAT_LIMIT}
+    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND (enabled=1 OR (?=1 AND orders.ref LIKE 'test:%'))) RETURNING questions`).bind(run,await digest(owner),+canTest).first<{questions:number}>()
+  if(!result) return ''
+  const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
+  await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
+    .bind(reply.input,reply.output,run).run()
+  if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text))
+    return {text:'Не удалось получить ответ ИИ. Попытка учтена. Обратитесь в поддержку.',left:CHAT_LIMIT-result.questions,ok:false}
+  return {text:reply.text,left:CHAT_LIMIT-result.questions,ok:true}
+}

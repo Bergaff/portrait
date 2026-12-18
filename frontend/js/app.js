@@ -4,19 +4,6 @@ const APP_VERSION = "1.0";
 
 
 
-// Настройка: принудительная регистрация только с почтами РФ (.ru, .su, .рф, Yandex, Mail.ru и др.)
-const REQUIRE_RU_EMAIL = false; // Поставь false, чтобы отключить ограничение
-
-function isRussianEmail(email) {
-    if (!email || !email.includes("@")) return false;
-    const domain = email.split("@")[1].toLowerCase();
-    const ruTLDs = [".ru", ".su", ".рф"];
-    const ruDomains = ["yandex.ru", "mail.ru", "bk.ru", "inbox.ru", "list.ru", "rambler.ru", "ya.ru", "vk.com"];
-    return ruTLDs.some(tld => domain.endsWith(tld)) || ruDomains.includes(domain);
-}
-
-
-
 async function safeJson(response) {
     const text = await response.text();
     try {
@@ -29,13 +16,11 @@ async function safeJson(response) {
 
 
 
-// ========== CITY ==========
-let detectedCity = "", detectedLat = 55.7558, detectedLon = 37.6173;
-let cityInitTimeout = null;
-
 /* zoomControl: false — зум у нас в общем блоке инструментов, иначе кнопки
    Leaflet и кнопки рисования стоят в одном углу друг на друге. */
-const map = L.map("map", { zoomControl: false }).setView([55.7558, 37.6173], 13);
+const map = L.map("map", { zoomControl: false, zoomSnap: 0.25 });
+map.attributionControl?.setPrefix(false);
+map.fitBounds([[35, -11], [71, 33]], { padding: [10, 10], animate: false });
 const initTheme = document.body.getAttribute("data-theme") || "dark";
 window.currentTileLayer = makeTileLayer(initTheme).addTo(map);
 window.map = map;
@@ -121,7 +106,7 @@ function tileUrlFor(theme) {
 
 function makeTileLayer(theme) {
     const layer = L.tileLayer(tileUrlFor(theme), {
-        attribution: "OpenStreetMap",
+        attribution: '<a href="https://www.geoapify.com/" target="_blank" rel="noopener">Powered by Geoapify</a> · <a href="/terms.html" target="_blank" rel="noopener">© GeoNames</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19,
         crossOrigin: true
     });
@@ -146,68 +131,19 @@ function showMapProblem(text) {
 }
 
 
-let districtsLayer = null;
 
-window.confirmCity = function() {
-    clearTimeout(cityInitTimeout);
-    markCityChosen();
-    localStorage.setItem("qp_city", JSON.stringify({ name: detectedCity, lat: detectedLat, lon: detectedLon }));
-    map.setView([detectedLat, detectedLon], 13);
-    const modal = document.getElementById("city-modal");
-    if (modal) modal.style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: " + detectedCity + "\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
-};
 
-window.skipCity = function() {
-    clearTimeout(cityInitTimeout);
-    markCityChosen();
-    localStorage.setItem("qp_city", JSON.stringify({ name: "Москва", lat: 55.7558, lon: 37.6173 }));
-    map.setView([55.7558, 37.6173], 13);
-    const modal = document.getElementById("city-modal");
-    if (modal) modal.style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: Москва\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
-};
-
-window.searchAndGoCity = async function() {
-    const q = document.getElementById("city-input").value.trim();
-    if (!q) return;
-    try {
-        const r = await fetch("/api/search?q=" + encodeURIComponent(q));
-        const d = await r.json();
-        if (d.results?.length > 0) {
-            detectedLat = d.results[0].lat;
-            detectedLon = d.results[0].lon;
-            detectedCity = d.results[0].display_name.split(",")[0];
-        }
-    } catch (e) {}
-    window.confirmCity();
-};
-
-window.closeCityModal = function() {
-    clearTimeout(cityInitTimeout);
-    const modal = document.getElementById("city-modal");
-    if (modal) modal.style.display = "none";
-};
-
-window.showCityInput = function() {
-    clearTimeout(cityInitTimeout);
-    document.getElementById("city-detecting").style.display = "none";
-    document.getElementById("city-confirm").style.display = "none";
-    document.getElementById("city-input-block").style.display = "block";
-};
-
-// ========== ТЕМА ==========
 // ========== ТЕМА ==========
 function toggleTheme() {
     const cur = document.body.getAttribute("data-theme") || "dark";
     const newTheme = cur === "dark" ? "light" : "dark";
     document.body.setAttribute("data-theme", newTheme);
-    localStorage.setItem("qp_theme", newTheme);
+    window.cpData.setItem("qp_theme", newTheme);
     if (window.currentTileLayer) map.removeLayer(window.currentTileLayer);
     window.currentTileLayer = makeTileLayer(newTheme).addTo(map);
     paintSvgIcons();
 }
-const savedTheme = localStorage.getItem("qp_theme") || "dark";
+const savedTheme = window.cpData.getItem("qp_theme") || "dark";
 document.body.setAttribute("data-theme", savedTheme);
 
 // ========== SUPABASE ==========
@@ -216,13 +152,14 @@ const supabaseClient = createClient(SUPABASE_URL, SUPABASE_KEY, {
     auth: { detectSessionInUrl: true, flowType: 'pkce', persistSession: true, autoRefreshToken: true }
 });
 let currentUser = null;
+let telegramAccount = null;
 let userStats = { requests: 0 };
 
 async function initAuth() {
     try {
         const { data: { session } } = await supabaseClient.auth.getSession();
-        if (session) { currentUser = session.user; updateAuthUI(); loadUserStats(); }
-        else { updateAuthUILoggedOut(); }
+        if (session && !telegramTester()) { currentUser = session.user; updateAuthUI(); loadUserStats(); }
+        else if (!currentUser) { updateAuthUILoggedOut(); }
     } catch (e) {
         console.warn("Supabase недоступен:", e);
         updateAuthUILoggedOut();
@@ -233,11 +170,11 @@ async function initAuth() {
     }
 }
 supabaseClient.auth.onAuthStateChange((event, session) => {
-    if (session && session.user) {
+    if (session && session.user && !telegramTester()) {
         currentUser = session.user; updateAuthUI();
         document.getElementById("auth-modal").style.display = "none";
         loadUserStats();
-    } else { currentUser = null; updateAuthUILoggedOut(); }
+    } else if (!currentUser?.serverSession) { currentUser = null; updateAuthUILoggedOut(); }
 });
 initAuth();
 
@@ -246,49 +183,81 @@ function isUserPro() {
 }
 
 function updateAuthUI() {
+    const label = document.getElementById("user-provider");
+    const provider = currentUser.app_metadata?.provider;
+    if (label) label.textContent = currentUser.name || ({google:"Google",x:"X",telegram:"Telegram",mailru:"Mail.ru"})[provider] || "Профиль";
     document.getElementById("auth-btn").style.display = "none";
     document.getElementById("user-info").style.display = "flex";
+    updateReportAccess();
     updateChatInputState();
 }
 
 function updateAuthUILoggedOut() {
     document.getElementById("auth-btn").style.display = "inline-flex";
     document.getElementById("user-info").style.display = "none";
+    updateReportAccess();
     updateChatInputState();
 }
 
+function telegramTester() {
+    return !!(currentUser?.serverSession && currentUser.can_test_reports);
+}
+function testerOverview() {
+    return telegramTester() && typeof rental !== "undefined" && rental?.rows && rental.bbox===state.bbox;
+}
+function updateReportAccess() {
+    const admin=telegramTester();
+    document.querySelectorAll(".btn-tag.tag-pro").forEach(tag=>tag.textContent=admin?"Бесплатно":"от €4,99");
+    const details=document.getElementById("details-pro");
+    if (details) {
+        details.dataset.standard ??= details.textContent;
+        details.textContent=admin?"Администратор Telegram · разбор без оплаты. До 7 разборов в сутки в пределах общего лимита. Расходы API учитываются в админке.":details.dataset.standard;
+    }
+}
 function updateChatInputState() {
     const chatInput = document.getElementById("chat-input");
     const sendBtn = document.getElementById("send-btn");
     if (!chatInput) return;
 
-    // Ввод разрешен ТОЛЬКО если есть юзер И он PRO
-    if (isUserPro()) {
-        chatInput.disabled = false;
-        chatInput.placeholder = "Спросите про район...";
-        if (sendBtn) sendBtn.disabled = false;
-    } else {
-        // Для всех остальных (неавторизованных и Free) поле заблокировано
-        chatInput.disabled = true;
-        chatInput.placeholder = "Ввод текста доступен в PRO. Используйте быстрые кнопки";
-        if (sendBtn) sendBtn.disabled = true;
-    }
+    const paid = currentPaidRun() && state.paidReport;
+    const expired = paid && paid.expires <= Date.now();
+    const open = !!paid && !expired && paid.left > 0;
+    chatInput.disabled = !open || !!state.chatBusy;
+    if (sendBtn) sendBtn.disabled = chatInput.disabled;
+    chatInput.parentElement.hidden = !open;
+    document.getElementById("quick-questions").style.display = open ? "flex" : "none";
+    document.getElementById("chat-access").textContent = !paid
+        ? "После платного разбора доступны 10 вопросов ИИ в течение 24 часов."
+        : expired ? "Срок для вопросов истёк." : !open ? "Все 10 вопросов использованы."
+        : "Вопросов осталось " + paid.left + " из 10" + (paid.expires ? " · до " + new Date(paid.expires).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "");
+    clearTimeout(updateChatInputState.timer);
+    if(open && paid.expires) updateChatInputState.timer=setTimeout(updateChatInputState,paid.expires-Date.now()+1);
 }
 async function socialLogin(provider) {
     showAuthError("Открываем " + provider + "...");
-    const { error } = await supabaseClient.auth.signInWithOAuth({
-        provider, options: { redirectTo: window.location.origin }
-    });
-    if (error) showAuthError(error.message);
+    if (!["google","x"].includes(provider)) return;
+    try {
+        if (provider==="x") {
+            // A disabled provider returns JSON instead of redirecting to X.
+            const probe=await fetch(SUPABASE_URL+"/auth/v1/authorize?provider=x",{
+                redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(3500)
+            }).catch(()=>null);
+            if (probe?.status===400 && (await probe.text()).includes("provider is not enabled"))
+                return showAuthError("Вход через X пока не подключён. Выберите другой способ входа.");
+        }
+        const {error}=await supabaseClient.auth.signInWithOAuth({
+            provider,options:{redirectTo:window.location.origin+"/"}
+        });
+        if (error) showAuthError(error.message);
+    } catch { showAuthError("Не удалось открыть вход. Повторите попытку."); }
 }
 
-// ========== ВХОД: TELEGRAM, ЯНДЕКС, MAIL.RU ==========
+// ========== ВХОД: TELEGRAM, GOOGLE, X ==========
 /* Секреты провайдеров лежат только на сервере, поэтому браузер не собирает
    адреса авторизации сам: он спрашивает конфиг у /api/auth/config и уходит
    на серверный адрес. После возврата сервер ставит HttpOnly cookie, а
    страница получает профиль через /api/auth/me. */
 let authConfig = null;
-let telegramAccount = null;
 
 async function loadAuthConfig() {
     if (authConfig) return authConfig;
@@ -296,7 +265,7 @@ async function loadAuthConfig() {
         const r = await fetch("/api/auth/config");
         authConfig = await r.json();
     } catch (e) {
-        authConfig = { telegram: { ready: false }, yandex: { ready: false }, mailru: { ready: false } };
+        authConfig = { telegram: { ready: false }, mailru: { ready: false } };
     }
     return authConfig;
 }
@@ -306,47 +275,51 @@ function loginOAuth(provider) {
     window.location.href = "/api/auth/" + provider + "/start";
 }
 
+let telegramScript;
 function loginTelegram() {
-    const slot = document.getElementById("telegram-slot");
-    const bot = authConfig && authConfig.telegram && authConfig.telegram.bot;
-    if (!slot || !bot) {
-        showAuthError("Вход через Telegram не настроен: нужен бот и его токен");
-        return;
-    }
-    /* Официальный виджет Telegram: рисует кнопку «войти» и после подтверждения
-       возвращает подписанные данные на серверный адрес. Скрипт грузим только
-       по нажатию: это единственное внешнее подключение, без него вход не работает. */
-    slot.style.display = "block";
-    slot.innerHTML = "";
-    const script = document.createElement("script");
-    script.async = true;
-    script.src = "https://telegram.org/js/telegram-widget.js?22";
-    script.setAttribute("data-telegram-login", bot);
-    script.setAttribute("data-size", "medium");
-    script.setAttribute("data-userpic", "false");
-    script.setAttribute("data-auth-url", window.location.origin + "/api/auth/telegram/callback");
-    script.setAttribute("data-request-access", "write");
-    slot.appendChild(script);
-    showAuthError("Подтвердите вход в Telegram");
+    const botId=authConfig?.telegram?.botId;
+    if (!botId || !window.Telegram?.Login?.auth) return showAuthError("Вход через Telegram недоступен.");
+    showAuthError("");
+    try {
+        // Called synchronously in the click handler so browsers allow the popup.
+        window.Telegram.Login.auth({bot_id:botId,lang:"ru"}, data=>{
+            if (!data?.hash) return showAuthError("Вход через Telegram отменён.");
+            const form=document.createElement("form");
+            form.method="post";
+            form.action="/api/auth/telegram/callback";
+            for(const [name,value] of Object.entries(data)) {
+                if(value!=null) form.append(Object.assign(document.createElement("input"),{type:"hidden",name,value}));
+            }
+            document.body.append(form);
+            form.submit();
+        });
+        if (window.Telegram.Login.popups?.[botId]?.window===null)
+            showAuthError("Разрешите всплывающие окна для входа в Telegram.");
+    } catch { showAuthError("Не удалось открыть Telegram."); }
 }
 
-/** Оформление кнопок по тому, что реально настроено на сервере. */
 async function renderAuthProviders() {
-    const cfg = await loadAuthConfig();
-    const notes = {
-        telegram: document.getElementById("auth-telegram-note"),
-        yandex: document.getElementById("auth-yandex-note"),
-        mailru: document.getElementById("auth-mailru-note"),
-    };
-    ["telegram", "yandex", "mailru"].forEach((key) => {
-        const btn = document.getElementById("auth-" + key);
-        const ready = cfg[key] && cfg[key].ready;
-        if (btn) {
-            btn.classList.toggle("is-off", !ready);
-            btn.disabled = !ready;
-        }
-        if (notes[key] && !ready) notes[key].textContent = "не настроен";
-    });
+    const btn=document.getElementById("auth-telegram");
+    const note=document.getElementById("auth-telegram-note");
+    const cfg=await loadAuthConfig();
+    if (!cfg.telegram?.ready || !cfg.telegram.botId) {
+        note.textContent="не настроен";
+        btn.disabled=true;
+        return;
+    }
+    if (document.getElementById("auth-modal").style.display==="none") return;
+    function ready() {
+        btn.disabled=!window.Telegram?.Login?.auth;
+        note.textContent=btn.disabled ? "недоступен" : "";
+    }
+    if (window.Telegram?.Login?.auth) return ready();
+    if (telegramScript) return;
+    note.textContent="Подключаем…";
+    telegramScript=document.createElement("script");
+    telegramScript.src="https://telegram.org/js/telegram-widget.js?22";
+    telegramScript.onload=ready;
+    telegramScript.onerror=()=>{telegramScript.remove();telegramScript=null;ready();};
+    document.head.append(telegramScript);
 }
 
 /** Кто вошёл: профиль берём у сервера, он же знает тариф из токена. */
@@ -356,6 +329,12 @@ async function loadServerAccount() {
         const d = await r.json();
         if (!d || !d.signed_in) { telegramAccount = null; return null; }
         telegramAccount = d;
+        if (d.id && (d.can_test_reports || !currentUser || currentUser.serverSession)) {
+            const changed = currentUser?.id !== d.id;
+            currentUser = {...d, serverSession:true, app_metadata:{provider:d.provider}};
+            updateAuthUI();
+            if (changed) loadUserStats();
+        }
         return d;
     } catch (e) {
         return null;
@@ -364,44 +343,21 @@ async function loadServerAccount() {
 
 function processOAuthCallback() {
     var sp = new URLSearchParams(window.location.search);
-    var hp = new URLSearchParams(window.location.hash.substring(1));
-
-    var code = sp.get("code");
     var error = sp.get("error");
 
-    var isRecovery =
-        sp.get("reset") === "1" ||
-        sp.get("reset_password") === "1" ||
-        sp.get("type") === "recovery" ||
-        hp.get("type") === "recovery" ||
-        localStorage.getItem("qp_recovery_pending") === "1";
-
-    if (isRecovery) {
-        localStorage.removeItem("qp_recovery_pending");
-
-        setTimeout(function() {
-            var modal = document.getElementById("reset-password-modal");
-            if (modal) {
-                modal.style.display = "flex";
-                paintSvgIcons();
-                window.history.replaceState({}, document.title, window.location.pathname);
-            }
-        }, 200);
-
-        return;
-    }
-
     if (error) {
+        document.getElementById("auth-modal").style.display = "flex";
         showAuthError("Ошибка: " + error);
         window.history.replaceState({}, document.title, window.location.pathname);
         return;
     }
 
-    /* Вход через Яндекс, Mail.ru и Telegram завершает сервер: он проверяет
+    /* Вход через Mail.ru и Telegram завершает сервер: он проверяет
        подпись и ставит cookie, а сюда возвращает только результат в адресе.
        Поэтому клиенту остаётся показать сообщение или приветствие. */
     var authError = sp.get("auth_error");
     if (authError) {
+        document.getElementById("auth-modal").style.display = "flex";
         showAuthError("Вход не удался: " + authError);
         window.history.replaceState({}, document.title, window.location.pathname);
         return;
@@ -412,8 +368,8 @@ function processOAuthCallback() {
         loadServerAccount().then(function (acc) {
             if (!acc) return;
             addBotMessage((acc.name ? acc.name + ", " : "") + "вход выполнен через " +
-                (acc.provider === "telegram" ? "Telegram" : acc.provider === "yandex" ? "Яндекс" : "Mail.ru") +
-                ". История анализов и зоны теперь сохраняются в аккаунте.");
+                (acc.provider === "telegram" ? "Telegram" : "Mail.ru") +
+                ".");
         });
     }
 }
@@ -423,7 +379,7 @@ function saveMapPosition() {
         if (window.map && typeof window.map.getCenter === 'function') {
             const c = window.map.getCenter();
             const z = window.map.getZoom();
-            localStorage.setItem("qp_map_pos", JSON.stringify({ lat: c.lat, lon: c.lng, zoom: z }));
+            window.cpData.setItem("qp_map_pos", JSON.stringify({ lat: c.lat, lon: c.lng, zoom: z }));
         }
     } catch (e) {
         console.warn("Map position not saved:", e.message);
@@ -432,42 +388,6 @@ function saveMapPosition() {
 // OAuth callback запускаем ПОСЛЕ инициализации карты
 window.addEventListener("hashchange", processOAuthCallback);
 
-// ========== EMAIL AUTH ==========
-async function emailSignIn() {
-    const e = document.getElementById("auth-email").value.trim();
-    const p = document.getElementById("auth-password").value;
-    if (!e || !p) { showAuthError("Заполните поля"); return; }
-
-    if (REQUIRE_RU_EMAIL === true && !isRussianEmail(e)) {
-        showAuthError("Согласно ФЗ №405, регистрация возможна только через российскую почту (.ru, .su, .рф)");
-        return;
-    }
-
-    const { error } = await supabaseClient.auth.signInWithPassword({ email: e, password: p });
-    if (error) showAuthError(translateError(error.message));
-}
-
-async function emailSignUp() {
-    const e = document.getElementById("auth-email").value.trim();
-    const p = document.getElementById("auth-password").value;
-    if (!e || !p) { showAuthError("Заполните поля"); return; }
-    if (p.length < 6) { showAuthError("Минимум 6 символов"); return; }
-
-    if (REQUIRE_RU_EMAIL === true && !isRussianEmail(e)) {
-        showAuthError("Согласно ФЗ №405, регистрация возможна только через российскую почту (.ru, .su, .рф)");
-        return;
-    }
-
-    const { error } = await supabaseClient.auth.signUp({ email: e, password: p });
-    if (error) showAuthError(translateError(error.message));
-    else showAuthError("Проверьте почту");
-}
-function translateError(m) {
-    if (m.includes("rate limit")) return "Подождите час";
-    if (m.includes("Invalid login")) return "Неверный email/пароль";
-    if (m.includes("already registered")) return "Email занят";
-    return m;
-}
 function confirmSignOut() { document.getElementById("confirm-modal").style.display = "flex"; }
 function closeConfirm() { document.getElementById("confirm-modal").style.display = "none"; }
 async function doSignOut() {
@@ -485,6 +405,7 @@ function toggleAuth() {
     m.style.display = opening ? "flex" : "none";
     showAuthError("");
     if (opening) {
+        if (!authConfig?.telegram?.ready) authConfig=null;
         renderAuthProviders();
         loadServerAccount().then((acc) => {
             if (!acc) return;
@@ -495,8 +416,8 @@ function toggleAuth() {
 
 // ========== PROFILE ==========
 function loadUserStats() {
-    const s = localStorage.getItem("stats_" + currentUser?.id);
-    if (s) userStats = JSON.parse(s);
+    const s = window.cpData.getItem("stats_" + currentUser?.id);
+    userStats = s ? JSON.parse(s) : {requests:0};
     fetchUserPlan();
 }
 
@@ -533,31 +454,45 @@ async function fetchUserPlan() {
         console.warn("Не удалось получить статус VIP/PRO:", e);
     }
 }
-function saveStats() { if (currentUser) localStorage.setItem("stats_" + currentUser.id, JSON.stringify(userStats)); }
+function saveStats() { if (currentUser) window.cpData.setItem("stats_" + currentUser.id, JSON.stringify(userStats)); }
 function trackRequest() { userStats.requests++; saveStats(); }
 function openProfile() {
     if (!currentUser) { toggleAuth(); return; }
-    const d = new Date(currentUser.created_at).toLocaleDateString("ru-RU");
+    const d = !currentUser.created_at ? "—" : new Date(currentUser.created_at).toLocaleDateString("ru-RU");
     const p = currentUser.app_metadata?.provider || "email";
     const container = document.getElementById("profile-content");
     container.innerHTML = "";
     const info = document.createElement("div");
     const plan = localStorage.getItem("plan_" + currentUser.id) || "free";
-    let planBadge = '<span style="color:var(--muted-fg)">Free</span>';
-    if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
+    let planBadge = "Explorer";
+    if (telegramTester()) planBadge = "Админ";
+    else if (currentPaidRun()) planBadge = atlasEscape(state.paidReport.plan);
+    else if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
     else if (plan === "pro") planBadge = '<span class="plan-badge plan-pro">PRO</span>';
 
     info.innerHTML =
         '<div class="profile-row"><span class="profile-label">Тариф</span><span>' + planBadge + '</span></div>' +
-        '<div class="profile-row"><span class="profile-label">Email</span><span>' + (currentUser.email || "не указан") + '</span></div>' +
-        '<div class="profile-row"><span class="profile-label">Способ входа</span><span style="text-transform:capitalize">' + p + '</span></div>' +
+        '<div class="profile-row"><span class="profile-label">Email</span><span>' + atlasEscape(currentUser.email || "не указан") + '</span></div>' +
+        '<div class="profile-row"><span class="profile-label">Способ входа</span><span style="text-transform:capitalize">' + atlasEscape(p) + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Регистрация</span><span>' + d + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Запросов</span><span>' + userStats.requests + '</span></div>';
     container.appendChild(info);
-    const history = JSON.parse(localStorage.getItem(getHistoryKey()) || "[]");
+    if(!telegramTester()) {
+        const balance=document.createElement("p");
+        container.appendChild(balance);
+        balance.textContent="Проверяем баланс…";
+        accountBalance().then(data=>{balance.textContent="Доступно разборов · "+data.credits;})
+            .catch(()=>{balance.textContent="Баланс временно недоступен.";});
+    }
+    if(currentUser.serverSession && currentUser.app_metadata?.provider==="telegram") {
+        const tg=document.createElement("p");
+        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Тариф «Админ» · 7 разборов в сутки на всех администраторов":"");
+        container.appendChild(tg);
+    }
+    const history = JSON.parse(window.cpData.getItem(getHistoryKey()) || "[]");
     const histHeader = document.createElement("div");
     histHeader.style.cssText = "margin-top:16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px";
-    histHeader.innerHTML = '<span class="profile-label" style="font-weight:600">История анализов (' + history.length + ')</span>';
+    histHeader.innerHTML = '<span class="profile-label" style="font-weight:600">История в этом браузере (' + history.length + ')</span>';
     if (history.length > 0) {
         const clearBtn = document.createElement("button");
         clearBtn.className = "btn-ghost";
@@ -578,8 +513,8 @@ function openProfile() {
         history.forEach((item, idx) => {
             const dt = new Date(item.date);
             const dtStr = dt.toLocaleDateString("ru-RU") + " " + dt.toLocaleTimeString("ru-RU", {hour:'2-digit', minute:'2-digit'});
-            const modeLabel = item.mode === "free" ? "быстрый" : item.mode === "pro+ai" ? "премиум и AI" : "премиум";
-            const shapeLabel = (item.shape && item.shape.type === "polygon") ? "полигон" : "прямоугольник";
+            const modeLabel = item.mode === "free" ? "обзор" : item.mode === "pro+ai" ? "с отзывами" : "премиум";
+            const shapeLabel = item.circle?.radius ? "радиус " + formatRadius(Number(item.circle.radius)) : "свой участок карты";
             const histItem = document.createElement("div");
             histItem.className = "history-item";
             const itemContent = document.createElement("div");
@@ -588,6 +523,11 @@ function openProfile() {
             itemContent.innerHTML =
                 '<div class="history-item-title">' + modeLabel + ', ' + shapeLabel + ', индекс: ' + (item.score || "?") + '/100, мест: ' + (item.places || 0) + '</div>' +
                 '<div class="history-item-meta"><span>' + dtStr + '</span><span>' + (item.mode || "free") + '</span></div>';
+            if (item.address) {
+                const address=document.createElement("strong");
+                address.textContent=item.address;
+                itemContent.prepend(address);
+            }
             itemContent.onclick = function() { loadFromHistory(idx); };
             const delBtn = document.createElement("button");
             delBtn.className = "history-item-del";
@@ -606,28 +546,21 @@ function closeProfile() { document.getElementById("profile-modal").style.display
 
 // ========== ИСТОРИЯ ЗАПРОСОВ ==========
 function getHistoryKey() {
-    return currentUser ? "qp_history_" + currentUser.id : "qp_history_guest";
-}
-
-/* Гео-проверка при входе больше не повторяется: после первого выбора города
-   ставим флаг, чтобы возврат с oauth (?code=...) не блокировал карту. */
-function markCityChosen() {
-    try { localStorage.setItem("qp_city_ready", "1"); } catch (e) {}
-}
-function cityAlreadyChosen() {
-    try { return localStorage.getItem("qp_city_ready") === "1"; } catch (e) { return false; }
+    return "qp_history_" + currentUser.id;
 }
 
 function saveToHistory(mode, placesCount, score) {
+    if (!window.cpData.enabled("history")) return;
+    if (!currentUser) return;
     if (!state.bbox) return;
     const key = getHistoryKey();
     let history = [];
     try {
-        history = JSON.parse(localStorage.getItem(key) || "[]");
+        history = JSON.parse(window.cpData.getItem(key) || "[]");
     } catch (e) {}
     const center = state.drawnLayer ? state.drawnLayer.getBounds().getCenter() : null;
     let shapeData = null;
-    if (state.drawnLayer) {
+    if (state.drawnLayer && !state.circle) {
         try {
             const isRectangle = state.drawnLayer instanceof L.Rectangle;
             const latlngs = state.drawnLayer.getLatLngs();
@@ -643,6 +576,7 @@ function saveToHistory(mode, placesCount, score) {
         }
     }
     history.unshift({
+        address: rental?.bbox === state.bbox ? rental.name : state.areaName,
         bbox: state.bbox,
         areaShape: state.areaShape,
         circle: state.circle,
@@ -659,14 +593,24 @@ function saveToHistory(mode, placesCount, score) {
         date: new Date().toISOString()
     });
     history = history.slice(0, 20);
-    localStorage.setItem(key, JSON.stringify(history));
+    try { window.cpData.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
 }
 
 function loadFromHistory(idx) {
+    if (!currentUser) return;
     const key = getHistoryKey();
-    const history = JSON.parse(localStorage.getItem(key) || "[]");
+    const history = JSON.parse(window.cpData.getItem(key) || "[]");
     if (!history[idx]) return;
     const h = history[idx];
+    previewRequest?.abort();
+    clearAreaLayers();
+    if (h.circle && [400,800,1200].includes(h.circle.radius)) {
+        rentEl("rent-radius").value=String(h.circle.radius);
+        selectRental(h.circle.lat,h.circle.lon,h.address || "Дом из истории");
+    }
+    state.areaName=h.address || "";
+    state.paidReport=null;
+    state.activeFilter=null;
     state.bbox = h.bbox;
     state.areaShape = h.areaShape || (h.shape && h.shape.type === "polygon" ? "polygon" : "rectangle");
     state.circle = h.circle || null;
@@ -676,9 +620,12 @@ function loadFromHistory(idx) {
     state.orgText = h.orgText || "";
     state.categories = h.categories || {};
     state.reportCache = null;
-    drawnItems.clearLayers();
     let shape = null;
-    if (h.shape && h.shape.points && h.shape.points.length >= 2) {
+    if (rental) {
+        rental.bbox=state.bbox;
+        showRental(state.organizations,{});
+        if (h.places>state.organizations.length) rentEl("rent-note").append(" В истории сохранены только первые 100 мест.");
+    } else if (h.shape && h.shape.points && h.shape.points.length >= 2) {
         const latlngs = h.shape.points.map(p => [p.lat, p.lng]);
         const style = { color: "#b07a5a", fillOpacity: 0.15, weight: 2 };
         if (h.shape.type === "polygon") {
@@ -718,24 +665,26 @@ function loadFromHistory(idx) {
     showScores(state.scores);
     document.getElementById("actions-panel").style.display = "flex";
     document.getElementById("report-btn").style.display = "inline-flex";
-    document.getElementById("quick-questions").style.display = "flex";
+    updateChatInputState();
     closeProfile();
     addBotMessage("Загружено из истории: " + new Date(h.date).toLocaleString("ru-RU"));
 }
 
 function clearHistory() {
+    if (!currentUser) return;
     if (!confirm("Удалить всю историю?")) return;
     localStorage.removeItem(getHistoryKey());
     openProfile();
 }
 
 function deleteHistoryItem(idx, event) {
+    if (!currentUser) return;
     if (event) event.stopPropagation();
     const key = getHistoryKey();
-    let history = JSON.parse(localStorage.getItem(key) || "[]");
+    let history = JSON.parse(window.cpData.getItem(key) || "[]");
     if (!history[idx]) return;
     history.splice(idx, 1);
-    localStorage.setItem(key, JSON.stringify(history));
+    try { window.cpData.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
     openProfile();
 }
 
@@ -789,7 +738,7 @@ if (resizer && sidebar) {
 
 // ========== MAP ==========
 
-const savedPos = localStorage.getItem("qp_map_pos");
+const savedPos = window.cpData.getItem("qp_map_pos");
 if (savedPos) {
     try {
         const p = JSON.parse(savedPos);
@@ -938,6 +887,10 @@ function buildMapControls() {
     const exportBtn = document.getElementById("export-png")
         ? '<button class="map-tool-btn" id="tool-export" title="Скачать карту картинкой" aria-label="Скачать карту" data-icon="download" onclick="exportMapPng()"></button>'
         : '';
+    const tools = document.getElementById("map-tools");
+    if (tools) tools.addEventListener("keydown", event => {
+        if (event.key === "Escape") { tools.open = false; tools.querySelector("summary").focus(); }
+    });
     host.innerHTML =
         '<div class="mc-group">' +
             '<button class="map-tool-btn" id="tool-zoom-in" title="Приблизить" aria-label="Приблизить" onclick="mapZoom(1)">+</button>' +
@@ -1194,7 +1147,6 @@ function formatRadius(m) {
    кварталов. Нужно перед новым выделением, чтобы старая область не
    считалась вместе с новой. */
 function clearAreaLayers() {
-    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
     if (circleState) cancelCircleTool(true);
     drawnItems.clearLayers();
     state.drawnLayer = null;
@@ -1234,15 +1186,6 @@ async function checkAreaShape(opts) {
         const place = d.place ? "Город: " + d.place : "Название места не определилось";
         const size = d.area_km2 ? " · " + d.area_km2 + " км²" : "";
         showAreaCheck(radiusText + place + size, "ok");
-        /* Кварталы нужны не всегда: до первого анализа их просто нет.
-           Поэтому спрашиваем только если область уже считалась. */
-        if (d.snapshot) {
-            fetchAreaQuartals();
-        } else if (o.withQuartals) {
-            showAreaCheck(radiusText + place + size, "ok", {
-                line: "Кварталы появятся после анализа области: выделение готово, данные ещё не собраны."
-            });
-        }
     } catch (e) {
         showAreaCheck("Проверка области не ответила: " + e.message, "warn");
     } finally {
@@ -1275,46 +1218,6 @@ function showAreaCheck(text, tone, opts) {
 function hideAreaCheck() {
     const el = document.getElementById("area-check");
     if (el) el.remove();
-}
-
-/* Проверка «считываются ли районы и кварталы» одним вызовом: сервер уже
-   умеет отдавать имена кварталов из OpenStreetMap, здесь показываем итог
-   в той же строке, что и проверка области. */
-async function fetchAreaQuartals() {
-    if (!state.bbox) return;
-    try {
-        const r = await fetch("/api/districts?" + areaQuery());
-        const d = await safeJson(r);
-        const el = document.getElementById("area-check");
-        if (!el) return;
-        let line = "";
-        if (!r.ok) {
-            line = "Кварталы не посчитались: " + (d.detail || d.error || "сервер не ответил");
-        } else if (!d.cells || !d.cells.length) {
-            line = d.note || "Кварталов пока нет: сначала запустите анализ области.";
-            (d.hints || []).slice(0, 1).forEach((h) => { line += " " + h; });
-        } else {
-            const names = (d.cells || [])
-                .map((c) => c.quarter || c.district)
-                .filter(Boolean);
-            const unique = [...new Set(names)].slice(0, 3);
-            const b = d.boundaries || {};
-            const src = b.available
-                ? "имена из OpenStreetMap" + (b.source === "cache" ? " (кеш)" : "")
-                : "имена не подтянулись, область посчитана без них";
-            line = "Кварталов: " + d.cells.length + " · " + src +
-                (unique.length ? " · " + unique.join(", ") : "");
-        }
-        let lineEl = el.querySelector(".area-check-line");
-        if (!lineEl) {
-            lineEl = document.createElement("span");
-            lineEl.className = "area-check-line";
-            el.insertBefore(lineEl, el.querySelector(".area-check-actions"));
-        }
-        lineEl.innerHTML = line;
-    } catch (e) {
-        /* Молча: основная проверка области уже показана, вторая строка не критична. */
-    }
 }
 
 window.checkAreaShape = checkAreaShape;
@@ -1458,19 +1361,20 @@ function showAnalyzeToolbar() {
     analyzeToolbar.innerHTML = `
         <button class="btn-primary" onclick="openAnalyzeModal('free')">
             <span data-icon="activity"></span>
-            Анализ
-            <span class="btn-tag tag-free">FREE</span>
+            Обзор
+            <span class="btn-tag tag-free">Бесплатно</span>
         </button>
 
         <button class="btn-outline" onclick="openAnalyzeModal('pro')">
             <span data-icon="chart"></span>
-            Премиум
-            <span class="btn-tag tag-pro">PRO</span>
+            Разбор
+            <span class="btn-tag tag-pro">от €4,99</span>
         </button>
 
         <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()" aria-label="Закрыть"><span data-icon="close"></span></button>
     `;
 
+    analyzeToolbar.querySelector(".tag-pro").textContent=telegramTester()?"Бесплатно":"от €4,99";
     analyzeToolbar.addEventListener("click", function(e) { e.stopPropagation(); });
     analyzeToolbar.addEventListener("mousedown", function(e) { e.stopPropagation(); });
 
@@ -1487,17 +1391,14 @@ function hideAnalyzeToolbar() {
 }
 
 function clearDrawnArea() {
-    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
-    drawnItems.clearLayers();
-    state.bbox = null;
-    state.drawnLayer = null;
-    state.areaShape = null;
-    state.circle = null;
-    state.areaCheck = null;
-    hideAreaCheck();
+    if (paidPending || state.chatBusy) return;
+    previewRequest?.abort();
+    map.closePopup();
+    clearAreaLayers();
+    resetAnalysis();
     hideAnalyzeToolbar();
     document.getElementById("actions-panel").style.display = "none";
-    addBotMessage("Область удалена");
+    updateChatInputState();
 }
 // ==================== ПАТЧ ПРЯМОУГОЛЬНИКА (ИСПРАВЛЕННЫЙ) ====================
 function patchRectangleTool() {
@@ -1853,141 +1754,66 @@ map.on("draw:edited", function(e) {
     state.reportCache = null;
 });
 
-// ========== CITY INIT ==========
-function initCity() {
-    const saved = localStorage.getItem("qp_city");
-    if (saved) {
-        const d = JSON.parse(saved);
-        map.setView([d.lat, d.lon], 13);
-        markCityChosen();
-        document.getElementById("city-modal").style.display = "none";
-        const msg = "Привет! Я AI-урбанист\n\nГород: " + d.name + "\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.";
-        addBotMessage(msg);
-        return;
+function initLocationNotice() {
+    const notice = document.getElementById("geo-notice");
+    const share = document.getElementById("geo-share");
+    const locate = document.getElementById("locate");
+    let dot, zooming=false;
+    map.on("zoomstart", () => { zooming=true; });
+    map.on("zoomend", () => { zooming=false; });
+    notice.hidden = !!(savedPos || !navigator.geolocation || localStorage.getItem("qp_geo_dismissed"));
+    function dismiss() {
+        map.off("click", dismiss);
+        notice.hidden = true;
+        localStorage.setItem("qp_geo_dismissed", "1");
     }
-
-    /* Окно города нужно всем: иначе человек не понимает, на каком городе
-       стоит карта. Но это подсказка, а не блокировка: клик по фону и Escape
-       закрывают её, карта остаётся рабочей. */
-    document.getElementById("city-modal").style.display = "flex";
-
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(
-            async (pos) => {
-                try {
-                    const r = await fetch("https://nominatim.openstreetmap.org/reverse?lat=" + pos.coords.latitude + "&lon=" + pos.coords.longitude + "&format=json&accept-language=ru");
-                    const d = await r.json();
-                    const city = d.address?.city || d.address?.town || d.address?.village || "Ваш город";
-                    showCityConfirm(city, pos.coords.latitude, pos.coords.longitude);
-                } catch (e) {
-                    skipToMoscow();
-                }
-            },
-            () => {
-                // Пользователь отказал в доступе к геолокации
-                skipToMoscow();
-            },
-            { timeout: 7000, enableHighAccuracy: false }
-        );
-    } else {
-        skipToMoscow();
-    }
-}
-
-function skipToMoscow() {
-    clearTimeout(cityInitTimeout);
-    detectedCity = "Москва";
-    detectedLat = 55.7558;
-    detectedLon = 37.6173;
-    document.getElementById("city-detecting").style.display = "none";
-    document.getElementById("city-confirm").style.display = "none";
-    document.getElementById("city-input-block").style.display = "none";
-    markCityChosen();
-    map.setView([55.7558, 37.6173], 13);
-    document.getElementById("city-modal").style.display = "none";
-    addBotMessage("Привет! Я AI-урбанист\n\nГород: Москва\n\nВыберите интересующую вас область с помощью:\nмногоугольником или прямоугольником в левом нижнем углу карты\nзатем нажмите Анализ\n\nВы можете изменить точки области или удалить неудачную через меню редактирования.");
-}
-
-function showCityConfirm(c, lat, lon) {
-    detectedCity = c; detectedLat = lat; detectedLon = lon;
-    document.getElementById("city-detecting").style.display = "none";
-    document.getElementById("city-name-show").textContent = c;
-    document.getElementById("city-confirm").style.display = "block";
-}
-
-// ========== SEARCH ==========
-let searchTimeout;
-document.getElementById("search-input").addEventListener("input", e => {
-    clearTimeout(searchTimeout);
-    const q = e.target.value.trim();
-    const resultsContainer = document.getElementById("search-results");
-
-    if (q.length < 2) {
-        resultsContainer.innerHTML = "";
-        return;
-    }
-
-
-    searchTimeout = setTimeout(async () => {
-        try {
-            const r = await fetch("/api/search?q=" + encodeURIComponent(q));
-            if (!r.ok) return;
-            const d = await r.json();
-
-            resultsContainer.innerHTML = "";
-            if (!d.results || !d.results.length) {
-                resultsContainer.innerHTML = '<div class="search-item">Не найдено</div>';
-                return;
-            }
-
-            d.results.forEach(item => {
-                const div = document.createElement("div");
-                div.className = "search-item";
-                div.textContent = item.display_name.substring(0, 70);
-                div.onclick = () => {
-                    map.setView([item.lat, item.lon], 16);
-                    resultsContainer.innerHTML = "";
-                    document.getElementById("search-input").value = item.display_name.substring(0, 50);
-                };
-                resultsContainer.appendChild(div);
-            });
-        } catch (e) {
-            console.error("Ошибка поиска:", e);
+    document.getElementById("geo-close").onclick = dismiss;
+    map.on("click", dismiss);
+    document.getElementById("search-input").addEventListener("input", dismiss, {once:true});
+    locate.onclick = share.onclick = () => {
+        notice.hidden = share.hidden = false;
+        locate.disabled = share.disabled = true;
+        notice.querySelector("p").textContent = "Определяем местоположение…";
+        function finish() {
+            locate.disabled = share.disabled = false;
+            return !notice.hidden;
         }
-    }, 400);
+        function unavailable() {
+            if (!finish()) return;
+            notice.querySelector("p").textContent = "Не удалось определить местоположение. Проверьте разрешение браузера.";
+            share.hidden = true;
+        }
+        if (!navigator.geolocation) return unavailable();
+        navigator.geolocation.getCurrentPosition(({coords}) => {
+            if (!finish()) return;
+            dismiss();
+            const here = [coords.latitude, coords.longitude];
+            map.closePopup();
+            // Leaflet completes a double-tap zoom even after map.stop().
+            const centerHere = () => map.setView(here, Math.max(15, map.getZoom()), {animate:false});
+            if (zooming) map.once("zoomend", centerHere);
+            else centerHere();
+            if (dot) dot.remove();
+            dot = L.circleMarker(here, {interactive:false, radius:7, color:"white", weight:3,
+                fillColor:"#2580ed", fillOpacity:1, pane:"markerPane", className:"my-location"}).addTo(map);
+        }, unavailable, {timeout:10000, enableHighAccuracy:true});
+    };
+}
+
+document.querySelectorAll(".info-tooltip-trigger").forEach(button => {
+    button.onclick = () => {
+        const panel = document.getElementById(button.getAttribute("aria-controls"));
+        panel.hidden = !panel.hidden;
+        button.setAttribute("aria-expanded", String(!panel.hidden));
+        if (!panel.hidden) panel.scrollIntoView({block:"nearest"});
+    };
 });
 
-
-    const searchBoxEl = document.querySelector(".search-box");
-    const searchInputEl = document.getElementById("search-input");
-
-    if (searchInputEl && searchBoxEl) {
-        searchInputEl.addEventListener("focus", () => {
-            if (isMobile()) {
-                searchBoxEl.classList.add("search-open");
-                searchInputEl.removeAttribute("readonly");
-            }
-        });
-
-        document.addEventListener("click", (e) => {
-            if (isMobile() && searchBoxEl.classList.contains("search-open")) {
-                if (!e.target.closest(".search-box")) {
-                    searchBoxEl.classList.remove("search-open");
-                    document.getElementById("search-results").innerHTML = "";
-                    if (!searchInputEl.value) searchInputEl.setAttribute("readonly", "readonly");
-                }
-            }
-        });
-    }
-
-
-
-
-
+// ========== SEARCH ==========
 function processApifyResults(items, fromCache, freshness, changes, alerts) {
     const filtered = items.filter(o => o.lat && o.lon && isInsideDrawn(o.lat, o.lon));
     if (filtered.length === 0) {
-        addBotMessage("В выделенной области ничего не найдено");
+        addBotMessage("Для этого места пока нет данных.");
         return;
     }
     state.organizations = filtered.map(x => ({
@@ -1999,6 +1825,7 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
         lat: x.lat,
         lon: x.lon
     }));
+    state.reportCache = null;
     state.scrapedData = filtered;
     state.scores = calculateApifyScores(filtered);
     state.categories = countApifyCategories(filtered);
@@ -2028,7 +1855,7 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
     document.getElementById("report-btn").style.display = "inline-flex";
     const scrapeBtn = document.getElementById("scrape-btn");
     if (scrapeBtn) scrapeBtn.style.display = "inline-flex";
-    document.getElementById("quick-questions").style.display = "flex";
+    updateChatInputState();
 }
 
 function renderApifyMarkers() {
@@ -2037,7 +1864,7 @@ function renderApifyMarkers() {
     state.organizations.forEach(o => {
         if (!isInsideDrawn(o.lat, o.lon)) return;
         if (state.activeFilter && state.activeFilter !== "Разнообразие") {
-            if (!(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
+            if (o.category_ui ? o.category_ui!==state.activeFilter : !(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
         }
         /* Один тон на все точки: смысл несёт заливка, а не «радуга рейтингов».
            Закрытые заведения и текущая точка области отличаются рамкой. */
@@ -2045,17 +1872,17 @@ function renderApifyMarkers() {
         const isClosed = o.status === "CLOSED_PERMANENTLY" || o.status === "CLOSED_TEMPORARILY";
         if (isClosed) color = "#6f6a63";
         const radius = Math.min(11, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
-        let tt = "<b>" + o.name + "</b>";
+        let tt = "<b>" + atlasEscape(o.name) + "</b>";
         if (o.rating) tt += "<br>рейтинг " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
-        if (o.category_raw || o.category) tt += "<br><i>" + (o.category_raw || o.category) + "</i>";
+        if (o.category_raw || o.category) tt += "<br><i>" + atlasEscape(o.category_raw || o.category) + "</i>";
         if (o.status === "CLOSED_PERMANENTLY") tt += "<br>закрыто навсегда";
         else if (o.status === "CLOSED_TEMPORARILY") tt += "<br>временно закрыто";
         else if (o.open_now === true) tt += "<br>сейчас открыто";
         else if (o.open_now === false) tt += "<br>сейчас закрыто";
-        L.circleMarker([o.lat, o.lon], {
+        addPlace([o.lat, o.lon], {
             radius: radius, color: "#fff", weight: 1.5,
             fillColor: color, fillOpacity: 0.85
-        }).bindTooltip(tt, { direction: "top" }).addTo(state.markersLayer);
+        }, tt, state.markersLayer);
     });
     state.markersLayer.addTo(map);
 }
@@ -2157,9 +1984,18 @@ const CHART_TONES = ["#c08a63", "#a9795a", "#d3a17a", "#b98a6e", "#9d7156",
     "#c9a184", "#a67c5c", "#8f6a52", "#d0b39a", "#a89484"];
 
 function toggleFilter(c) {
-    state.activeFilter = state.activeFilter === c ? null : c;
-    renderFilteredMarkers();
-    showScores(state.scores);
+    state.activeFilter = c==="Разнообразие" ? null : c;
+    document.querySelectorAll(".metric-row").forEach(row=>{
+        const active=row.dataset.category===state.activeFilter;
+        row.classList.toggle("active",active);
+        row.setAttribute("aria-pressed",String(active));
+    });
+    if (state.heatLayer) {
+        if(state.activeFilter) map.removeLayer(state.heatLayer);
+        else if(!map.hasLayer(state.heatLayer)) state.heatLayer.addTo(map);
+    }
+    if(state.scrapedData?.length) renderApifyMarkers();
+    else renderFilteredMarkers();
 }
 
 function getAmenityCategoryName(amenity) {
@@ -2178,7 +2014,7 @@ function renderFilteredMarkers() {
         const poiCategory = getAmenityCategoryName(o.amenity);
 
         if (state.activeFilter && state.activeFilter !== "Разнообразие") {
-            if (!(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
+            if (o.category_ui ? o.category_ui!==state.activeFilter : !(CAT_MAP[state.activeFilter] || []).includes(o.amenity)) return;
         }
 
         let name = o.name || o.amenity || "";
@@ -2189,15 +2025,26 @@ function renderFilteredMarkers() {
         // Каждая категория окрашивается в свой цвет из CAT_COLORS
         const color = CAT_COLORS[poiCategory] || "#b07a5a";
 
-        L.circleMarker([o.lat, o.lon], {
+        addPlace([o.lat, o.lon], {
             radius: 5,
             color: "#3a332e",
             fillColor: color,
             fillOpacity: 0.9,
             weight: 1
-        }).bindTooltip("<b>" + (o.name || "Точка интереса") + "</b><br><span style='color:" + color + "'>точка</span> " + (poiCategory || "Другое"), { direction: "top" }).addTo(state.markersLayer);
+        }, "<b>" + atlasEscape(name) + "</b><br>" + atlasEscape(poiCategory || "Другое"), state.markersLayer);
     });
     state.markersLayer.addTo(map);
+}
+
+function addPlace(point, style, html, group) {
+    const marker = L.circleMarker(point, {...style, bubblingMouseEvents:false});
+    if (!isMobile()) marker.bindTooltip(html, {direction:"top"});
+    if (state.circle) {
+        const meters = map.distance(point, [state.circle.lat,state.circle.lon]);
+        html += "<br>От дома · " + Math.round(meters) + " м по прямой";
+    }
+    marker.bindPopup(html, {maxWidth:220, autoPanPaddingTopLeft:[16,84],
+        autoPanPaddingBottomRight:[16,100]}).addTo(group);
 }
 
 function isInsideDrawn(lat, lon) {
@@ -2234,8 +2081,6 @@ function isInsideDrawn(lat, lon) {
 }
 
 // ========== АКТУАЛЬНОСТЬ ДАННЫХ ==========
-// Сервер всегда отдаёт возраст данных. Показываем его прямо, без иллюзий
-// «реального времени»: пользователь решает, верить картинке или обновить.
 const SOURCE_LABELS = {
     apify: "Скрапер карт",
     ya: "Яндекс.Карты",
@@ -2243,12 +2088,6 @@ const SOURCE_LABELS = {
     google_places: "Google Places",
     osm: "OpenStreetMap"
 };
-const SOURCE_HINTS = {
-    apify: "данные, которые видит человек в Яндекс/Google картах",
-    osm: "бесплатный OSM: без рейтингов и статусов",
-    google: "резервный источник Places API"
-};
-
 function applyFreshness(data) {
     if (!data) return;
     state.freshness = data.freshness || null;
@@ -2259,43 +2098,8 @@ function applyFreshness(data) {
     state.brief = data.brief || null;
     state.dataSource = data.source || (data.freshness && data.freshness.source) || "";
     if (data.area && data.area.name) state.areaName = data.area.name;
-    renderFreshnessChip();
     renderChangesBlock();
     if (Array.isArray(data.organizations) && data.organizations.length) renderAlertsInScores();
-}
-
-function renderFreshnessChip() {
-    const el = document.getElementById("map-freshness");
-    if (!el) return;
-    const f = state.freshness;
-    if (!f && !state.dataSource) { el.style.display = "none"; return; }
-    const srcKey = (f && f.source) || state.dataSource;
-    const src = SOURCE_LABELS[srcKey] || "данные";
-    const hint = SOURCE_HINTS[srcKey] || "";
-    const age = f ? f.age_label : "нет данных";
-    const cls = f ? (f.stale ? "stale" : (f.cached ? "cached" : "live")) : "live";
-    const ch = state.changes;
-    let html = '<div class="freshness-top"><span class="freshness-dot ' + cls + '"></span>';
-    html += '<span class="freshness-age">' + (f ? (f.cached ? "Слепок: " : "Данные: ") + age : "Данные получены") + '</span>';
-    html += '<span class="freshness-src" title="' + hint + '">' + src + '</span></div>';
-    if (state.apify) {
-        html += '<div class="freshness-scraper">' + Math.round((state.apify.duration_ms || 0) / 1000) + ' с · ' +
-            state.apify.items_raw + ' строк → ' + state.apify.items_used + ' мест' +
-            (state.apify.cached ? " · кеш" : "") + '</div>';
-    }
-    if (ch && ch.available) {
-        html += '<div class="freshness-changes">' + ch.headline + '</div>';
-    }
-    const closed = state.scores && state.scores.closed_permanently;
-    if (closed) html += '<div class="freshness-warn">Закрыто навсегда: ' + closed + '</div>';
-    html += '<button class="freshness-refresh" onclick="refreshAnalysis()" title="Запросить свежие данные">Обновить</button>';
-    el.innerHTML = html;
-    el.style.display = "block";
-}
-
-function refreshAnalysis() {
-    if (!state.bbox) { addBotMessage("Сначала выделите область на карте"); return; }
-    runFreeAnalysis(state.lastCategories || [], { refresh: true });
 }
 
 function changesTypeLabel(t) {
@@ -2336,11 +2140,11 @@ function changesHtml(changes) {
 function renderChangesBlock() {
     const block = document.getElementById("report-changes");
     if (block) {
-        const html = changesHtml(state.changes);
+        const html = state.changes?.available ? changesHtml(state.changes) : "";
         block.innerHTML = html ? '<div class="changes-card">' + html + '</div>' : "";
     }
     const panel = document.getElementById("changes-modal-body");
-    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">Пока нет данных. сделайте анализ области.</div>';
+    if (panel) panel.innerHTML = changesHtml(state.changes) || '<div class="changes-empty">Выберите дом, чтобы увидеть изменения рядом с ним.</div>';
     if (Array.isArray(state.alerts) && state.alerts.length) {
         const alertsEl = document.getElementById("changes-modal-alerts");
         if (alertsEl) alertsEl.innerHTML = alertsHtml(state.alerts);
@@ -2386,132 +2190,6 @@ function openChanges() {
     renderChangesBlock();
 }
 
-/* ==================== КВАРТАЛЫ В ОБЛАСТИ ====================
-   Сервер режет выделенную область на клетки ~250 м и считает по каждой те же
-   метрики, что и для всей области. Здесь показываем список и подсвечиваем
-   клетки на карте: человек видит не средний индекс, а «где именно живее». */
-
-
-async function openDistricts() {
-    if (!state.bbox) {
-        addBotMessage("Сначала выделите область на карте, потом откройте кварталы.");
-        return;
-    }
-    openDrawer("districts-modal", "Кварталы в области",
-        '<div id="districts-body"><div class="changes-empty">Считаю кварталы по уже собранным данным.</div></div>' +
-        '<div class="drawer-hint">Клетка около 250 м, это два-три городских квартала. Новый запуск скрапера не нужен, используется последний слепок области.</div>');
-
-    try {
-        const r = await fetch("/api/districts?" + areaQuery());
-        const d = await safeJson(r);
-        if (!r.ok) {
-            document.getElementById("districts-body").innerHTML =
-                '<div class="changes-empty">' + (d.detail || d.error || "Не удалось посчитать кварталы") + '</div>';
-            return;
-        }
-        renderDistricts(d);
-    } catch (e) {
-        document.getElementById("districts-body").innerHTML =
-            '<div class="changes-empty">Ошибка: ' + e.message + '</div>';
-    }
-}
-
-function renderDistricts(d) {
-    const body = document.getElementById("districts-body");
-    if (!body) return;
-
-    if (!d.cells || !d.cells.length) {
-        body.innerHTML =
-            '<div class="changes-empty">' + (d.note || "В этой области слишком мало данных для разбивки на кварталы.") + '</div>' +
-            (d.hints || []).map((h) => '<div class="districts-hint">' + h + '</div>').join("");
-        return;
-    }
-
-    const rows = d.cells.slice(0, 12).map((c) => {
-        const gapText = c.gaps && c.gaps.length ? "нет: " + c.gaps.join(", ") : "";
-        const strongText = c.strong && c.strong.length ? "сильнее: " + c.strong.join(", ") : "";
-        /* Имя района и имя квартала показываем отдельно: внутри одного района
-           обычно несколько клеток, и человеку важно видеть, какая именно. */
-        const place = (c.district && c.quarter && c.district !== c.quarter)
-            ? c.district + ' · ' + c.quarter
-            : (c.district || c.quarter || '');
-        return '<button class="district-row" onclick="focusDistrict(\'' + c.bbox + '\')">' +
-            '<span class="district-index">' + c.index + '</span>' +
-            '<span class="district-text">' +
-                '<span class="district-name">' + c.label + '</span>' +
-                (place && place !== c.label ? '<span class="district-place">' + place + '</span>' : '') +
-                '<span class="district-meta">' + c.places + ' мест · ' + c.poi_density + ' на км² · ' +
-                    (c.avg_rating ? 'рейтинг ' + c.avg_rating : 'без рейтинга') +
-                    (c.closed_permanently ? ' · закрыто навсегда: ' + c.closed_permanently : '') + '</span>' +
-                '<span class="district-verdict">' + c.verdict + '</span>' +
-                ((gapText || strongText)
-                    ? '<span class="district-tags">' + gapText + (gapText && strongText ? " · " : "") + strongText + '</span>'
-                    : "") +
-            '</span></button>';
-    }).join("");
-
-    const summary = d.summary || {};
-    body.innerHTML =
-        '<div class="districts-head">' +
-            '<span class="changes-stat">' + summary.count + ' кварталов в области</span>' +
-            (summary.best ? '<span class="changes-stat new">живее всех: ' + summary.best + '</span>' : '') +
-            (summary.quietest ? '<span class="changes-stat vanished">спокойнее всех: ' + summary.quietest + '</span>' : '') +
-        '</div>' +
-        ((summary.districts || []).length
-            ? '<div class="districts-areas">Районы: ' + summary.districts.join(', ') + '</div>'
-            : '') +
-        '<div class="districts-freshness">Данные: ' + (d.source || "нет данных") +
-            (d.as_of ? ', собраны ' + ageLabel(d.age_min) : '') +
-            '. Всего мест: ' + d.total_places + '.</div>' +
-        '<div class="districts-list">' + rows + '</div>' +
-        ((summary.neighbors || []).length
-            ? '<div class="districts-neighbors-title">Рядом, но вне области</div>' +
-              '<div class="districts-neighbors">' +
-              summary.neighbors.map((n) =>
-                  '<div class="neighbor-row"><span class="neighbor-name">' + n.name +
-                  '</span><span class="neighbor-meta">' + (n.kind === 'district' ? 'район' : 'квартал') +
-                  ' · ' + n.places + ' мест в данных</span></div>').join('') +
-              '</div>'
-            : '') +
-        (d.hints || []).map((h) => '<div class="districts-hint">' + h + '</div>').join("");
-
-    paintSvgIcons();
-    paintDistricts(d);
-}
-
-function ageLabel(minutes) {
-    const m = Number(minutes) || 0;
-    if (m < 1) return "только что";
-    if (m < 60) return m + " мин назад";
-    const h = Math.round(m / 60);
-    if (h < 24) return h + " ч назад";
-    return Math.round(h / 24) + " дн назад";
-}
-
-/* Подсветка клеток: чем выше индекс, тем плотнее заливка. Один тон, как в остальном интерфейсе. */
-function paintDistricts(d) {
-    if (districtsLayer) { map.removeLayer(districtsLayer); districtsLayer = null; }
-    if (!d.cells || !d.cells.length) return;
-    districtsLayer = L.layerGroup();
-    const max = Math.max.apply(null, d.cells.map((c) => c.index)) || 100;
-    d.cells.forEach((c) => {
-        const intensity = Math.max(0.06, Math.min(0.42, (c.index / max) * 0.42));
-        const rect = L.rectangle([
-            [c.center.lat - 0.00125, c.center.lon - 0.00125],
-            [c.center.lat + 0.00125, c.center.lon + 0.00125]
-        ], {
-            color: "#b07a5a", weight: 1, opacity: 0.55,
-            fillColor: "#b07a5a", fillOpacity: intensity
-        });
-        rect.bindTooltip(
-            "<b>" + c.label + "</b><br>индекс " + c.index + ", мест " + c.places +
-            "<br>" + c.verdict, { direction: "top" }
-        );
-        rect.addTo(districtsLayer);
-    });
-    districtsLayer.addTo(map);
-}
-
 /**
  * Скачать текущий вид карты картинкой.
  * Тайлы OSM приходят с чужого домена, поэтому canvas с ними «грязный» и
@@ -2525,15 +2203,6 @@ function exportMapPng() {
         "Так картинка выходит без потерь, а тайлы OSM остаются в исходном качестве."
     );
 }
-
-window.focusDistrict = function (bboxStr) {
-    const parts = String(bboxStr).split(",").map(Number);
-    if (parts.length !== 4 || parts.some((n) => !isFinite(n))) return;
-    const [south, west, north, east] = parts;
-    map.fitBounds([[south, west], [north, east]], { maxZoom: 17 });
-};
-
-window.openDistricts = openDistricts;
 
 async function openWatchlist() {
     openDrawer("watch-modal", "Мои зоны",
@@ -2624,6 +2293,7 @@ function enableDistrictsButton() {
 }
 
 function showScores(s) {
+    document.getElementById("new-analysis").hidden = false;
     const panel = document.getElementById("scores-panel");
     panel.style.display = "flex";
 
@@ -2645,7 +2315,7 @@ function showScores(s) {
     html += '<div class="combined-divider"></div>';
 
     html += '<div class="combined-col">';
-    html += '<div class="score-label">Плотность POI</div>';
+    html += '<div class="score-label">Плотность мест</div>';
     html += '<div class="score-big" style="font-size:24px">' + dLevel + '</div>';
     html += '<div class="score-sub">мест/км² · ' + dLabel + '</div>';
     html += '<button class="btn-density-details" onclick="toggleDensityDetails(event)">Подробнее ▾</button>';
@@ -2668,7 +2338,6 @@ function showScores(s) {
             '<span class="status-chip open">Открыто: ' + (s.open_now || 0) + '</span>' +
             '<span class="status-chip temp">⏸ Временно: ' + (s.closed_temporarily || 0) + '</span>' +
             '<span class="status-chip closed">Закрыто навсегда: ' + (s.closed_permanently || 0) + '</span></div>';
-        html += '<div class="score-sub">' + (state.freshness ? "Проверено: " + state.freshness.age_label : "") + '</div>';
         html += '</div>';
     }
 
@@ -2678,18 +2347,30 @@ function showScores(s) {
         { label: "Образование", value: s.education }, { label: "Досуг", value: s.entertainment },
         { label: "Разнообразие", value: s.diversity }
     ];
-    html += '<div class="score-card"><div class="score-label">Метрики</div><div class="metrics-grid">';
+    html += '<div class="score-card"><div class="score-label">Метрики</div><p class="metric-hint">Один клик выделяет категорию на карте. Двойной клик возвращает все категории.</p><div class="metrics-grid">';
     metrics.forEach(m => {
+        const score=Number.isFinite(m.value) ? m.value : null;
         const color = m.value >= 60 ? "var(--success)" : m.value >= 30 ? "var(--warning)" : "var(--destructive)";
         const active = state.activeFilter === m.label ? "active" : "";
-        html += '<div class="metric-row ' + active + '" onclick="toggleFilter(\'' + m.label + '\')">';
+        html += '<div role="button" tabindex="0" data-category="'+m.label+'" aria-pressed="'+!!active+'" class="metric-row '+active+'">';
+
         html += '<span class="metric-dot" style="background:' + (CAT_COLORS[m.label] || "#b07a5a") + '"></span>';
         html += '<span class="metric-label">' + m.label + '</span>';
-        html += '<div class="metric-bar-bg"><div class="metric-bar-fill" style="width:' + m.value + '%;background:' + color + '"></div></div>';
-        html += '<span class="metric-value">' + m.value + '</span></div>';
+        html += '<div class="metric-bar-bg"><div class="metric-bar-fill" style="width:' + (score ?? 0) + '%;background:' + color + '"></div></div>';
+        html += '<span class="metric-value">' + (score ?? '—') + '</span></div>';
     });
     html += '</div></div>';
     panel.innerHTML = html;
+    panel.querySelectorAll(".metric-row").forEach(row=>{
+        row.onclick=e=>toggleFilter(e.detail>=2 ? null : row.dataset.category);
+        row.ondblclick=()=>toggleFilter(null);
+        row.onkeydown=e=>{
+            if(["Enter"," ","Escape"].includes(e.key)) {
+                e.preventDefault();
+                toggleFilter(e.key==="Escape"||state.activeFilter===row.dataset.category ? null : row.dataset.category);
+            }
+        };
+    });
     renderAlertsInScores();
 }
 
@@ -2730,13 +2411,24 @@ document.addEventListener("click", (e) => {
 });
 
 // ========== REPORT ==========
+function displayReport() {
+    document.getElementById("report-modal").style.display = "flex";
+    document.getElementById("report-export-area").scrollTop = 0;
+    const sun = document.getElementById("sun");
+    sun.hidden = typeof rental === "undefined" || !rental || rental.bbox !== state.bbox;
+    sun.open = false;
+    renderCharts();
+    renderChartLegend();
+}
+
 async function generateReport() {
+    document.getElementById("pdf-btn").style.display = currentPaidRun() ? "inline-flex" : "none";
+    const snapshot = state.organizations;
+    const area = state.bbox;
     const btn = document.getElementById("report-btn");
     if (state.reportCache) {
         document.getElementById("report-text").innerHTML = markdownToHtml(state.reportCache);
-        renderCharts();
-        renderChartLegend();
-        document.getElementById("report-modal").style.display = "flex";
+        displayReport();
         return;
     }
     btn.disabled = true;
@@ -2752,6 +2444,7 @@ async function generateReport() {
             body: JSON.stringify({
                 org_text: state.orgText || "",
                 scores: state.scores || {},
+                bbox: area,
                 scraped_data: state.scrapedData || [],
                 city: state.areaName || "",
                 categories: state.categories || {},
@@ -2769,11 +2462,10 @@ async function generateReport() {
         try { data = await safeJson(r); }
         catch (jsonErr) { addBotMessage("Ошибка: " + jsonErr.message); return; }
         if (!data.report) { addBotMessage("Пустой ответ"); return; }
+        if (area !== state.bbox || snapshot !== state.organizations) return;
         state.reportCache = data.report;
         document.getElementById("report-text").innerHTML = markdownToHtml(data.report);
-        renderCharts();
-        renderChartLegend();
-        document.getElementById("report-modal").style.display = "flex";
+        displayReport();
     } catch (e) {
         if (e.name === 'AbortError') {
             addBotMessage("Превышено время ожидания (>90 сек). AI перегружен, попробуйте ещё раз.");
@@ -2819,12 +2511,33 @@ function reportShares() {
     });
 }
 
+// Use the very same repeating tile for a slice, both legends and PDF export.
+function hatchTile(row,index) {
+    const tile=document.createElement("canvas");
+    const size=index<6 ? 9 : 13;
+    tile.width=tile.height=size;
+    const ctx=tile.getContext("2d");
+    ctx.fillStyle=row.color;
+    ctx.fillRect(0,0,size,size);
+    ctx.strokeStyle=index%2 ? "#fff4dfba" : "#39231999";
+    ctx.lineWidth=1.5;
+    const kind=index%6;
+    if(index>=6) ctx.setLineDash([4,2]);
+    ctx.beginPath();
+    if(kind===0 || kind===4){ctx.moveTo(-1,size+1);ctx.lineTo(size+1,-1)}
+    if(kind===1 || kind===4){ctx.moveTo(-1,-1);ctx.lineTo(size+1,size+1)}
+    if(kind===2 || kind===5){ctx.moveTo(0,size/2);ctx.lineTo(size,size/2)}
+    if(kind===3 || kind===5){ctx.moveTo(size/2,0);ctx.lineTo(size/2,size)}
+    ctx.stroke();
+    return tile;
+}
+
 function renderCharts() {
     if (typeof Chart === "undefined") return;
     const s = state.scores || {};
     const rows = reportShares();
 
-    /* Круг: только цвета из палитры категорий, в том же порядке, что и легенда. */
+    const ink=getComputedStyle(document.getElementById("report-text")).color;
     if (state.pieChart) { state.pieChart.destroy(); state.pieChart = null; }
     const pieEl = document.getElementById("pieChart");
     if (pieEl && rows.length) {
@@ -2834,17 +2547,17 @@ function renderCharts() {
                 labels: rows.map((r) => r.name + " · " + r.value),
                 datasets: [{
                     data: rows.map((r) => r.value),
-                    backgroundColor: rows.map((r) => r.color),
+                    backgroundColor: rows.map((r,i) => pieEl.getContext("2d").createPattern(hatchTile(r,i),"repeat") || r.color),
                     borderColor: "#2b2724",
                     borderWidth: 1
                 }]
             },
             options: {
-                responsive: true, maintainAspectRatio: false, cutout: "58%",
+                animation:false, responsive: true, maintainAspectRatio: false, cutout: "54%",
                 plugins: {
                     legend: {
                         position: "right",
-                        labels: { color: "#d8d2ca", font: { size: 10 }, boxWidth: 10, padding: 8 }
+                        labels: { color: ink, font: { size: 10 }, boxWidth: 16, boxHeight: 12, padding: 8 }
                     },
                     tooltip: {
                         callbacks: {
@@ -2883,7 +2596,7 @@ function renderCharts() {
                 indexAxis: "y", responsive: true, maintainAspectRatio: false,
                 scales: {
                     x: { max: 100, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#a9a29a" } },
-                    y: { grid: { display: false }, ticks: { color: "#d8d2ca", font: { size: 11 } } }
+                    y: { grid: { display: false }, ticks: { color: ink, font: { size: 11 } } }
                 },
                 plugins: {
                     legend: { display: false },
@@ -2923,7 +2636,7 @@ function renderCharts() {
                         min: 0, max: 100,
                         grid: { color: "rgba(255,255,255,0.08)" },
                         angleLines: { color: "rgba(255,255,255,0.08)" },
-                        pointLabels: { color: "#d8d2ca", font: { size: 10 } },
+                        pointLabels: { color: ink, font: { size: 10 } },
                         ticks: { color: "#7d7770", backdropColor: "transparent", stepSize: 25 }
                     }
                 },
@@ -2939,10 +2652,15 @@ function renderChartLegend() {
     if (!box) return;
     const rows = reportShares();
     if (!rows.length) { box.innerHTML = ""; return; }
-    box.innerHTML = rows.map((r) =>
-        '<span class="legend-item"><span class="legend-swatch" style="background:' + r.color + '"></span>' +
-        r.name + " · " + r.value + " (" + r.share + "%)</span>"
-    ).join("");
+    box.replaceChildren(...rows.map((r,i)=>{
+        const item=document.createElement("span");
+        item.className="legend-item";
+        const swatch=hatchTile(r,i);
+        swatch.className="legend-swatch";
+        swatch.setAttribute("aria-hidden","true");
+        item.append(swatch,r.name+" · "+r.value+" ("+r.share+"%)");
+        return item;
+    }));
 }
 
 function closeReport() { document.getElementById("report-modal").style.display = "none"; }
@@ -3018,7 +2736,7 @@ function buildReportPages() {
                 ctx.fillRect(0, 0, W, 64);
                 ctx.fillStyle = "#f6f2ec";
                 ctx.font = "600 13px Helvetica, Arial, sans-serif";
-                ctx.fillText("Atlas. Портрет квартала", M, 30);
+                ctx.fillText("City Portrait · Отчёт о районе", M, 30);
                 ctx.font = "9px Helvetica, Arial, sans-serif";
                 ctx.fillStyle = "#c9bfb4";
                 ctx.fillText(new Date().toLocaleString("ru-RU"), M, 46);
@@ -3296,6 +3014,7 @@ function inspectPage(canvas) {
 }
 
 async function exportPDF() {
+    if (!currentPaidRun()) return showPlans();
     const btn = document.getElementById("pdf-btn");
     if (btn) { btn.disabled = true; btn.innerHTML = "Готовлю файл"; }
     try {
@@ -3315,7 +3034,7 @@ async function exportPDF() {
         }
         const bytes = pagesToPdf(pages);
         const blob = new Blob([bytes], { type: "application/pdf" });
-        const name = "atlas-" + (state.areaName || "район").replace(/[^a-zA-Zа-яА-Я0-9]+/g, "-").toLowerCase() + ".pdf";
+        const name = "city-portrait-" + (state.areaName || "район").replace(/[^a-zA-Zа-яА-Я0-9]+/g, "-").toLowerCase() + ".pdf";
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -3333,12 +3052,70 @@ async function exportPDF() {
 }
 
 // ========== ЕДИНОЕ ОКНО НАСТРОЕК АНАЛИЗА ==========
+async function accountBalance() {
+    const user=currentUser?.id;
+    const r=await fetch("/api/buyer",{method:"POST",headers:await atlasAuthHeaders(),body:"{}"});
+    const data=await safeJson(r);
+    if (!r.ok || !user || user!==currentUser?.id || !Number.isInteger(data.credits)) throw Error();
+    return data;
+}
+function showPlans() {
+    const dialog = document.getElementById("plans");
+    const next = document.getElementById("plan-next");
+    const buyer = document.getElementById("buyer-start");
+    const status = document.getElementById("buyer-status");
+    status.hidden=true;
+    buyer.hidden=!currentUser || telegramTester();
+    document.getElementById("purchase-note").hidden=telegramTester();
+    buyer.onclick=async()=>{
+        if (!currentUser) { dialog.close(); toggleAuth(); return; }
+        const user=currentUser.id;
+        buyer.disabled=true;
+        status.hidden=false;
+        status.textContent="Проверяем аккаунт…";
+        try {
+            const data=await accountBalance();
+            if(user!==currentUser?.id) return;
+            status.replaceChildren("Выберите пакет, чтобы запросить оплату по почте. После подтверждения разборы появятся в профиле.");
+            for (const plan of ["Single","Compare","Relocation"]) {
+                const link=document.createElement("a");
+                link.className="btn-outline";
+                link.textContent=plan;
+                link.href="mailto:support@cityportrait.app?subject="+encodeURIComponent("City Portrait · "+plan)+"&body="+encodeURIComponent("Хочу приобрести "+plan+". Номер покупателя "+data.buyer+". Пришлите условия оплаты.");
+                status.append(" ",link);
+            }
+            status.append(document.createElement("br"),"Номер покупателя · "+data.buyer);
+            buyer.hidden=true;
+        } catch { status.textContent="Не удалось проверить аккаунт. Войдите заново перед оплатой."; }
+        finally { buyer.disabled=false; }
+    };
+    next.textContent = !currentUser ? "Войти для оплаты" : !state.bbox ? "Выбрать адрес" : telegramTester() ? "Разбор без оплаты" : "Перейти к разбору";
+    next.onclick = () => {
+        dialog.close();
+        if (!currentUser) return toggleAuth();
+        if (!state.bbox) {
+            if (isMobile()) closeMobileChat();
+            document.getElementById("search-input").focus();
+        } else openAnalyzeModal("pro");
+    };
+    dialog.showModal();
+}
+
 function openAnalyzeModal(mode) {
+    if (mode === "pro" && !currentUser) return toggleAuth();
     if (!state.bbox) {
-        addBotMessage("Сначала выделите область на карте");
+        addBotMessage("Нажмите на карту и выберите «Дом».");
         return;
     }
-    const isPro = mode === 'pro';
+    if ((previewRequest && !previewRequest.signal.aborted) || paidPending) {
+        if (isMobile()) openMobileChat();
+        return;
+    }
+    if (mode === "free") {
+        if (isMobile() && !mobileOverlay.classList.contains("active")) openMobileChat();
+        try { trackRequest(); } catch { /* browser storage is optional */ }
+        return runFreeAnalysis([]);
+    }
     const cats = ["Еда", "Здоровье", "Шопинг", "Красота", "Спорт", "Образование", "Досуг", "Авто", "Финансы", "Услуги"];
     const container = document.getElementById("analyze-modal-content");
     container.innerHTML = "";
@@ -3348,12 +3125,9 @@ function openAnalyzeModal(mode) {
     closeBtn.onclick = closeAnalyzeModal;
     container.appendChild(closeBtn);
     const h2 = document.createElement("h2");
-    h2.textContent = isPro ? "Премиум-анализ" : "Быстрый анализ";
+    h2.textContent = "Разбор района";
     container.appendChild(h2);
-    const p = document.createElement("p");
-    p.textContent = isPro ? "Свежие данные с Яндекс.Карт" : "Данные из OpenStreetMap (бесплатно)";
-    container.appendChild(p);
-    if (isPro) {
+    {
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
         depthSection.innerHTML = '<h3>Глубина анализа</h3>';
@@ -3362,12 +3136,12 @@ function openAnalyzeModal(mode) {
         const btnBasic = document.createElement("button");
         btnBasic.className = "opt-toggle-btn active";
         btnBasic.id = "depth-basic";
-        btnBasic.innerHTML = 'Обычный<span class="opt-desc">Названия + рейтинги (1-3 мин)</span>';
+        btnBasic.innerHTML = 'Обычный<span class="opt-desc">Названия + рейтинги</span>';
         btnBasic.onclick = function() { selectDepth("basic"); };
         const btnAi = document.createElement("button");
         btnAi.className = "opt-toggle-btn";
         btnAi.id = "depth-ai";
-        btnAi.innerHTML = 'AI-анализ отзывов<span class="opt-desc">Саммари отзывов (5-10 мин)</span>';
+        btnAi.innerHTML = 'Обзор отзывов<span class="opt-desc">До 3 отзывов на место</span>';
         btnAi.onclick = function() { selectDepth("ai"); };
         toggle.appendChild(btnBasic);
         toggle.appendChild(btnAi);
@@ -3394,11 +3168,30 @@ function openAnalyzeModal(mode) {
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
-    runBtn.textContent = "Запустить анализ";
-    runBtn.onclick = function() { runAnalysis(mode); };
+    runBtn.textContent = telegramTester() ? "Запустить без оплаты" : "Использовать 1 разбор";
+    const accountAtOpen=currentUser.id;
+    runBtn.onclick = function() { if(currentUser?.id===accountAtOpen) runAnalysis(); else closeAnalyzeModal(); };
+    if(!telegramTester()){
+        const balance=document.createElement("p");
+        container.appendChild(balance);
+        runBtn.disabled=true;
+        accountBalance().then(data=>{
+            runBtn.disabled=false;
+            balance.textContent="Доступно разборов · "+data.credits;
+            if(!data.credits) {
+                runBtn.textContent="Купить разбор";
+                runBtn.onclick=()=>{closeAnalyzeModal();showPlans();};
+                const reopen=document.createElement("button");
+                reopen.className="btn-outline";
+                reopen.textContent="Открыть готовый разбор";
+                reopen.onclick=()=>runAnalysis(true);
+                runBtn.after(reopen);
+            }
+        }).catch(()=>{balance.textContent="Баланс временно недоступен.";runBtn.textContent="Повторить";runBtn.disabled=false;runBtn.onclick=()=>openAnalyzeModal("pro");});
+    }
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
-    window._analyzeDepth = "basic";
+    selectDepth("ai");
 }
 
 function closeAnalyzeModal() {
@@ -3413,27 +3206,53 @@ function selectDepth(d) {
     if (ai) ai.classList.toggle("active", d === "ai");
 }
 
-async function runAnalysis(mode) {
+async function runAnalysis(reopen=false) {
     const checked = Array.from(document.querySelectorAll('input[name="cat-opt"]:checked')).map(x => x.value);
     if (checked.length === 0) { alert("Выберите хотя бы одну категорию"); return; }
+    const test=telegramTester();
     closeAnalyzeModal();
-    state.reportCache = null;
-    state.scrapedData = [];
-    state.scrapeRunId = null;
-    state.organizations = [];
-    if (state.heatLayer) { map.removeLayer(state.heatLayer); state.heatLayer = null; }
-    if (state.markersLayer) { map.removeLayer(state.markersLayer); state.markersLayer = null; }
-    if (state.scrapedMarkersLayer) { map.removeLayer(state.scrapedMarkersLayer); state.scrapedMarkersLayer = null; }
-    trackRequest();
-    if (mode === 'free') {
-        await runFreeAnalysis(checked);
-    } else {
-        await runProAnalysis(checked, window._analyzeDepth === 'ai');
+    return runProAnalysis(checked, window._analyzeDepth==='ai', test, reopen);
+}
+
+// Only the free read is safe to retry. Paid launches always require confirmation.
+async function fetchPreview(body, signal) {
+    for(let attempt=0;attempt<2;attempt++) {
+        const controller=new AbortController();
+        const abort=()=>controller.abort();
+        if(signal.aborted) abort();
+        signal.addEventListener("abort",abort,{once:true});
+        const timer=setTimeout(abort,32000);
+        try {
+            const response=await fetch("/api/analyze",{
+                signal:controller.signal,method:"POST",headers:{"Content-Type":"application/json"},body
+            });
+            const data=await response.json().catch(()=>null);
+            const temporary=[408,500,502,503,504,520,522,524].includes(response.status);
+            const valid=data?.scores && Array.isArray(data.organizations);
+            if(!temporary && (!response.ok || valid)) return {r:response,data:data||{}};
+            if(attempt) return {r:response,data:valid?data:{error:true,locality:data?.locality}};
+        } catch(error) {
+            if(attempt || signal.aborted) throw error;
+        } finally {
+            clearTimeout(timer);
+            signal.removeEventListener("abort",abort);
+        }
+        if(signal.aborted) throw Error("cancelled");
+        if(rental?.bbox===state.bbox) loadingText(rentEl("rent-note"),"Источник не ответил, повторяем запрос");
+        await new Promise(resolve=>setTimeout(resolve,900));
     }
 }
 
-async function runFreeAnalysis(categories, opts) {
-    const forceRefresh = !!(opts && opts.refresh);
+let previewRequest;
+async function runFreeAnalysis(categories) {
+    if(paidPending) return;
+    previewRequest?.abort();
+    const request = previewRequest = new AbortController();
+    const requestedArea = state.bbox;
+    const unavailable = "Не удалось загрузить список мест. Адрес сохранён.";
+    if (typeof rental !== "undefined" && rental?.bbox === requestedArea) {
+        loadingText(rentEl("rent-note"), "Ищем магазины, аптеки и остановки");
+    }
     const btn = document.getElementById("analyze-btn");
     const runBtn = document.getElementById("analyze-pro-btn");
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
@@ -3443,20 +3262,24 @@ async function runFreeAnalysis(categories, opts) {
         paintSvgIcons();
     }
     if (runBtn) runBtn.disabled = true;
-    addBotMessage(forceRefresh ? "Запрашиваю свежие данные..." : "Загружаю данные о заведениях...");
-    addLoading();
+    const loading = addLoading("Загружаю данные о заведениях");
+    const progress=setTimeout(()=>{
+        if(request===previewRequest && !request.signal.aborted && rental?.bbox===requestedArea)
+            loadingText(rentEl("rent-note"),"Ждём данные карты. Повторно нажимать не нужно");
+    },5500);
     try {
-        const r = await fetch("/api/analyze" + (forceRefresh ? "?refresh=1" : ""), {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(Object.assign(areaBody(), { categories: state.lastCategories || [] }))
-        });
-        let data;
-        try { data = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
-        removeLoading();
-        if (!r.ok) { addBotMessage((data.error || data.detail || ("Ошибка " + r.status))); return; }
-        if (data.error) { addBotMessage(data.error); return; }
+        const {r,data} = await fetchPreview(JSON.stringify(areaBody()),request.signal);
+        if (request.signal.aborted || request !== previewRequest || requestedArea !== state.bbox) return;
+        loading.remove();
+        if (!r.ok || data.error) {
+            previewUnavailable(r.status === 429 ? "Слишком много запросов. Попробуйте позже." : (data.locality ? data.locality + ". " : "") + unavailable);
+            return;
+        }
+        state.reportCache = null;
+        state.scrapeRunId = null;
+        if (state.scrapedMarkersLayer) map.removeLayer(state.scrapedMarkersLayer);
+        updateChatInputState();
+        state.scrapedData = [];
         state.organizations = data.organizations;
         state.scores = data.scores;
         state.categories = data.categories;
@@ -3464,7 +3287,13 @@ async function runFreeAnalysis(categories, opts) {
         state.activeFilter = null;
         applyFreshness(data);
         if (state.heatLayer) map.removeLayer(state.heatLayer);
+        state.heatLayer=null;
         const filtered = data.organizations.filter(o => isInsideDrawn(o.lat, o.lon));
+        if (rental?.bbox === requestedArea) {
+            const tags = [...needs["Транспорт"],...needs["Парки"]];
+            rental.infrastructure = filtered.filter(p=>p.types?.some(t=>tags.includes(t)));
+        }
+        showRental(filtered, data);
         if (filtered.length > 0) {
             state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
                 radius: 22, blur: 18,
@@ -3473,59 +3302,77 @@ async function runFreeAnalysis(categories, opts) {
         }
         renderFilteredMarkers();
         showScores(data.scores);
-    enableDistrictsButton();
+        enableDistrictsButton();
         const namedCount = data.organizations.length;
         const hiddenCount = data.scores.total_places - namedCount;
         let msg = (state.areaName ? state.areaName + " · " : "") + "Индекс: " + data.scores.overall + "/100\nМест: " + namedCount;
         if (hiddenCount > 0) msg += " (скрыто " + hiddenCount + " безымянных)";
         if (state.scores.closed_permanently) msg += "\nЗакрыто навсегда: " + state.scores.closed_permanently;
-        if (state.freshness) msg += "\n⏱ Данные: " + state.freshness.age_label;
-        if (data.apify) msg += "\nСкрапер: " + Math.round((data.apify.duration_ms || 0) / 1000) + " с, " +
-            data.apify.items_raw + " строк → " + data.apify.items_used + " мест" + (data.apify.cached ? " (кеш)" : "");
         if (state.changes && state.changes.available) msg += "\n" + state.changes.headline;
-    if (state.brief && state.brief.recommendation) msg += "\n" + state.brief.recommendation;
-    else if (state.gaps && state.gaps.length) msg += "\nНе хватает: " + state.gaps.slice(0, 3).map(g => g.category.toLowerCase()).join(", ");
-        msg += "\n\nКликайте по метрикам слева для фильтра";
         addBotMessage(msg);
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
-        document.getElementById("quick-questions").style.display = "flex";
-    } catch (e) { removeLoading(); addBotMessage("Ошибка: " + e.message); }
-    finally {
-        removeLoading();
+        updateChatInputState();
+    } catch (e) {
+        if (!request.signal.aborted && request === previewRequest && requestedArea === state.bbox) previewUnavailable(unavailable);
+    } finally {
+        clearTimeout(progress);
+        loading.remove();
+        if (request !== previewRequest) return;
+        previewRequest = null;
         if (btn) {
-            btn.disabled = false;
-            btn.innerHTML = '<span data-icon="activity"></span> Анализ <span class="btn-tag tag-free">FREE</span>';
+            btn.disabled = paidPending;
+            btn.innerHTML = '<span data-icon="activity"></span> Обзор района <span class="btn-tag tag-free">Бесплатно</span>';
         }
-        if (runBtn) runBtn.disabled = false;
+        if (runBtn) runBtn.disabled = paidPending;
         paintSvgIcons();
     }
 }
 
-async function runProAnalysis(categories, enrichData) {
-    const isPro = currentUser && (localStorage.getItem("is_pro_" + currentUser.id) === "1");
-    if (!isPro && !currentUser) {
-        addBotMessage("Премиум-анализ доступен после входа.");
+function currentPaidRun() {
+    const p = typeof state !== "undefined" && state.paidReport;
+    return p && p.area === state.bbox && p.report === state.reportCache && p.user === currentUser?.id ? p.id : null;
+}
+async function atlasAuthHeaders() {
+        const headers = {"Content-Type":"application/json"};
+        if (currentUser?.serverSession) return headers;
+        const session = (await supabaseClient?.auth.getSession())?.data?.session;
+        if (session?.access_token) {
+            const auth = await fetch("/api/auth/session", {method:"POST",headers,body:JSON.stringify({access_token:session.access_token})});
+            if (auth.ok) headers.Authorization = "Bearer " + (await auth.json()).token;
+        }
+        return headers;
+}
+
+let paidPending=false;
+async function runProAnalysis(categories, enrichData, test=false, reopen=false) {
+    if(paidPending || (previewRequest && !previewRequest.signal.aborted)) return;
+    // Authorization is checked by the Worker.
+    if (!currentUser) {
+        addBotMessage("Разбор района доступен после входа.");
         toggleAuth();
         return;
     }
-    if (!isPro) {
-        const ok = confirm("Премиум-анализ (около $0.4-1 за запрос).\nНа этапе тестирования бесплатно.\nЗапустить?");
-        if (!ok) return;
-    }
+    const requestedArea = state.bbox;
     const btn = document.getElementById("analyze-pro-btn");
     state.lastCategories = categories && categories.length ? categories : state.lastCategories;
+    paidPending=true;
+    rentEl("new-analysis").disabled=true;
+    document.getElementById("analyze-btn").disabled=true;
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
-    const msg = enrichData ? "Глубокий разбор рейтингов и отзывов..." : "Собираю живые данные заведений...";
+    const msg = (enrichData ? "Собираю рейтинги и отзывы." : "Собираю сведения о местах.")+" Это может занять несколько минут. Оставьте страницу открытой.";
     addBotMessage(msg);
     try {
+        const headers = await atlasAuthHeaders();
+        if (state.bbox !== requestedArea) return;
         const r = await fetch("/api/scrape/start", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers,
             body: JSON.stringify(Object.assign(areaBody(), {
                 categories: categories,
+                test,reopen,
                 max_results: enrichData ? 60 : 100,
                 enrich_data: enrichData
             }))
@@ -3533,20 +3380,44 @@ async function runProAnalysis(categories, enrichData) {
         let d;
         try { d = await safeJson(r); }
         catch (jsonErr) { addBotMessage("Ошибка: " + jsonErr.message); return; }
-        if (!d.run_id) { addBotMessage("Ошибка: " + (d.detail || "unknown")); return; }
+        if (state.bbox !== requestedArea) return;
+        if (isMobile()) openMobileChat();
+        if (r.status===402 && !test && !reopen) { showPlans(); return; }
+        if (!d.run_id) { addBotMessage(d.error || d.detail || "Не удалось получить данные"); return; }
+        if (Array.isArray(d.data)) {
+            processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
+            if (d.report) {
+                state.reportCache = d.report;
+                state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, left:d.questions_left??10, expires:d.expires, area:state.bbox, report:d.report, user:currentUser.id};
+                updateChatInputState();
+                if (rental?.bbox === state.bbox) {
+                    showRental(d.data.concat(rental.infrastructure || []), d);
+                    rental.rows["Рейтинг мест"] = state.scores?.avg_rating || "—";
+                    rental.rows["Мест в разборе"] = d.data.length;
+                    document.getElementById("rent-save").disabled = false;
+                    document.getElementById("rent-save").hidden = !(d.capacity > 1);
+                }
+                addBotMessage(state.paidReport.plan + (d.partial ? " · Сбор завершён частично. В отчёте только полученные места." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
+                    (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
+            }
+            if (enrichData) addBotMessage(d.review_count ? "Обзор отзывов добавлен в полный отчёт." : "Недостаточно данных для обзора отзывов.");
+            if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
+            return;
+        }
         if (d.from_cache) addBotMessage("Из кеша (" + (d.cache_age_min || 0) + " мин)");
         applyFreshness(d);
-        if (d.status === "SUCCEEDED" && d.freshness && d.freshness.age_label) addBotMessage("⏱ Данные: " + d.freshness.age_label);
         state.scrapeRunId = d.run_id;
         state.scrapeEnriched = enrichData;
         pollProAnalyze(d.run_id);
     } catch (e) { addBotMessage("Ошибка: " + e.message); }
     finally {
-        setTimeout(() => {
-            btn.disabled = false;
-            btn.innerHTML = '<span data-icon="chart"></span> Премиум-анализ <span class="btn-tag tag-pro">PRO</span>';
-            paintSvgIcons();
-        }, 2000);
+        paidPending=false;
+        rentEl("new-analysis").disabled=false;
+        document.getElementById("analyze-btn").disabled=false;
+        btn.disabled = false;
+        btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">от €4,99</span>';
+        updateReportAccess();
+        paintSvgIcons();
     }
 }
 
@@ -3596,10 +3467,9 @@ function renderScrapedMarkers() {
         else if (o.rating >= 3.5) color = "#9d7050";
         else if (o.rating > 0) color = "#86604a";
         const radius = Math.min(12, 4 + Math.log10((o.reviews_count || 1) + 1) * 3);
-        let tt = "<b>" + o.name + "</b>";
+        let tt = "<b>" + atlasEscape(o.name) + "</b>";
         if (o.rating) tt += "<br>рейтинг " + o.rating + " (" + (o.reviews_count || 0) + " отз.)";
-        L.circleMarker([o.lat, o.lon], { radius, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.85 })
-            .bindTooltip(tt, { direction: "top" }).addTo(state.scrapedMarkersLayer);
+        addPlace([o.lat, o.lon], { radius, color: "#fff", weight: 2, fillColor: color, fillOpacity: 0.85 }, tt, state.scrapedMarkersLayer);
     });
     state.scrapedMarkersLayer.addTo(map);
 }
@@ -3611,11 +3481,7 @@ function ensureChatIntro() {
     if (!box || box.querySelector(".chat-intro")) return;
     const intro = document.createElement("div");
     intro.className = "chat-intro";
-    intro.innerHTML =
-        '<div class="chat-intro-mark">Atlas</div>' +
-        '<p>Анализ городской инфраструктуры по выбранной области карты. ' +
-        'Данные о заведениях собираются скраперами карт и OpenStreetMap, ' +
-        'у каждой сводки указан возраст.</p>';
+    intro.hidden = true;
     box.insertBefore(intro, box.firstChild || null);
 }
 
@@ -3641,13 +3507,23 @@ function addUserMessage(t) {
     c.scrollTop = c.scrollHeight;
 }
 
-function addLoading() {
+function loadingText(el, label) {
+    const dots = document.createElement("span");
+    dots.className = "loading-dots";
+    dots.setAttribute("aria-hidden", "true");
+    dots.innerHTML = "<i>.</i><i>.</i><i>.</i>";
+    el.replaceChildren(label, dots);
+}
+
+function addLoading(label = "Собираю данные") {
     removeLoading();
     const c = document.getElementById("chat-messages");
     const d = document.createElement("div");
     d.className = "message msg-loading"; d.id = "loading-msg";
-    d.textContent = "Собираю данные";
+    d.setAttribute("role", "status");
+    loadingText(d, label);
     c.appendChild(d); c.scrollTop = c.scrollHeight;
+    return d;
 }
 
 function removeLoading() { const el = document.getElementById("loading-msg"); if (el) el.remove(); }
@@ -3655,82 +3531,63 @@ function removeLoading() { const el = document.getElementById("loading-msg"); if
 
 function setChatBusy(b) {
     state.chatBusy = b;
+    rentEl("new-analysis").disabled = b || paidPending;
     document.querySelectorAll(".btn-chip").forEach(x => { x.disabled = b; x.style.opacity = b ? "0.4" : "1"; });
-    const s = document.getElementById("send-btn"); if (s) s.disabled = b;
+    updateChatInputState();
 }
 
-
-function checkGuestActionAllowed() {
-    if (currentUser) return true; // Авторизованные проходят лимит анонима
-
-    let guestRequests = parseInt(localStorage.getItem("qp_guest_requests") || "0");
-    if (guestRequests >= 3) {
-        addBotMessage("Бесплатные попытки закончились. Войдите или зарегистрируйтесь, чтобы продолжить.");
-        toggleAuth();
-        return false;
+function showDistrictAnswer(d,area) {
+    if (area!==state.bbox) return;
+    const answer=d.answer || "Пустой ответ";
+    if(!d.row || !rental?.nearby) return addBotMessage(answer);
+    const groups={...needs,"Школы":["school"],"Детские сады":["kindergarten","preschool"],
+        "Кафе и рестораны":["restaurant","cafe","fast_food"],"Парковка":["parking","parking_entrance"]};
+    const places=tags=>rental.nearby.filter(p=>tags.some(tag=>p.types?.includes(tag)||p.amenity===tag));
+    const radius="в радиусе "+rental.radius+" м";
+    const clean=t=>String(t||"").replace(/[\n\r*]/g," ").trim();
+    function label(p) {
+        const name=clean(p.name);
+        return (name && name!=="Без названия" ? name : clean(p.address)||"Название не указано")+
+            " — "+p.meters+" м"+(Number(p.rating)>0?" · ★ "+Number(p.rating):"");
     }
-    guestRequests++;
-    localStorage.setItem("qp_guest_requests", guestRequests.toString());
-    return true;
+    const facts=[];
+    if(["Обзор","Жители","Пробелы"].includes(d.row)) {
+        const missing=[];
+        for(const [key,tags] of Object.entries(needs)) {
+            const found=places(tags);
+            if(!found.length) missing.push(key.toLowerCase());
+            else if(d.row!=="Пробелы") facts.push(key+" · "+label(found[0]));
+        }
+        if(missing.length) facts.push("Нет данных по категориям: "+missing.join(", ")+".");
+        else if(d.row==="Пробелы") facts.push("В выборке есть места всех шести основных категорий.");
+        facts.unshift("**Что видно по карте "+radius+"**");
+    } else if(groups[d.row]) {
+        const found=places(groups[d.row]);
+        facts.push("**"+d.row+"** · "+radius);
+        if(found.length) {
+            facts.push("Найдено: "+found.length+". Расстояния по прямой от дома.");
+            facts.push(...found.slice(0,5).map(label));
+            if(found.length>5) facts.push("Показаны пять ближайших мест.");
+        } else facts.push("В выборке нет таких мест. Это не исключает их наличия рядом.");
+        if(d.row==="Школы" && !found.length && places(groups["Детские сады"]).length)
+            facts.push("В общей строке образования учтены детские сады. Ближайший — "+label(places(groups["Детские сады"])[0])+".");
+    }
+    addBotMessage([...facts,answer].join("\n"));
 }
 
-
-
-async function submitNewPassword() {
-    const pw = document.getElementById("new-password-input").value;
-    const confirmPw = document.getElementById("confirm-password-input").value;
-    const errorEl = document.getElementById("reset-password-error");
-
-    if (!pw || pw.length < 6) {
-        errorEl.textContent = "Минимум 6 символов";
-        return;
-    }
-    if (pw !== confirmPw) {
-        errorEl.textContent = "Пароли не совпадают";
-        return;
-    }
-
-    errorEl.textContent = "Сохраняем...";
-    const { error } = await supabaseClient.auth.updateUser({ password: pw });
-
-    if (error) {
-        errorEl.textContent = "Ошибка: " + error.message;
-    } else {
-        errorEl.textContent = "";
-        document.getElementById("reset-password-modal").style.display = "none";
-        addBotMessage("Пароль изменён. Войдите с новым паролем.");
-        toggleAuth(); // Открываем окно входа
-    }
-}
-
-
-
-
-async function sendMessage() {
-    if (state.chatBusy) return;
-
-    if (!currentUser && !checkGuestActionAllowed()) return;
-
-    if (currentUser && !isUserPro()) {
-        addBotMessage("Свободный ввод вопросов доступен в PRO. Можно нажимать быстрые кнопки выше!");
-        return;
-    }
-
-    const i = document.getElementById("chat-input"), t = i.value.trim();
+async function sendMessage(question) {
+    if (state.chatBusy || !currentPaidRun() || !state.paidReport.left || state.paidReport.expires <= Date.now()) return;
+    const i = document.getElementById("chat-input"), t = (question || i.value).trim();
     if (!t) return;
-    // ... далее текущий код sendMessage() без изменений
     i.value = ""; setChatBusy(true); addUserMessage(t); addLoading(); trackRequest();
     try {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 75000);
-        const r = await fetch("/api/chat", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                question: t,
-                org_text: state.orgText || "",
-                scores: state.scores || {},
-                history: state.chatHistory.slice(-6)
-            }),
+        const paidRun = currentPaidRun();
+        const chatArea = state.bbox;
+        const r = await fetch('/api/chat', {
+            method: "POST", headers: await atlasAuthHeaders(),
+            body: JSON.stringify({run_id:paidRun,question:t}),
             signal: controller.signal
         });
         clearTimeout(timeoutId);
@@ -3738,7 +3595,9 @@ async function sendMessage() {
         try { d = await safeJson(r); }
         catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
         removeLoading();
-        addBotMessage(d.answer || "Пустой ответ");
+        if (paidRun !== currentPaidRun()) return;
+        if (Number.isInteger(d.questions_left)) state.paidReport.left=d.questions_left;
+        showDistrictAnswer(d,chatArea);
     } catch (e) {
         removeLoading();
         if (e.name === 'AbortError') addBotMessage("⏱ Таймаут AI");
@@ -3747,39 +3606,9 @@ async function sendMessage() {
     finally { setChatBusy(false); }
 }
 
-async function askQuick(q) {
-    if (!q || state.chatBusy) return;
-    if (!checkGuestActionAllowed()) return;
-    setChatBusy(true); addUserMessage(q); addLoading(); trackRequest();
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 75000);
-        const r = await fetch("/api/chat", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                question: q,
-                org_text: state.orgText || "",
-                scores: state.scores || {},
-                history: state.chatHistory.slice(-6)
-            }),
-            signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        let d;
-        try { d = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
-        removeLoading();
-        addBotMessage(d.answer || "Пустой ответ");
-    } catch (e) {
-        removeLoading();
-        if (e.name === 'AbortError') addBotMessage("⏱ Таймаут AI");
-        else addBotMessage("Ошибка: " + e.message);
-    }
-    finally { setChatBusy(false); }
-}
+function askQuick(q) { return sendMessage(q); }
 
 document.getElementById("chat-input").addEventListener("keypress", e => { if (e.key === "Enter" && !state.chatBusy) sendMessage(); });
-document.addEventListener("click", e => { if (!e.target.closest(".search-box")) document.getElementById("search-results").innerHTML = ""; });
 
 function toggleHelp() {
     const p = document.getElementById("help-popup");
@@ -3788,9 +3617,14 @@ function toggleHelp() {
 
 
 
+function atlasEscape(value) {
+    const d = document.createElement('span');
+    d.textContent = String(value);
+    return d.innerHTML;
+}
 function markdownToHtml(t) {
     if (!t) return "";
-    return t.replace(/^## (.+)$/gm, "<h2>$1</h2>")
+    return atlasEscape(t).replace(/^## (.+)$/gm, "<h2>$1</h2>")
             .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
             .replace(/\*(.*?)\*/g, "<em>$1</em>")
             .replace(/\n/g, "<br>");
@@ -3813,7 +3647,7 @@ function moveChatToMobile() {
 
     if (!mobileBody || !chat) return;
 
-    mobileBody.innerHTML = "";
+    mobileBody.prepend(document.getElementById("rent"), document.getElementById("scores-panel"), document.getElementById("actions-panel"));
 
     if (quick) {
         quick.style.display = quick.style.display === "none" ? "none" : "flex";
@@ -3830,6 +3664,8 @@ function moveChatBackToSidebar() {
 
     if (!sidebarEl || !chat) return;
 
+    sidebarEl.prepend(document.getElementById("rent"), document.getElementById("scores-panel"));
+    document.getElementById("scores-panel").after(document.getElementById("actions-panel"));
     if (quick && mobileBody && mobileBody.contains(quick)) {
         sidebarEl.appendChild(quick);
     }
@@ -3853,7 +3689,7 @@ function openMobileChat() {
 function closeMobileChat() {
     if (mobileOverlay) mobileOverlay.classList.remove("active");
     document.body.style.overflow = "";
-    setTimeout(moveChatBackToSidebar, 250);
+    moveChatBackToSidebar();
 }
 
 if (mobileHandle) {
@@ -3903,17 +3739,16 @@ window.addEventListener("resize", () => {
 /**
  * Страховка от «морозится сайт»: если модальное окно осталось открытым без
  * содержимого (например, фон оверлея есть, а карточка пустая), оно ловит клики
- * по всей странице, и кажется, что интерфейс завис. Такие окна закрываем сами,
- * а пустое окно города не мешает работе: клик по фону просто убирает его.
+ * по всей странице, и кажется, что интерфейс завис. Такие окна закрываем сами.
  */
 function closeOrphanModals() {
-    ["city-modal", "auth-modal", "profile-modal", "confirm-modal",
-     "reset-password-modal", "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
+    ["auth-modal", "profile-modal", "confirm-modal",
+     "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
         const el = document.getElementById(id);
         if (!el) return;
         if (el.style.display === "none" || el.style.display === "") return;
         /* Пустое окно — это только угроза: его фон ловит клики. Окна, у которых
-           внутри есть карточка с разметкой (город, вход, профиль), закрывать
+           внутри есть карточка с разметкой (вход, профиль), закрывать
            автоматически нельзя, их показывает сам код. */
         const box = el.querySelector(".modal-box, .report-content, #analyze-modal-content");
         const empty = !box;
@@ -3923,8 +3758,8 @@ function closeOrphanModals() {
 
 document.addEventListener("keydown", function (e) {
     if (e.key !== "Escape") return;
-    ["city-modal", "auth-modal", "profile-modal", "confirm-modal",
-     "reset-password-modal", "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
+    ["auth-modal", "profile-modal", "confirm-modal",
+     "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
         const el = document.getElementById(id);
         if (el && el.style.display === "flex") el.style.display = "none";
     });
@@ -3932,7 +3767,7 @@ document.addEventListener("keydown", function (e) {
 
 // Иконки в статической разметке (первая отрисовка)
 if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", paintSvgIcons);
+    document.addEventListener("DOMContentLoaded", () => paintSvgIcons());
 } else {
     paintSvgIcons();
 }
@@ -3940,52 +3775,16 @@ if (document.readyState === "loading") {
 // Запуск инициализации города
 setTimeout(() => {
     buildMapControls();
-    initCity();
+    initLocationNotice();
+    addBotMessage("Выберите «Дом», укажите радиус и запустите обзор. Точку «Работа» можно добавить отдельно.");
     paintSvgIcons();
     closeOrphanModals();
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана
     try { processOAuthCallback(); } catch(e) { console.warn(e); }
     renderAuthProviders();
-    loadServerAccount().then(function (acc) {
-        if (!acc) return;
-        // Вход через нашего провайдера: показываем профиль вместо кнопки «Войти».
-        const btn = document.getElementById("auth-btn");
-        const info = document.getElementById("user-info");
-        if (btn) btn.style.display = "none";
-        if (info) {
-            info.style.display = "flex";
-            const label = document.getElementById("user-provider");
-            if (label) label.textContent = (acc.name || acc.email || acc.provider);
-        }
-    });
+    loadServerAccount();
 }, 100);
 
-
-function togglePasswordVisibility() {
-    var pw = document.getElementById("auth-password");
-    var btn = document.querySelector("#auth-modal .btn-toggle-pw");
-    if (!pw) return;
-    if (pw.type === "password") {
-        pw.type = "text";
-        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
-    } else {
-        pw.type = "password";
-        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
-    }
-}
-
-function toggleNewPasswordVisibility() {
-    var pw = document.getElementById("new-password-input");
-    var btn = document.querySelector("#reset-password-modal .btn-toggle-pw");
-    if (!pw) return;
-    if (pw.type === "password") {
-        pw.type = "text";
-        if (btn) btn.innerHTML = '<span data-icon="eye-off"></span>';
-    } else {
-        pw.type = "password";
-        if (btn) btn.innerHTML = '<span data-icon="eye"></span>';
-    }
-}
 
 document.addEventListener('DOMContentLoaded', function() {
     document.querySelectorAll('input').forEach(function(input) {
@@ -3995,44 +3794,3 @@ document.addEventListener('DOMContentLoaded', function() {
         input.setAttribute('spellcheck', 'false');
     });
 });
-
-
-async function forgotPassword() {
-    const email = document.getElementById("auth-email").value.trim();
-    if (!email) {
-        showAuthError("Введите email, затем нажмите «Забыли пароль?»");
-        return;
-    }
-
-    const btn = document.querySelector('[onclick="forgotPassword()"]');
-    if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Отправляем...";
-    }
-
-    try {
-        const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-            redirectTo: window.location.origin + "?reset=1"
-        });
-
-        if (error) {
-            if (error.message.includes("rate limit") || error.status === 429) {
-                showAuthError("Слишком много запросов. Попробуйте через 15 минут.");
-            } else {
-                showAuthError("Ошибка: " + translateError(error.message));
-            }
-        } else {
-            showAuthError("Ссылка отправлена на почту, проверьте папку «Спам».");
-            localStorage.setItem("qp_recovery_pending", "1");
-        }
-    } catch (e) {
-        showAuthError("Ошибка сети. Попробуйте позже.");
-    } finally {
-        if (btn) {
-            btn.disabled = false;
-            btn.textContent = "Забыли пароль?";
-        }
-    }
-}
-
-
