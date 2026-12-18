@@ -2158,7 +2158,8 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 #header .search-box #search-input { border:2px solid #ec8553; padding-right:34px }
 #header .search-box #search-input:focus { box-shadow:0 0 0 3px #ec855335 }
 #search-input::-webkit-search-cancel-button { -webkit-appearance:none; display:none }
-#clear-search { position:absolute; top:50%; right:2px; transform:translateY(-50%); width:32px; height:100%; padding:0; border:none; background:none; color:var(--primary); cursor:pointer; font:24px/1 system-ui }
+#clear-search { position:absolute; top:50%; right:2px; transform:translateY(-50%); width:32px; height:100%; padding:0; border:none; background:none; color:var(--primary); cursor:pointer; display:grid; place-items:center; line-height:0 }
+#clear-search svg { display:block; pointer-events:none }
 #search-input:placeholder-shown + #clear-search { display:none }
 
 .chat-input-box[hidden] { display:none !important; }

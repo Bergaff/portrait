@@ -188,12 +188,14 @@ function updateAuthUI() {
     if (label) label.textContent = currentUser.name || ({google:"Google",x:"X",telegram:"Telegram",mailru:"Mail.ru"})[provider] || "Профиль";
     document.getElementById("auth-btn").style.display = "none";
     document.getElementById("user-info").style.display = "flex";
+    updateReportAccess();
     updateChatInputState();
 }
 
 function updateAuthUILoggedOut() {
     document.getElementById("auth-btn").style.display = "inline-flex";
     document.getElementById("user-info").style.display = "none";
+    updateReportAccess();
     updateChatInputState();
 }
 
@@ -202,6 +204,15 @@ function telegramTester() {
 }
 function testerOverview() {
     return telegramTester() && typeof rental !== "undefined" && rental?.rows && rental.bbox===state.bbox;
+}
+function updateReportAccess() {
+    const admin=telegramTester();
+    document.querySelectorAll(".btn-tag.tag-pro").forEach(tag=>tag.textContent=admin?"Бесплатно":"от €4,99");
+    const details=document.getElementById("details-pro");
+    if (details) {
+        details.dataset.standard ??= details.textContent;
+        details.textContent=admin?"Администратор Telegram · разбор без оплаты и кода. До 7 разборов в сутки в пределах общего лимита. Расходы API учитываются в админке.":details.dataset.standard;
+    }
 }
 function updateChatInputState() {
     const chatInput = document.getElementById("chat-input");
@@ -453,8 +464,9 @@ function openProfile() {
     container.innerHTML = "";
     const info = document.createElement("div");
     const plan = localStorage.getItem("plan_" + currentUser.id) || "free";
-    let planBadge = telegramTester() ? "Администратор · тест" : "Explorer";
-    if (currentPaidRun()) planBadge = atlasEscape(state.paidReport.plan);
+    let planBadge = "Explorer";
+    if (telegramTester()) planBadge = "Администратор · полный доступ";
+    else if (currentPaidRun()) planBadge = atlasEscape(state.paidReport.plan);
     else if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
     else if (plan === "pro") planBadge = '<span class="plan-badge plan-pro">PRO</span>';
 
@@ -467,7 +479,7 @@ function openProfile() {
     container.appendChild(info);
     if(currentUser.serverSession && currentUser.app_metadata?.provider==="telegram") {
         const tg=document.createElement("p");
-        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Доступ к тестам · лимиты в /admin":"");
+        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Без оплаты · до 7 разборов в сутки":"");
         container.appendChild(tg);
     }
     const history = JSON.parse(window.cpData.getItem(getHistoryKey()) || "[]");
@@ -1355,6 +1367,7 @@ function showAnalyzeToolbar() {
         <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()" aria-label="Закрыть"><span data-icon="close"></span></button>
     `;
 
+    analyzeToolbar.querySelector(".tag-pro").textContent=telegramTester()?"Бесплатно":"от €4,99";
     analyzeToolbar.addEventListener("click", function(e) { e.stopPropagation(); });
     analyzeToolbar.addEventListener("mousedown", function(e) { e.stopPropagation(); });
 
@@ -3038,7 +3051,8 @@ function showPlans() {
     const buyer = document.getElementById("buyer-start");
     const status = document.getElementById("buyer-status");
     status.hidden=true;
-    buyer.hidden=!currentUser;
+    buyer.hidden=!currentUser || telegramTester();
+    document.getElementById("purchase-note").hidden=telegramTester();
     buyer.onclick=async()=>{
         if (!currentUser) { dialog.close(); toggleAuth(); return; }
         const user=currentUser.id;
@@ -3060,7 +3074,7 @@ function showPlans() {
         } catch { status.textContent="Не удалось проверить аккаунт. Войдите заново перед оплатой."; }
         finally { buyer.disabled=false; }
     };
-    next.textContent = !currentUser ? "Войти для оплаты" : !state.bbox ? "Выбрать адрес" : "Ввести код заказа";
+    next.textContent = !currentUser ? "Войти для оплаты" : !state.bbox ? "Выбрать адрес" : telegramTester() ? "Разбор без оплаты" : "Ввести код заказа";
     next.onclick = () => {
         dialog.close();
         if (!currentUser) return toggleAuth();
@@ -3098,12 +3112,8 @@ function openAnalyzeModal(mode) {
     const h2 = document.createElement("h2");
     h2.textContent = "Разбор района";
     container.appendChild(h2);
-    const p = document.createElement("p");
-    container.appendChild(p);
     {
-        if (currentUser.serverSession && currentUser.can_test_reports) {
-            p.textContent="Режим «Только тесты Telegram» или «Продажи и тесты» задаётся в /admin. Для проверки сравнения без расходов запустите бесплатный обзор. Apify расходует до $1 за запуск, дополнительно возможны расходы на ИИ. До трёх запусков в сутки по UTC.";
-        } else {
+        if (!telegramTester()) {
             const voucher = document.createElement('input');
             voucher.id='report-code';
             voucher.placeholder='Код заказа';
@@ -3112,12 +3122,6 @@ function openAnalyzeModal(mode) {
             voucher.autocomplete='off';
             voucher.setAttribute('aria-label', voucher.placeholder);
             container.appendChild(voucher);
-            const plans=document.createElement("button");
-            plans.className="plans-link";
-            plans.textContent="Нет кода? Тарифы и оплата ↗";
-            plans.onclick=()=>{closeAnalyzeModal();showPlans();};
-            container.appendChild(plans);
-            p.textContent='Single — €4,99 · Compare — €9,79 · Relocation — €19,49. Радиус до 1,2 км. В течение 24 часов можно задать 10 вопросов по отчёту. Вводите один код для всех адресов пакета. Изменение адреса или параметров при новом запуске расходует ещё один анализ.';
         }
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
@@ -3159,7 +3163,7 @@ function openAnalyzeModal(mode) {
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
-    runBtn.textContent = currentUser.serverSession && currentUser.can_test_reports ? "Запустить тестовый разбор" : "Использовать 1 анализ";
+    runBtn.textContent = telegramTester() ? "Запустить без оплаты" : "Использовать 1 анализ";
     runBtn.onclick = function() { runAnalysis(); };
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
@@ -3389,6 +3393,7 @@ async function runProAnalysis(categories, enrichData, code, test=false) {
         document.getElementById("analyze-btn").disabled=false;
         btn.disabled = false;
         btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">от €4,99</span>';
+        updateReportAccess();
         paintSvgIcons();
     }
 }

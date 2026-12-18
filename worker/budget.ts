@@ -139,12 +139,12 @@ export async function claimTest(env:Env,user:string,selection:string) {
   if(!db) return null
   const owner=await digest(user),area=await digest(selection),run=crypto.randomUUID()
   const key=await digest(run)
-  const ticket={plan:'Тест',capacity:3}
+  const ticket={plan:'Тест',capacity:7}
   const result=await db.prepare(`INSERT INTO orders(ref,digest,price,fee,other,owner,area,run,started,status)
     SELECT ?,?,0,0,0,?,?,?,CURRENT_TIMESTAMP,'running' FROM limits_config
-    WHERE id=1 AND enabled IN (1,2)
+    WHERE id=1
     AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily
-    AND (SELECT count(*) FROM orders WHERE ref LIKE 'test:%' AND started>=date('now'))<3
+    AND (SELECT count(*) FROM orders WHERE ref LIKE 'test:%' AND started>=date('now'))<7
     AND NOT EXISTS(SELECT 1 FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
       AND ((status='running' AND started>=datetime('now','-1 hour')) OR (status='done' AND started>=datetime('now','-24 hours'))))`)
     .bind('test:'+run,key,owner,area,run,owner,area).run()
@@ -158,9 +158,9 @@ export async function claimTest(env:Env,user:string,selection:string) {
     EXISTS(SELECT 1 FROM orders WHERE owner=? AND area=? AND ref LIKE 'test:%' AND status='running'
       AND started>=datetime('now','-1 hour')) AS busy FROM limits_config WHERE id=1`)
     .bind(owner,area).first<{enabled:number,daily:number,used:number,tests:number,busy:number}>()
-  if(!limits?.enabled) return {error:'Запуски выключены. В /admin выберите «Только тесты Telegram» и сохраните лимиты. Бесплатный обзор доступен для проверки сравнения.'}
+  if(!limits) return {error:'Не настроены лимиты расходов.'}
   if(limits.busy) return {error:'Этот разбор уже запущен. Дождитесь результата.'}
-  if(limits.tests>=3) return {error:'Использованы все 3 теста. Лимит обновится в 00:00 UTC.'}
+  if(limits.tests>=7) return {error:'Использованы все 7 разборов администратора. Лимит обновится в 00:00 UTC.'}
   return {error:'Общий дневной лимит исчерпан ('+limits.used+' из '+limits.daily+'). Обновление в 00:00 UTC.'}
 }
 
@@ -220,7 +220,7 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
   const facts=JSON.stringify(payload.chatFacts || {places:payload.data?.length, reviews:payload.review_count})
   const result=await db.prepare(`UPDATE orders SET questions=questions+1 WHERE run=? AND owner=?
     AND status='done' AND questions<${CHAT_LIMIT}
-    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND (enabled=1 OR (enabled=2 AND orders.ref LIKE 'test:%'))) RETURNING questions`).bind(run,await digest(owner)).first<{questions:number}>()
+    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND (enabled=1 OR (?=1 AND orders.ref LIKE 'test:%'))) RETURNING questions`).bind(run,await digest(owner),+canTest).first<{questions:number}>()
   if(!result) return ''
   const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')

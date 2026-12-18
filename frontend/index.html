@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=50">
-    <link rel="stylesheet" href="/css/theme-print.css?v=50">
+    <link rel="stylesheet" href="/css/style.css?v=51">
+    <link rel="stylesheet" href="/css/theme-print.css?v=51">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -50,7 +50,7 @@
                 <form class="search-box" role="search" autocomplete="off" onsubmit="return false">
                     <span class="search-icon" data-icon="search"></span>
                     <input type="search" id="search-input" aria-label="Адрес квартиры" placeholder="Город, улица или дом" class="search-input" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" data-1p-ignore data-lpignore="true" data-bwignore>
-                    <button id="clear-search" type="button" aria-label="Очистить поиск">×</button>
+                    <button id="clear-search" type="button" aria-label="Очистить поиск"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 3.5l9 9m0-9l-9 9"/></svg></button>
                     <div id="search-results"></div>
                 </form>
                 <button id="theme-toggle" onclick="toggleTheme()" title="Тема" aria-label="Тема">
@@ -214,7 +214,7 @@
             </table>
         </div>
         <p>На каждый адрес даём 10 вопросов. Отсчёт 24 часов начинается, когда готов отчёт по этому адресу. Сводка отзывов зависит от наличия данных.</p>
-        <p>Перед оплатой войдите в аккаунт. Оплату подтверждаем вручную. Код пакета работает только в аккаунте покупателя.</p>
+        <p id="purchase-note">Перед оплатой войдите в аккаунт. Оплату подтверждаем вручную. Код пакета работает только в аккаунте покупателя.</p>
         <p class="cp-notice">В отчёте используются ответы ИИ. Сверяйте важные сведения перед арендой. До оплаты ознакомьтесь с <a href="/terms.html" target="_blank" rel="noopener">условиями</a> и <a href="/refunds.html" target="_blank" rel="noopener">правилами возврата</a>.</p>
         <p id="buyer-status" role="status" hidden></p>
         <button class="btn-outline" id="buyer-start" hidden>Получить номер покупателя</button>
@@ -370,10 +370,10 @@
     <button id="cp-save">Сохранить выбор</button>
     <a target="_blank" href="/cookies.html" rel="noopener">О cookies</a>
 </dialog>
-<script src="/js/preferences.js?v=50"></script>
-<script src="/js/app.js?v=50"></script>
-<script src="/js/rent.js?v=50"></script>
-<script src="/js/search.js?v=50"></script>
+<script src="/js/preferences.js?v=51"></script>
+<script src="/js/app.js?v=51"></script>
+<script src="/js/rent.js?v=51"></script>
+<script src="/js/search.js?v=51"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

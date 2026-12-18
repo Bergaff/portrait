@@ -131,11 +131,11 @@ function showRental(places,data) {
     save.hidden = !comparisonLimit();
     save.disabled = false;
     save.textContent = "Сравнить";
-    if (testerOverview() && !currentPaidRun()) rentEl("rent-note").append(" Тест без расходов. Доступно сравнение трёх адресов.");
+    if (testerOverview() && !currentPaidRun()) rentEl("rent-note").append(" Можно сравнить до семи адресов.");
 }
 
 function comparisonLimit() {
-    if(testerOverview()) return 3;
+    if(testerOverview()) return 7;
     return currentPaidRun() && state.paidReport.capacity > 1 ? state.paidReport.capacity : 0;
 }
 
