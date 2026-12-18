@@ -129,12 +129,16 @@ assert.equal((await admin({...config,fee:61})).status,400)
 assert.equal((await admin(config)).status,200)
 assert.equal((await admin({...confirmed,buyer:''})).status,400)
 assert.equal((await admin({action:'verify',buyer})).status,200)
-area.code=(await (await admin(confirmed)).json()).code
-assert(area.code)
+const balance=async()=> (await (await post('buyer',{},token)).json()).credits
+assert.equal(await balance(),0)
+assert.equal((await post('scrape/start',area,token)).status,402)
+assert.deepEqual(await (await admin(confirmed)).json(),{plan:'Single',credits:1})
+assert.equal(await balance(),1)
 assert.equal((await admin(confirmed)).status,409)
 assert.equal((await post('scrape/start',{...area,circle:null,bbox:'55.3,36.8,56.1,38.2'},token)).status,400)
 assert.equal((await post('scrape/start',{...area,circle:{lat:55.75,lon:37.62,radius:1201}},token)).status,400)
-assert.equal((await post('scrape/start',{...area,code:''},token)).status,409)
+assert.equal((await post('scrape/start',{...area,reopen:true},token)).status,409)
+assert.equal(await balance(),1)
 const both=await Promise.all([post('scrape/start',area,token),post('scrape/start',area,token)])
 const pro=await both.find(r=>r.ok).json()
 assert(pro.report.includes('Памятка'))
@@ -145,13 +149,17 @@ assert.equal(pro.data[0].rating,4.7)
 assert.equal(pro.review_count,1)
 assert(pro.summary && !JSON.stringify(pro).includes('Private'))
 assert.equal((await (await post('scrape/start',area,token)).json()).run_id,pro.run_id)
-const next=(await (await admin({...confirmed,ref:'op-002'})).json()).code
-assert.equal((await post('scrape/start',{...area,code:next},token)).status,409)
+assert.equal(await balance(),0)
+assert.equal((await admin({...confirmed,ref:'op-002'})).status,200)
+assert.equal((await (await post('scrape/start',area,token)).json()).run_id,pro.run_id)
+const extra={...area,circle:{...area.circle,radius:790}}
+assert.equal((await post('scrape/start',extra,token)).status,409)
+assert.equal(await balance(),1)
 const stats=await (await worker.fetch(new Request('https://atlas.test/api/admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}}),env,{})).json()
 assert.equal(stats.days[0].done,1)
 assert.equal(stats.days[0].sales,2)
 assert.equal(stats.days[0].tin,160)
-assert(!JSON.stringify(stats).includes(area.code))
+assert(!JSON.stringify(stats).includes(buyer))
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
 const checked=await (await post('analyze',area)).json()
@@ -211,20 +219,22 @@ Date.now=now
 console.log('Ten paid questions only, no DeepSeek calls from free endpoints')
 assert.equal((await admin({...config,daily:30})).status,200)
 assert.equal((await admin({...confirmed,ref:'bad',plan:'Free'})).status,400)
+assert.equal((await post('scrape/start',extra,token)).status,200)
+assert.equal(await balance(),0)
 for(const [plan,count] of [['Compare',3],['Relocation',7]]) {
   const purchase={...confirmed,ref:plan,plan}
-  const {code,credits}=await (await admin(purchase)).json()
+  const {credits}=await (await admin(purchase)).json()
   assert.equal(credits,count)
   assert.equal((await admin({...purchase,plan:'Relocation'})).status,409)
   for(const key of store.keys()) if(key.startsWith('rl:pro:') || key.startsWith('rl:chat:')) store.delete(key)
-  const use=(n,auth=token)=>post('scrape/start',{...area,code,circle:{...area.circle,radius:800+n}},auth)
+  const use=(n,auth=token)=>post('scrape/start',{...area,circle:{...area.circle,radius:(count===3?900:1000)+n}},auth)
   assert.equal(db.prepare('SELECT price FROM orders WHERE ref=?').get(plan).price,count===3?979:1949)
   const stranger=global.fetch
   global.fetch=async()=>Response.json({id:'stranger'})
   const guest=await (await post('auth/session',{access_token:'stranger'})).json()
   global.fetch=stranger
   assert(guest.token)
-  assert.equal((await use(0,guest.token)).status,409)
+  assert.equal((await use(0,guest.token)).status,402)
   const results=await Promise.all([use(0),use(0)])
   assert(results.some(r=>r.ok))
   assert.equal(db.prepare('SELECT count(*) n FROM orders WHERE ref LIKE ? AND started IS NOT NULL').get(plan+'%').n,1)
@@ -233,14 +243,15 @@ for(const [plan,count] of [['Compare',3],['Relocation',7]]) {
   const second=await (await post('auth/session',{access_token:'other'})).json()
   global.fetch=original
   assert(second.token)
-  assert.equal((await use(1,second.token)).status,409)
+  assert.equal((await use(1,second.token)).status,402)
   for(let n=0;n<count;n++){
     const report=await (await use(n)).json()
     assert.equal(report.plan,plan,JSON.stringify(report).slice(0,120))
     assert.equal(report.capacity,count)
     for(let i=0;i<11;i++) await post('chat',{...follow,run_id:report.run_id},token)
   }
-  assert.equal((await use(count)).status,409)
+  assert.equal((await use(count)).status,402)
+  assert.equal(await balance(),0)
   assert.equal(db.prepare('SELECT sum(questions) n FROM orders WHERE ref LIKE ?').get(plan+'%').n,10*count)
 }
 const totals=(await (await worker.fetch(new Request('https://atlas.test/api/admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}}),env,{})).json()).days[0]
@@ -264,7 +275,7 @@ const cookie=login.headers.get('set-cookie').split(';')[0]
 const me=async()=> (await tgCall('auth/me',{headers:{cookie}})).json()
 assert.equal((await me()).can_test_reports,true)
 const testRun=(radius,site=origin)=>tgCall('scrape/start',{method:'POST',headers:{origin:site,cookie,'content-type':'application/json'},
- body:JSON.stringify({...area,code:'',test:true,circle:{...area.circle,radius}})})
+ body:JSON.stringify({...area,test:true,circle:{...area.circle,radius}})})
 assert.equal((await testRun(810,'https://other.invalid')).status,403)
 env.ADMIN_TELEGRAM_ID='778890'
 assert.equal((await testRun(810)).status,403)

@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=51">
-    <link rel="stylesheet" href="/css/theme-print.css?v=51">
+    <link rel="stylesheet" href="/css/style.css?v=52">
+    <link rel="stylesheet" href="/css/theme-print.css?v=52">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -154,7 +154,7 @@
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-pro" class="plan-details" hidden>В платном разборе вы увидите рейтинги заведений и сможете добавить сводку отзывов без имён и фото, если отзывы есть. В стоимость входят PDF и 10 вопросов по отчёту в течение 24 часов. Один адрес — €4,99, три — €9,79, семь — €19,49. Для запуска войдите и введите код заказа.</p>
+                    <p id="details-pro" class="plan-details" hidden>В платном разборе вы увидите рейтинги заведений и сможете добавить сводку отзывов без имён и фото, если отзывы есть. В стоимость входят PDF и 10 вопросов по отчёту в течение 24 часов. Один адрес — €4,99, три — €9,79, семь — €19,49. Для запуска войдите в аккаунт.</p>
 
                     <button id="report-btn" class="btn-outline" style="display:none;" onclick="generateReport()">
                         <span data-icon="pdf" id="report-icon"></span> Полный отчёт
@@ -214,10 +214,10 @@
             </table>
         </div>
         <p>На каждый адрес даём 10 вопросов. Отсчёт 24 часов начинается, когда готов отчёт по этому адресу. Сводка отзывов зависит от наличия данных.</p>
-        <p id="purchase-note">Перед оплатой войдите в аккаунт. Оплату подтверждаем вручную. Код пакета работает только в аккаунте покупателя.</p>
+        <p id="purchase-note">Перед оплатой войдите в аккаунт. Оплату подтверждаем вручную. Разборы зачисляются на баланс аккаунта.</p>
         <p class="cp-notice">В отчёте используются ответы ИИ. Сверяйте важные сведения перед арендой. До оплаты ознакомьтесь с <a href="/terms.html" target="_blank" rel="noopener">условиями</a> и <a href="/refunds.html" target="_blank" rel="noopener">правилами возврата</a>.</p>
         <p id="buyer-status" role="status" hidden></p>
-        <button class="btn-outline" id="buyer-start" hidden>Получить номер покупателя</button>
+        <button class="btn-outline" id="buyer-start" hidden>Оформить покупку</button>
         <button class="btn-primary" id="plan-next"></button>
     </dialog>
     <div id="auth-modal" style="display:none;">
@@ -326,7 +326,7 @@
                 <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км. Если границы известны, карта покажет районы, кварталы и ЖК в этом круге. Нажмите «Обзор района». После обзора нажимайте на метки, чтобы узнать больше о местах. Для смены дома нажмите «Новый анализ» и выберите точку.<br><br>
                 <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
                 <b>3. Сравните варианты.</b> После разбора нажмите «Сравнить». Compare позволяет сопоставить три квартиры, Relocation — семь.<br><br>
-                <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого нужны вход и код заказа.
+                <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого войдите в аккаунт и приобретите разбор.
             </p>
         </div>
     </div>
@@ -370,10 +370,10 @@
     <button id="cp-save">Сохранить выбор</button>
     <a target="_blank" href="/cookies.html" rel="noopener">О cookies</a>
 </dialog>
-<script src="/js/preferences.js?v=51"></script>
-<script src="/js/app.js?v=51"></script>
-<script src="/js/rent.js?v=51"></script>
-<script src="/js/search.js?v=51"></script>
+<script src="/js/preferences.js?v=52"></script>
+<script src="/js/app.js?v=52"></script>
+<script src="/js/rent.js?v=52"></script>
+<script src="/js/search.js?v=52"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

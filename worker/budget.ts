@@ -33,7 +33,8 @@ export async function buyerReference(env:Env,user:string) {
   const buyer=(await digest('buyer:'+owner)).slice(0,20)
   const key='buyer:'+buyer
   if(!await env.PORTRAIT_KV.get(key)) await env.PORTRAIT_KV.put(key,owner)
-  return json({buyer},{headers:{'Cache-Control':'no-store'}})
+  const balance=await env.LEDGER?.prepare("SELECT count(*) credits FROM orders WHERE owner=? AND status='ready' AND ref NOT LIKE 'test:%'").bind(owner).first<{credits:number}>()
+  return json({buyer,credits:balance?.credits??null},{headers:{'Cache-Control':'no-store'}})
 }
 
 export async function metric(env:Env, field:'previews'|'blocked'|'reports') {
@@ -116,11 +117,10 @@ export async function admin(req:Request,env:Env) {
   if(b?.action==='issue' && b.confirmed===true && typeof b.ref==='string' && /^[a-zA-Z0-9._-]{3,80}$/.test(b.ref)){
     const plan=plans.find(p=>p.name===(b.plan??'Single'))
     if(!plan) return fail(400,'Неизвестный тариф')
-    const code=crypto.randomUUID()
     // One atomic statement, including the duplicate payment check. Colons
     // are reserved for child credits and cannot occur in a payment reference.
     const rows=await Promise.all(Array.from({length:plan.count},async(_,i)=>[
-      i ? b.ref+':'+(i+1) : b.ref, await digest(i ? code+':'+i : code), i ? 0 : plan.eur
+      i ? b.ref+':'+(i+1) : b.ref, crypto.randomUUID(), i ? 0 : plan.eur
     ]))
     const res=await db.prepare(`WITH credits(ref,digest,price) AS (VALUES ${rows.map(()=>'(?,?,?)').join(',')})
       INSERT INTO orders(ref,digest,price,fee,other,owner)
@@ -128,7 +128,7 @@ export async function admin(req:Request,env:Env) {
       FROM credits CROSS JOIN limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
       AND fee+(other+?)*?<=? AND NOT EXISTS(SELECT 1 FROM orders WHERE ref=?)`)
       .bind(...rows.flat(),owner,remaining,APIFY_CENTS+AI_CENTS,plan.count,plan.price-plan.target,b.ref).run()
-    return res.meta.changes===plan.count ? json({code,plan:plan.name,credits:plan.count}) : fail(409,'Заказ уже существует или выдача выключена')
+    return res.meta.changes===plan.count ? json({plan:plan.name,credits:plan.count}) : fail(409,'Заказ уже существует или выдача выключена')
   }
   return fail(400,'Проверьте номер операции и подтверждение оплаты')
 }
@@ -164,31 +164,35 @@ export async function claimTest(env:Env,user:string,selection:string) {
   return {error:'Общий дневной лимит исчерпан ('+limits.used+' из '+limits.daily+'). Обновление в 00:00 UTC.'}
 }
 
-export async function claim(env:Env,code:string,user:string,area:string) {
+export async function claim(env:Env,user:string,selection:string,reopen=false) {
   const db=env.LEDGER
-  if(!db || typeof code!=='string' || !/^[a-f0-9-]{36}$/.test(code)) return null
-  const root=await db.prepare('SELECT ref,price FROM orders WHERE digest=?')
-    .bind(await digest(code)).first<{ref:string;price:number}>()
-  if(!root) return null
-  // Preserve redemption of packages sold before the price change.
-  const legacy:Record<number,string>={500:'Single',999:'Compare',1999:'Relocation'}
-  const plan=plans.find(p=>p.eur===root.price || p.name===legacy[root.price])
-  if(!plan) return null
-  const refs=Array.from({length:plan.count},(_,i)=>i ? root.ref+':'+(i+1) : root.ref)
-  const group='ref IN ('+refs.map(()=>'?').join(',')+')'
-  const run=crypto.randomUUID(),owner=await digest(user)
-  area=await digest(area)
-  // Check ownership, duplicate requests and daily cap in the same write.
-  const credit=await db.prepare(`UPDATE orders SET status='running',started=CURRENT_TIMESTAMP,owner=?,area=?,run=?
-    WHERE ref=(SELECT ref FROM orders WHERE ${group} AND status='ready' ORDER BY ref LIMIT 1)
-    AND NOT EXISTS(SELECT 1 FROM orders WHERE ${group} AND (owner<>? OR area=?))
+  if(!db || !user) return null
+  const owner=await digest(user),area=await digest(selection),run=crypto.randomUUID()
+  // Spend the oldest available credit for this account, even across packages.
+  // Reserve atomically so concurrent clicks cannot spend two credits.
+  const credit=reopen ? null : await db.prepare(`UPDATE orders SET status='running',started=CURRENT_TIMESTAMP,area=?,run=?
+    WHERE rowid=(SELECT rowid FROM orders WHERE owner=? AND status='ready' AND ref NOT LIKE 'test:%'
+      ORDER BY issued,rowid LIMIT 1)
+    AND NOT EXISTS(SELECT 1 FROM orders WHERE owner=? AND area=? AND ref NOT LIKE 'test:%'
+      AND started>=datetime('now','-24 hours'))
     AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
       AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily)
-    RETURNING digest`).bind(owner,area,run,...refs,...refs,owner,area,remaining).first<{digest:string}>()
-  if(credit) return {run,key:credit.digest,replay:false,plan:plan.name,capacity:plan.count}
-  const prior=await db.prepare(`SELECT run FROM orders WHERE ${group} AND owner=? AND area=? AND status='done'`)
-    .bind(...refs,owner,area).first<{run:string}>()
-  return prior ? {run:prior.run,key:'',replay:true,plan:plan.name,capacity:plan.count} : null
+    RETURNING digest,ref`).bind(area,run,owner,owner,area,remaining).first<{digest:string,ref:string}>()
+  if(!credit){
+    const prior=await db.prepare(`SELECT run FROM orders WHERE owner=? AND area=? AND ref NOT LIKE 'test:%'
+      AND status='done' AND started>=datetime('now','-24 hours') ORDER BY started DESC LIMIT 1`)
+      .bind(owner,area).first<{run:string}>()
+    if(prior) return {run:prior.run,replay:true} as const
+    if(reopen) return {error:"За последние 24 часа нет готового разбора с такими параметрами."}
+    const ready=await db.prepare("SELECT 1 FROM orders WHERE owner=? AND status='ready' AND ref NOT LIKE 'test:%' LIMIT 1").bind(owner).first()
+    if(!ready) return {error:'Нет доступных разборов. Выберите тариф.',empty:true}
+    return null
+  }
+  const root=await db.prepare('SELECT price FROM orders WHERE ref=? AND owner=?')
+    .bind(credit.ref.split(':')[0],owner).first<{price:number}>()
+  const legacy:Record<number,string>={500:'Single',999:'Compare',1999:'Relocation'}
+  const plan=plans.find(p=>p.eur===root?.price || p.name===legacy[root?.price??0]) ?? plans[0]
+  return {run,key:credit.digest,replay:false,plan:plan.name,capacity:plan.count} as const
 }
 
 export async function deepReport(env:Env,prompt:string,chat=false){

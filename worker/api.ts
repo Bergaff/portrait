@@ -396,7 +396,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   if (!apifyConfigured(env)) return fail(503, 'Сбор Google Maps пока не подключён')
   if (!req.headers.get('content-type')?.includes('application/json')) return fail(415, 'Ожидается JSON')
   const body = await req.json().catch(() => null) as {
-    test?: boolean; code?: string; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
+    test?: boolean; reopen?:boolean; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
   } | null
   if (!body || typeof body.bbox !== 'string') return fail(400, 'Укажите область')
   const c = body.circle
@@ -415,12 +415,14 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   if (!categories.length) return fail(400,'Выберите категорию')
   if (!(await rateLimit(env,req,'pro:'+status.user_id,14,3600))) return fail(429,'Лимит глубоких проверок исчерпан')
   const selection=JSON.stringify([area,categories,body.enrich_data===true])
+  if(req.headers.has('cookie') && req.headers.get('origin')!==new URL(req.url).origin)
+    return fail(403,'Недопустимый источник запроса.')
   const test=body.test===true
   if(test && (req.headers.get('origin')!==new URL(req.url).origin || !await canTestReports(env,req,status.user_id)))
     return fail(403,'Тестовый разбор недоступен для этого аккаунта.')
-  const ticket=test ? await claimTest(env,status.user_id,selection) : await claim(env,body.code||'',status.user_id,selection)
-  if(ticket && 'error' in ticket) return fail(409,ticket.error)
-  if(!ticket) return fail(409,'Код недействителен, уже использован или достигнут лимит. Повторный запуск не выполнен.')
+  const ticket=test ? await claimTest(env,status.user_id,selection) : await claim(env,status.user_id,selection,body.reopen===true)
+  if(ticket && 'error' in ticket) return fail('empty' in ticket ? 402 : 409,ticket.error!)
+  if(!ticket) return fail(409,'Разбор уже запущен или выдача временно недоступна. Новый разбор не списан.')
   if(ticket.replay) return handleScrapeStatus(env,req,ticket.run)
   try {
     const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true})

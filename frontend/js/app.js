@@ -158,7 +158,7 @@ let userStats = { requests: 0 };
 async function initAuth() {
     try {
         const { data: { session } } = await supabaseClient.auth.getSession();
-        if (session) { currentUser = session.user; updateAuthUI(); loadUserStats(); }
+        if (session && !telegramTester()) { currentUser = session.user; updateAuthUI(); loadUserStats(); }
         else if (!currentUser) { updateAuthUILoggedOut(); }
     } catch (e) {
         console.warn("Supabase недоступен:", e);
@@ -170,7 +170,7 @@ async function initAuth() {
     }
 }
 supabaseClient.auth.onAuthStateChange((event, session) => {
-    if (session && session.user) {
+    if (session && session.user && !telegramTester()) {
         currentUser = session.user; updateAuthUI();
         document.getElementById("auth-modal").style.display = "none";
         loadUserStats();
@@ -211,7 +211,7 @@ function updateReportAccess() {
     const details=document.getElementById("details-pro");
     if (details) {
         details.dataset.standard ??= details.textContent;
-        details.textContent=admin?"Администратор Telegram · разбор без оплаты и кода. До 7 разборов в сутки в пределах общего лимита. Расходы API учитываются в админке.":details.dataset.standard;
+        details.textContent=admin?"Администратор Telegram · разбор без оплаты. До 7 разборов в сутки в пределах общего лимита. Расходы API учитываются в админке.":details.dataset.standard;
     }
 }
 function updateChatInputState() {
@@ -329,7 +329,7 @@ async function loadServerAccount() {
         const d = await r.json();
         if (!d || !d.signed_in) { telegramAccount = null; return null; }
         telegramAccount = d;
-        if (d.id && (!currentUser || currentUser.serverSession)) {
+        if (d.id && (d.can_test_reports || !currentUser || currentUser.serverSession)) {
             const changed = currentUser?.id !== d.id;
             currentUser = {...d, serverSession:true, app_metadata:{provider:d.provider}};
             updateAuthUI();
@@ -465,7 +465,7 @@ function openProfile() {
     const info = document.createElement("div");
     const plan = localStorage.getItem("plan_" + currentUser.id) || "free";
     let planBadge = "Explorer";
-    if (telegramTester()) planBadge = "Администратор · полный доступ";
+    if (telegramTester()) planBadge = "Админ";
     else if (currentPaidRun()) planBadge = atlasEscape(state.paidReport.plan);
     else if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
     else if (plan === "pro") planBadge = '<span class="plan-badge plan-pro">PRO</span>';
@@ -477,9 +477,16 @@ function openProfile() {
         '<div class="profile-row"><span class="profile-label">Регистрация</span><span>' + d + '</span></div>' +
         '<div class="profile-row"><span class="profile-label">Запросов</span><span>' + userStats.requests + '</span></div>';
     container.appendChild(info);
+    if(!telegramTester()) {
+        const balance=document.createElement("p");
+        container.appendChild(balance);
+        balance.textContent="Проверяем баланс…";
+        accountBalance().then(data=>{balance.textContent="Доступно разборов · "+data.credits;})
+            .catch(()=>{balance.textContent="Баланс временно недоступен.";});
+    }
     if(currentUser.serverSession && currentUser.app_metadata?.provider==="telegram") {
         const tg=document.createElement("p");
-        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Без оплаты · до 7 разборов в сутки":"");
+        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Тариф «Админ» · до 7 разборов в сутки":"");
         container.appendChild(tg);
     }
     const history = JSON.parse(window.cpData.getItem(getHistoryKey()) || "[]");
@@ -3045,6 +3052,13 @@ async function exportPDF() {
 }
 
 // ========== ЕДИНОЕ ОКНО НАСТРОЕК АНАЛИЗА ==========
+async function accountBalance() {
+    const user=currentUser?.id;
+    const r=await fetch("/api/buyer",{method:"POST",headers:await atlasAuthHeaders(),body:"{}"});
+    const data=await safeJson(r);
+    if (!r.ok || !user || user!==currentUser?.id || !Number.isInteger(data.credits)) throw Error();
+    return data;
+}
 function showPlans() {
     const dialog = document.getElementById("plans");
     const next = document.getElementById("plan-next");
@@ -3060,21 +3074,22 @@ function showPlans() {
         status.hidden=false;
         status.textContent="Проверяем аккаунт…";
         try {
-            const headers=await atlasAuthHeaders();
-            if (!currentUser?.serverSession && !headers.Authorization) throw Error();
-            const r=await fetch("/api/buyer",{method:"POST",headers,body:"{}"});
-            if (r.status===401) { dialog.close(); toggleAuth(); return; }
-            const data=await safeJson(r);
-            if (!r.ok || !data.buyer || user!==currentUser?.id) throw Error();
-            const id=document.createElement("strong");
-            id.textContent=data.buyer;
-            id.style.userSelect="all";
-            status.replaceChildren("Ваш номер покупателя — ",id,". Передайте его администратору до оплаты вместе с названием тарифа.");
+            const data=await accountBalance();
+            if(user!==currentUser?.id) return;
+            status.replaceChildren("Выберите пакет, чтобы запросить оплату по почте. После подтверждения разборы появятся в профиле.");
+            for (const plan of ["Single","Compare","Relocation"]) {
+                const link=document.createElement("a");
+                link.className="btn-outline";
+                link.textContent=plan;
+                link.href="mailto:support@cityportrait.app?subject="+encodeURIComponent("City Portrait · "+plan)+"&body="+encodeURIComponent("Хочу приобрести "+plan+". Номер покупателя "+data.buyer+". Пришлите условия оплаты.");
+                status.append(" ",link);
+            }
+            status.append(document.createElement("br"),"Номер покупателя · "+data.buyer);
             buyer.hidden=true;
         } catch { status.textContent="Не удалось проверить аккаунт. Войдите заново перед оплатой."; }
         finally { buyer.disabled=false; }
     };
-    next.textContent = !currentUser ? "Войти для оплаты" : !state.bbox ? "Выбрать адрес" : telegramTester() ? "Разбор без оплаты" : "Ввести код заказа";
+    next.textContent = !currentUser ? "Войти для оплаты" : !state.bbox ? "Выбрать адрес" : telegramTester() ? "Разбор без оплаты" : "Перейти к разбору";
     next.onclick = () => {
         dialog.close();
         if (!currentUser) return toggleAuth();
@@ -3113,16 +3128,6 @@ function openAnalyzeModal(mode) {
     h2.textContent = "Разбор района";
     container.appendChild(h2);
     {
-        if (!telegramTester()) {
-            const voucher = document.createElement('input');
-            voucher.id='report-code';
-            voucher.placeholder='Код заказа';
-            voucher.className='search-input';
-            voucher.type='password';
-            voucher.autocomplete='off';
-            voucher.setAttribute('aria-label', voucher.placeholder);
-            container.appendChild(voucher);
-        }
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
         depthSection.innerHTML = '<h3>Глубина анализа</h3>';
@@ -3163,8 +3168,27 @@ function openAnalyzeModal(mode) {
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
-    runBtn.textContent = telegramTester() ? "Запустить без оплаты" : "Использовать 1 анализ";
-    runBtn.onclick = function() { runAnalysis(); };
+    runBtn.textContent = telegramTester() ? "Запустить без оплаты" : "Использовать 1 разбор";
+    const accountAtOpen=currentUser.id;
+    runBtn.onclick = function() { if(currentUser?.id===accountAtOpen) runAnalysis(); else closeAnalyzeModal(); };
+    if(!telegramTester()){
+        const balance=document.createElement("p");
+        container.appendChild(balance);
+        runBtn.disabled=true;
+        accountBalance().then(data=>{
+            runBtn.disabled=false;
+            balance.textContent="Доступно разборов · "+data.credits;
+            if(!data.credits) {
+                runBtn.textContent="Купить разбор";
+                runBtn.onclick=()=>{closeAnalyzeModal();showPlans();};
+                const reopen=document.createElement("button");
+                reopen.className="btn-outline";
+                reopen.textContent="Открыть готовый разбор";
+                reopen.onclick=()=>runAnalysis(true);
+                runBtn.after(reopen);
+            }
+        }).catch(()=>{balance.textContent="Баланс временно недоступен.";runBtn.textContent="Повторить";runBtn.disabled=false;runBtn.onclick=()=>openAnalyzeModal("pro");});
+    }
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
     selectDepth("ai");
@@ -3182,14 +3206,12 @@ function selectDepth(d) {
     if (ai) ai.classList.toggle("active", d === "ai");
 }
 
-async function runAnalysis() {
+async function runAnalysis(reopen=false) {
     const checked = Array.from(document.querySelectorAll('input[name="cat-opt"]:checked')).map(x => x.value);
     if (checked.length === 0) { alert("Выберите хотя бы одну категорию"); return; }
-    const code = document.getElementById("report-code")?.value.trim();
-    const test=!!(currentUser?.serverSession && currentUser.can_test_reports && !document.getElementById("report-code"));
-    if (!test && !code) { alert('Введите код отчёта'); return; }
+    const test=telegramTester();
     closeAnalyzeModal();
-    return runProAnalysis(checked, window._analyzeDepth==='ai', code, test);
+    return runProAnalysis(checked, window._analyzeDepth==='ai', test, reopen);
 }
 
 // Only the free read is safe to retry. Paid launches always require confirmation.
@@ -3323,7 +3345,7 @@ async function atlasAuthHeaders() {
 }
 
 let paidPending=false;
-async function runProAnalysis(categories, enrichData, code, test=false) {
+async function runProAnalysis(categories, enrichData, test=false, reopen=false) {
     if(paidPending || (previewRequest && !previewRequest.signal.aborted)) return;
     // Authorization is checked by the Worker.
     if (!currentUser) {
@@ -3350,7 +3372,7 @@ async function runProAnalysis(categories, enrichData, code, test=false) {
             headers,
             body: JSON.stringify(Object.assign(areaBody(), {
                 categories: categories,
-                code,test,
+                test,reopen,
                 max_results: enrichData ? 60 : 100,
                 enrich_data: enrichData
             }))
@@ -3360,6 +3382,7 @@ async function runProAnalysis(categories, enrichData, code, test=false) {
         catch (jsonErr) { addBotMessage("Ошибка: " + jsonErr.message); return; }
         if (state.bbox !== requestedArea) return;
         if (isMobile()) openMobileChat();
+        if (r.status===402 && !test && !reopen) { showPlans(); return; }
         if (!d.run_id) { addBotMessage(d.error || d.detail || "Не удалось получить данные"); return; }
         if (Array.isArray(d.data)) {
             processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
