@@ -440,7 +440,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
-      report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
+      expires:Date.now()+3600000, questions_left:2, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       chatFacts:{places:places.length,categories:categoriesForPlaces(places),reviews:summary},
       summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
@@ -461,26 +461,23 @@ async function handleScrapeStatus(env: Env, req: Request, runId: string): Promis
   if (!env.SUPABASE_SERVICE_KEY || !status.user_id) return fail(403,'PRO')
   const raw = await env.PORTRAIT_KV.get('run:'+status.user_id+':'+runId)
   if (!raw) return json({ status: 'FAILED', detail: 'Срок хранения отчёта истёк или результат ещё недоступен.' }, { status: 404 })
-  return new Response(raw, { headers: { 'content-type': 'application/json; charset=utf-8' } })
+  const usage=await env.LEDGER?.prepare('SELECT questions FROM orders WHERE run=?').bind(runId).first<{questions:number}>()
+  return json({...JSON.parse(raw),questions_left:2-(usage?.questions??2)}, {headers:{'cache-control':'no-store'}})
 }
 
 async function handleChat(env: Env, req: Request): Promise<Response> {
   const body = await req.json().catch(()=>null) as {run_id?:string,question?:string,message?:string}|null
+  if(typeof body?.run_id!=='string' || !/^[a-f0-9-]{36}$/.test(body.run_id))
+    return fail(402,'Чат доступен после платного разбора.')
   const question=body?.question ?? body?.message
   const respond=(answer:string)=>json({answer,response:answer})
   if(!await rateLimit(env,req,'chat',60,3600)) return respond('Лимит вопросов исчерпан. Попробуйте позже.')
   const intent=typeof question==='string' && topicFor(question.trim())
   if(!intent) return respond('Обсуждаю только выбранный район. Спросите про шум, транспорт, магазины, парки, школы или просмотр квартиры.')
-  if(intent.row==='Жители') return json({answer:intent.tip,row:intent.row,response:intent.tip})
-  if(typeof body?.run_id==='string' && /^[a-f0-9-]{36}$/.test(body.run_id)){
-    const account=await planStatus(env,req)
-    const reply=await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id))
-    if(reply) return json({answer:reply,response:reply,row:intent.row})
-    return respond(
-      'Проверьте доступ к отчёту. На один разбор доступны два вопроса в течение часа.')
-  }
-  // Overview mode never invokes a model. The client adds the matching distance row.
-  return json({answer:intent.tip,response:intent.tip,row:intent.row})
+  const account=await planStatus(env,req)
+  const reply=await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id))
+  if(!reply) return respond('Проверьте доступ к отчёту. На один разбор доступны два вопроса в течение часа.')
+  return json({answer:reply.text,response:reply.text,row:reply.ok?intent.row:null,questions_left:reply.left})
 }
 
 async function handleReport(env: Env, req: Request): Promise<Response> {

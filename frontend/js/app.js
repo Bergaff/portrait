@@ -208,16 +208,19 @@ function updateChatInputState() {
     const sendBtn = document.getElementById("send-btn");
     if (!chatInput) return;
 
-    if (testerOverview() || isUserPro() || (currentUser && currentPaidRun())) {
-        chatInput.disabled = false;
-        chatInput.placeholder = testerOverview() && !currentPaidRun() ? "Обзор без ИИ · спросите про район" : "Спросите про район...";
-        if (sendBtn) sendBtn.disabled = false;
-    } else {
-        // Для всех остальных (неавторизованных и Free) поле заблокировано
-        chatInput.disabled = true;
-        chatInput.placeholder = telegramTester() ? "Сначала запустите обзор или разбор" : "Свои вопросы — после платного разбора";
-        if (sendBtn) sendBtn.disabled = true;
-    }
+    const paid = currentPaidRun() && state.paidReport;
+    const expired = paid && paid.expires <= Date.now();
+    const open = !!paid && !expired && paid.left > 0;
+    chatInput.disabled = !open || !!state.chatBusy;
+    if (sendBtn) sendBtn.disabled = chatInput.disabled;
+    chatInput.parentElement.hidden = !open;
+    document.getElementById("quick-questions").style.display = open ? "flex" : "none";
+    document.getElementById("chat-access").textContent = !paid
+        ? "После платного разбора доступны 2 вопроса ИИ в течение часа."
+        : expired ? "Час для вопросов истёк." : !open ? "Оба вопроса использованы."
+        : "Вопросов осталось " + paid.left + " из 2" + (paid.expires ? " · до " + new Date(paid.expires).toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"}) : "");
+    clearTimeout(updateChatInputState.timer);
+    if(open && paid.expires) updateChatInputState.timer=setTimeout(updateChatInputState,paid.expires-Date.now()+1);
 }
 async function socialLogin(provider) {
     showAuthError("Открываем " + provider + "...");
@@ -643,7 +646,7 @@ function loadFromHistory(idx) {
     showScores(state.scores);
     document.getElementById("actions-panel").style.display = "flex";
     document.getElementById("report-btn").style.display = "inline-flex";
-    document.getElementById("quick-questions").style.display = "flex";
+    updateChatInputState();
     closeProfile();
     addBotMessage("Загружено из истории: " + new Date(h.date).toLocaleString("ru-RU"));
 }
@@ -1832,7 +1835,7 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
     document.getElementById("report-btn").style.display = "inline-flex";
     const scrapeBtn = document.getElementById("scrape-btn");
     if (scrapeBtn) scrapeBtn.style.display = "inline-flex";
-    document.getElementById("quick-questions").style.display = "flex";
+    updateChatInputState();
 }
 
 function renderApifyMarkers() {
@@ -3283,7 +3286,7 @@ async function runFreeAnalysis(categories) {
         addBotMessage(msg);
         saveToHistory("free", filtered.length, data.scores.overall);
         document.getElementById("report-btn").style.display = "inline-flex";
-        document.getElementById("quick-questions").style.display = "flex";
+        updateChatInputState();
     } catch (e) {
         if (!request.signal.aborted && request === previewRequest && requestedArea === state.bbox) previewUnavailable(unavailable);
     } finally {
@@ -3358,7 +3361,7 @@ async function runProAnalysis(categories, enrichData, code, test=false) {
             processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
             if (d.report) {
                 state.reportCache = d.report;
-                state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, area:state.bbox, report:d.report, user:currentUser.id};
+                state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, left:d.questions_left??2, expires:d.expires, area:state.bbox, report:d.report, user:currentUser.id};
                 updateChatInputState();
                 if (rental?.bbox === state.bbox) {
                     showRental(d.data.concat(rental.infrastructure || []), d);
@@ -3502,25 +3505,8 @@ function setChatBusy(b) {
     state.chatBusy = b;
     rentEl("new-analysis").disabled = b || paidPending;
     document.querySelectorAll(".btn-chip").forEach(x => { x.disabled = b; x.style.opacity = b ? "0.4" : "1"; });
-    const s = document.getElementById("send-btn"); if (s) s.disabled = b;
+    updateChatInputState();
 }
-
-
-function checkGuestActionAllowed() {
-    if (currentUser) return true; // Авторизованные проходят лимит анонима
-
-    let guestRequests = parseInt(localStorage.getItem("qp_guest_requests") || "0");
-    if (guestRequests >= 3) {
-        addBotMessage("Бесплатные попытки закончились. Войдите или зарегистрируйтесь, чтобы продолжить.");
-        toggleAuth();
-        return false;
-    }
-    guestRequests++;
-    localStorage.setItem("qp_guest_requests", guestRequests.toString());
-    return true;
-}
-
-
 
 function showDistrictAnswer(d,area) {
     if (area!==state.bbox) return;
@@ -3561,19 +3547,10 @@ function showDistrictAnswer(d,area) {
     addBotMessage([...facts,answer].join("\n"));
 }
 
-async function sendMessage() {
-    if (state.chatBusy) return;
-
-    if (!currentUser && !checkGuestActionAllowed()) return;
-
-    if (currentUser && !testerOverview() && !isUserPro() && !currentPaidRun()) {
-        addBotMessage("Свой вопрос можно задать после платного разбора. Для бесплатного обзора выберите вопрос выше.");
-        return;
-    }
-
-    const i = document.getElementById("chat-input"), t = i.value.trim();
+async function sendMessage(question) {
+    if (state.chatBusy || !currentPaidRun() || !state.paidReport.left || state.paidReport.expires <= Date.now()) return;
+    const i = document.getElementById("chat-input"), t = (question || i.value).trim();
     if (!t) return;
-    // ... далее текущий код sendMessage() без изменений
     i.value = ""; setChatBusy(true); addUserMessage(t); addLoading(); trackRequest();
     try {
         const controller = new AbortController();
@@ -3581,7 +3558,7 @@ async function sendMessage() {
         const paidRun = currentPaidRun();
         const chatArea = state.bbox;
         const r = await fetch('/api/chat', {
-            method: "POST", headers: paidRun ? await atlasAuthHeaders() : { "Content-Type": "application/json" },
+            method: "POST", headers: await atlasAuthHeaders(),
             body: JSON.stringify({run_id:paidRun,question:t}),
             signal: controller.signal
         });
@@ -3590,6 +3567,8 @@ async function sendMessage() {
         try { d = await safeJson(r); }
         catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
         removeLoading();
+        if (paidRun !== currentPaidRun()) return;
+        if (Number.isInteger(d.questions_left)) state.paidReport.left=d.questions_left;
         showDistrictAnswer(d,chatArea);
     } catch (e) {
         removeLoading();
@@ -3599,33 +3578,7 @@ async function sendMessage() {
     finally { setChatBusy(false); }
 }
 
-async function askQuick(q) {
-    if (!q || state.chatBusy) return;
-    if (!checkGuestActionAllowed()) return;
-    setChatBusy(true); addUserMessage(q); addLoading(); trackRequest();
-    try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 75000);
-        const paidRun = currentPaidRun();
-        const chatArea = state.bbox;
-        const r = await fetch('/api/chat', {
-            method: "POST", headers: paidRun ? await atlasAuthHeaders() : { "Content-Type": "application/json" },
-            body: JSON.stringify({run_id:paidRun,question:q}),
-            signal: controller.signal
-        });
-        clearTimeout(timeoutId);
-        let d;
-        try { d = await safeJson(r); }
-        catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
-        removeLoading();
-        showDistrictAnswer(d,chatArea);
-    } catch (e) {
-        removeLoading();
-        if (e.name === 'AbortError') addBotMessage("⏱ Таймаут AI");
-        else addBotMessage("Ошибка: " + e.message);
-    }
-    finally { setChatBusy(false); }
-}
+function askQuick(q) { return sendMessage(q); }
 
 document.getElementById("chat-input").addEventListener("keypress", e => { if (e.key === "Enter" && !state.chatBusy) sendMessage(); });
 

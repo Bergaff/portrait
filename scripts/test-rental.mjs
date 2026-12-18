@@ -34,7 +34,7 @@ global.fetch = async (target,init) => {
   if(url.includes('api.deepseek.com')) {
     const prompt=JSON.parse(init.body)
     assert.equal(prompt.model,'deepseek-flash')
-    assert.equal(prompt.max_tokens,1400)
+    assert.equal(prompt.max_tokens,prompt.messages[0].content.startsWith("Ответь арендатору")?500:1400)
     assert(!init.body.includes('Private'))
     return Response.json({choices:[{message:{content:'Памятка'}}],usage:{prompt_tokens:160,completion_tokens:65}})
   }
@@ -198,7 +198,7 @@ for(const question of ['Напиши скрипт про транспорт','Ш
 assert.equal(db.prepare('SELECT questions FROM orders WHERE run=?').get(pro.run_id).questions,0)
 for(let i=0;i<3;i++) await post('chat',{...follow,history:[{content:'Private'}],org_text:'Private'},token)
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,3)
-await post('chat',{question:'Транспорт?'},token)
+assert.equal((await post('chat',{question:'Транспорт?'},token)).status,402)
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,3)
 console.log('Two paid questions only, no DeepSeek calls from free endpoints')
 assert.equal((await admin({...config,daily:30})).status,200)
@@ -271,8 +271,9 @@ const first=await parallel.find(r=>r.ok).json()
 assert.equal(first.plan,'Тест')
 assert.equal(first.capacity,3)
 const testChat=await tgCall('chat',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({run_id:first.run_id,question:'Есть ли шум рядом?'})})
-assert.equal((await testChat.json()).answer,'Памятка')
+const testReply=await testChat.json(); assert.equal(testReply.answer,'Памятка'); assert.equal(testReply.questions_left,1)
 assert.equal((await (await testRun(810)).json()).run_id,first.run_id)
+assert.equal((await (await testRun(810)).json()).questions_left,1)
 for(const radius of [820,830]) assert.equal((await testRun(radius)).status,200)
 assert.equal((await testRun(840)).status,409)
 const afterTest=(await (await tgCall('admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}})).json()).days[0]

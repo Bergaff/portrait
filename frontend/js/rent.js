@@ -37,6 +37,7 @@ function resetAnalysis() {
     rentEl("new-analysis").hidden = true;
     rentEl("rail-districts").classList.remove("nav-ready");
     rentEl("search-input").value = rentEl("chat-input").value = "";
+    updateChatInputState();
     rentEl("sun").hidden = true;
     renderChangesBlock();
     ensureChatIntro();
@@ -130,7 +131,7 @@ function showRental(places,data) {
     save.hidden = !comparisonLimit();
     save.disabled = false;
     save.textContent = "Сравнить";
-    if (testerOverview() && !currentPaidRun()) rentEl("rent-note").append(" Тест без расходов. Доступны сравнение трёх адресов и ответы по данным обзора без ИИ.");
+    if (testerOverview() && !currentPaidRun()) rentEl("rent-note").append(" Тест без расходов. Доступно сравнение трёх адресов.");
 }
 
 function comparisonLimit() {

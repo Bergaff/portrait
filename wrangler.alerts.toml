@@ -1,0 +1,18 @@
+name = "portrait-alerts"
+main = "ops/alerts.mjs"
+compatibility_date = "2025-11-01"
+workers_dev = false
+preview_urls = false
+keep_vars = true
+
+[triggers]
+crons = ["*/5 * * * *"]
+
+[[kv_namespaces]]
+binding = "STATE"
+id = "73aebe967af245819ebad74fa667539c"
+
+[[d1_databases]]
+binding = "LEDGER"
+database_name = "atlas-ledger"
+database_id = "d11edb61-3f45-467d-a4b8-ee31d998a97f"

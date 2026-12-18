@@ -2160,3 +2160,6 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 #search-input::-webkit-search-cancel-button { -webkit-appearance:none; display:none }
 #clear-search { position:absolute; top:50%; right:2px; transform:translateY(-50%); width:32px; height:100%; padding:0; border:none; background:none; color:var(--primary); cursor:pointer; font:24px/1 system-ui }
 #search-input:placeholder-shown + #clear-search { display:none }
+
+.chat-input-box[hidden] { display:none !important; }
+#chat-access { padding:10px 14px; font-size:12px; line-height:1.45; border-top:1px solid var(--border); }

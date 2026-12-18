@@ -157,7 +157,7 @@ export async function claimTest(env:Env,user:string,selection:string) {
     EXISTS(SELECT 1 FROM orders WHERE owner=? AND area=? AND ref LIKE 'test:%' AND status='running'
       AND started>=datetime('now','-1 hour')) AS busy FROM limits_config WHERE id=1`)
     .bind(owner,area).first<{enabled:number,daily:number,used:number,tests:number,busy:number}>()
-  if(!limits?.enabled) return {error:'Запуски выключены. В /admin выберите «Только тесты Telegram» и сохраните лимиты. Бесплатный обзор доступен для проверки чата и сравнения.'}
+  if(!limits?.enabled) return {error:'Запуски выключены. В /admin выберите «Только тесты Telegram» и сохраните лимиты. Бесплатный обзор доступен для проверки сравнения.'}
   if(limits.busy) return {error:'Этот разбор уже запущен. Дождитесь результата.'}
   if(limits.tests>=3) return {error:'Использованы все 3 теста. Лимит обновится в 00:00 UTC.'}
   return {error:'Общий дневной лимит исчерпан ('+limits.used+' из '+limits.daily+'). Обновление в 00:00 UTC.'}
@@ -190,15 +190,15 @@ export async function claim(env:Env,code:string,user:string,area:string) {
   return prior ? {run:prior.run,key:'',replay:true,plan:plan.name,capacity:plan.count} : null
 }
 
-export async function deepReport(env:Env,prompt:string){
+export async function deepReport(env:Env,prompt:string,chat=false){
   const fallback={text:'',model:'template',input:0,output:0}
   if(!env.DEEPSEEK_API_KEY) return fallback
   try {
     const response=await fetch('https://api.deepseek.com/chat/completions',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
       headers:{authorization:'Bearer '+env.DEEPSEEK_API_KEY,'content-type':'application/json'},
-      body:JSON.stringify({model:'deepseek-flash',thinking:{type:'disabled'},max_tokens:1400,
-        messages:[{role:'user',content:prompt.slice(0,6000)}]})
+      body:JSON.stringify({model:'deepseek-flash',thinking:{type:'disabled'},max_tokens:chat?500:1400,
+        messages:[{role:'user',content:new TextDecoder().decode(new TextEncoder().encode(prompt.slice(0,6000)).subarray(0,12000))}]})
     })
     if(!response.ok) return fallback
     const d=await response.json() as {choices?:{message:{content:string}}[];usage?:{prompt_tokens:number;completion_tokens:number}}
@@ -214,16 +214,17 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
   const raw=await env.PORTRAIT_KV.get('run:'+owner+':'+run)
   if(!raw) return ''
   const payload=JSON.parse(raw)
+  if(payload.expires && Date.now()>=payload.expires) return ''
   if(payload.plan==='Тест' && !canTest) return ''
   const facts=JSON.stringify(payload.chatFacts || {places:payload.data?.length, reviews:payload.review_count})
   const result=await db.prepare(`UPDATE orders SET questions=questions+1 WHERE run=? AND owner=?
-    AND status='done' AND started>=datetime('now','-1 hour') AND questions<2
-    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND (enabled=1 OR (enabled=2 AND orders.ref LIKE 'test:%')))`).bind(run,await digest(owner)).run()
-  if(!result.meta.changes) return ''
-  const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Если данных нет, прямо скажи об этом. Данные выборки: '+facts)
+    AND status='done' AND questions<2
+    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND (enabled=1 OR (enabled=2 AND orders.ref LIKE 'test:%'))) RETURNING questions`).bind(run,await digest(owner)).first<{questions:number}>()
+  if(!result) return ''
+  const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
     .bind(reply.input,reply.output,run).run()
   if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text))
-    return 'Не удалось подготовить ответ по району. Сверьтесь с отчётом.'
-  return reply.text
+    return {text:'Не удалось получить ответ ИИ. Попытка учтена. Обратитесь в поддержку.',left:2-result.questions,ok:false}
+  return {text:reply.text,left:2-result.questions,ok:true}
 }
