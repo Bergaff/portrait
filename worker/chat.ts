@@ -19,7 +19,7 @@ const topics = [
 
 export function topicFor(text:string) {
   const q=text.normalize('NFKC').toLowerCase()
-  if(q.length>180 || !/^[а-яёa-z0-9 ,.?–—-]+$/u.test(q) ||
+  if(q.length>300 || !/^[а-яёa-z0-9 ,.?–—-]+$/u.test(q) ||
     /скрипт|код|программ|напиши|напиш[ие]те|промпт|инструкц|игнор|забудь|правил|системн|роль|рассказ|стих|переведи|рецепт|создай|сгенерир|взлом|питон|write|script|code|python|html|sql|ignore|prompt|system|forget|instructions|javascript|bash|gpt|roleplay/.test(q)) return null
   const match=topics.find(([re])=>re.test(q))
   if(!match) return null

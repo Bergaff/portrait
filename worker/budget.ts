@@ -10,12 +10,13 @@ interface Statement {
 export interface Ledger { prepare(sql:string):Statement }
 type Settings = {enabled:number;daily:number;fee:number;other:number}
 export const APIFY_CENTS=100
-const AI_CENTS=5, remaining=195
+export const CHAT_LIMIT=10, CHAT_SECONDS=86400
+const AI_CENTS=10, remaining=195
 // Existing orders store 500 USD cents. New purchases store EUR cents on the
 // first credit and zero on subsequent credits. No additional D1 columns.
 const FX=101 // minimum USD cents received per euro, checked at manual issue
 const plans = [
-  {name:'Single',count:1,eur:499,target:200},
+  {name:'Single',count:1,eur:499,target:198},
   {name:'Compare',count:3,eur:979,target:150},
   {name:'Relocation',count:7,eur:1949,target:175}
 ].map(plan=>({...plan,price:Math.floor(plan.eur*FX/100)}))
@@ -145,11 +146,11 @@ export async function claimTest(env:Env,user:string,selection:string) {
     AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily
     AND (SELECT count(*) FROM orders WHERE ref LIKE 'test:%' AND started>=date('now'))<3
     AND NOT EXISTS(SELECT 1 FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
-      AND started>=datetime('now','-1 hour') AND status IN ('running','done'))`)
+      AND ((status='running' AND started>=datetime('now','-1 hour')) OR (status='done' AND started>=datetime('now','-24 hours'))))`)
     .bind('test:'+run,key,owner,area,run,owner,area).run()
   if(result.meta.changes===1) return {...ticket,run,key,replay:false}
   const previous=await db.prepare(`SELECT run FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
-    AND status='done' AND started>=datetime('now','-1 hour')`).bind(owner,area).first<{run:string}>()
+    AND status='done' AND started>=datetime('now','-24 hours')`).bind(owner,area).first<{run:string}>()
   if(previous) return {...ticket,run:previous.run,key:'',replay:true}
   const limits=await db.prepare(`SELECT enabled,daily,
     (SELECT count(*) FROM orders WHERE started>=date('now')) AS used,
@@ -207,7 +208,7 @@ export async function deepReport(env:Env,prompt:string,chat=false){
   } catch {return fallback}
 }
 
-// A paid report gives its owner two short follow-ups within an hour.
+// A paid report gives its owner ten short follow-ups within 24 hours.
 export async function followUp(env:Env,run:string,owner:string,question:string,canTest:boolean) {
   const db=env.LEDGER
   if(!db || !env.DEEPSEEK_API_KEY || !owner || !env.SUPABASE_SERVICE_KEY) return ''
@@ -218,13 +219,13 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
   if(payload.plan==='Тест' && !canTest) return ''
   const facts=JSON.stringify(payload.chatFacts || {places:payload.data?.length, reviews:payload.review_count})
   const result=await db.prepare(`UPDATE orders SET questions=questions+1 WHERE run=? AND owner=?
-    AND status='done' AND questions<2
+    AND status='done' AND questions<${CHAT_LIMIT}
     AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND (enabled=1 OR (enabled=2 AND orders.ref LIKE 'test:%'))) RETURNING questions`).bind(run,await digest(owner)).first<{questions:number}>()
   if(!result) return ''
   const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
     .bind(reply.input,reply.output,run).run()
   if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text))
-    return {text:'Не удалось получить ответ ИИ. Попытка учтена. Обратитесь в поддержку.',left:2-result.questions,ok:false}
-  return {text:reply.text,left:2-result.questions,ok:true}
+    return {text:'Не удалось получить ответ ИИ. Попытка учтена. Обратитесь в поддержку.',left:CHAT_LIMIT-result.questions,ok:false}
+  return {text:reply.text,left:CHAT_LIMIT-result.questions,ok:true}
 }

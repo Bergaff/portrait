@@ -1,7 +1,7 @@
 import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
-import {buyerReference,claimTest,claim,metric,deepReport,followUp} from './budget'
+import {buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
 import { nearbyReport, reviewReport, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -440,12 +440,12 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
-      expires:Date.now()+3600000, questions_left:2, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
+      expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       chatFacts:{places:places.length,categories:categoriesForPlaces(places),reviews:summary},
       summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
-    await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:3600})
+    await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:CHAT_SECONDS})
     await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=?,tokens_in=?,tokens_out=? WHERE digest=?")
       .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ai.input,ai.output,ticket.key).run()
     await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
@@ -462,7 +462,7 @@ async function handleScrapeStatus(env: Env, req: Request, runId: string): Promis
   const raw = await env.PORTRAIT_KV.get('run:'+status.user_id+':'+runId)
   if (!raw) return json({ status: 'FAILED', detail: 'Срок хранения отчёта истёк или результат ещё недоступен.' }, { status: 404 })
   const usage=await env.LEDGER?.prepare('SELECT questions FROM orders WHERE run=?').bind(runId).first<{questions:number}>()
-  return json({...JSON.parse(raw),questions_left:2-(usage?.questions??2)}, {headers:{'cache-control':'no-store'}})
+  return json({...JSON.parse(raw),questions_left:Math.max(0,CHAT_LIMIT-(usage?.questions??CHAT_LIMIT))}, {headers:{'cache-control':'no-store'}})
 }
 
 async function handleChat(env: Env, req: Request): Promise<Response> {
@@ -471,12 +471,12 @@ async function handleChat(env: Env, req: Request): Promise<Response> {
     return fail(402,'Чат доступен после платного разбора.')
   const question=body?.question ?? body?.message
   const respond=(answer:string)=>json({answer,response:answer})
-  if(!await rateLimit(env,req,'chat',60,3600)) return respond('Лимит вопросов исчерпан. Попробуйте позже.')
+  if(!await rateLimit(env,req,'chat',120,3600)) return respond('Лимит вопросов исчерпан. Попробуйте позже.')
   const intent=typeof question==='string' && topicFor(question.trim())
   if(!intent) return respond('Обсуждаю только выбранный район. Спросите про шум, транспорт, магазины, парки, школы или просмотр квартиры.')
   const account=await planStatus(env,req)
   const reply=await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id))
-  if(!reply) return respond('Проверьте доступ к отчёту. На один разбор доступны два вопроса в течение часа.')
+  if(!reply) return respond('Проверьте доступ к отчёту. На один разбор доступны 10 вопросов в течение 24 часов.')
   return json({answer:reply.text,response:reply.text,row:reply.ok?intent.row:null,questions_left:reply.left})
 }
 

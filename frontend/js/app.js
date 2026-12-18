@@ -216,9 +216,9 @@ function updateChatInputState() {
     chatInput.parentElement.hidden = !open;
     document.getElementById("quick-questions").style.display = open ? "flex" : "none";
     document.getElementById("chat-access").textContent = !paid
-        ? "После платного разбора доступны 2 вопроса ИИ в течение часа."
-        : expired ? "Час для вопросов истёк." : !open ? "Оба вопроса использованы."
-        : "Вопросов осталось " + paid.left + " из 2" + (paid.expires ? " · до " + new Date(paid.expires).toLocaleTimeString("ru",{hour:"2-digit",minute:"2-digit"}) : "");
+        ? "После платного разбора доступны 10 вопросов ИИ в течение 24 часов."
+        : expired ? "Срок для вопросов истёк." : !open ? "Все 10 вопросов использованы."
+        : "Вопросов осталось " + paid.left + " из 10" + (paid.expires ? " · до " + new Date(paid.expires).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "");
     clearTimeout(updateChatInputState.timer);
     if(open && paid.expires) updateChatInputState.timer=setTimeout(updateChatInputState,paid.expires-Date.now()+1);
 }
@@ -3117,7 +3117,7 @@ function openAnalyzeModal(mode) {
             plans.textContent="Нет кода? Тарифы и оплата ↗";
             plans.onclick=()=>{closeAnalyzeModal();showPlans();};
             container.appendChild(plans);
-            p.textContent='Single — €4,99 · Compare — €9,79 · Relocation — €19,49. Радиус до 1,2 км. В течение часа можно задать два вопроса по отчёту. Вводите один код для всех адресов пакета. Изменение адреса или параметров при новом запуске расходует ещё один анализ.';
+            p.textContent='Single — €4,99 · Compare — €9,79 · Relocation — €19,49. Радиус до 1,2 км. В течение 24 часов можно задать 10 вопросов по отчёту. Вводите один код для всех адресов пакета. Изменение адреса или параметров при новом запуске расходует ещё один анализ.';
         }
         const depthSection = document.createElement("div");
         depthSection.className = "opt-section";
@@ -3361,7 +3361,7 @@ async function runProAnalysis(categories, enrichData, code, test=false) {
             processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
             if (d.report) {
                 state.reportCache = d.report;
-                state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, left:d.questions_left??2, expires:d.expires, area:state.bbox, report:d.report, user:currentUser.id};
+                state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, left:d.questions_left??10, expires:d.expires, area:state.bbox, report:d.report, user:currentUser.id};
                 updateChatInputState();
                 if (rental?.bbox === state.bbox) {
                     showRental(d.data.concat(rental.infrastructure || []), d);
@@ -3370,7 +3370,7 @@ async function runProAnalysis(categories, enrichData, code, test=false) {
                     document.getElementById("rent-save").disabled = false;
                     document.getElementById("rent-save").hidden = !(d.capacity > 1);
                 }
-                addBotMessage(state.paidReport.plan + " · Полный отчёт готов. Скачайте PDF. Доступны два вопроса в течение часа." +
+                addBotMessage(state.paidReport.plan + " · Полный отчёт готов. Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
                     (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
             }
             if (enrichData) addBotMessage(d.summary ? "Обзор отзывов добавлен в полный отчёт." : "Недостаточно данных для обзора отзывов.");
