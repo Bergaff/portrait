@@ -70,7 +70,7 @@ export async function admin(req:Request,env:Env) {
   if(req.method!=='POST') return fail(405,'Метод недоступен')
   const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean;plan?:string;buyer?:string})|null
   if(b?.action==='config'){
-    if(![0,1].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
+    if(![0,1,2].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
        b.daily<1||b.daily>100||b.fee<0||b.other<0||b.fee+b.other>remaining)
       return fail(400,'Проверьте лимиты. Комиссия и прочие расходы вместе не должны превышать $1,95.')
     await db.prepare('UPDATE limits_config SET enabled=?,daily=?,fee=?,other=? WHERE id=1')
@@ -113,7 +113,7 @@ export async function claimTest(env:Env,user:string,selection:string) {
   const ticket={plan:'Тест',capacity:3}
   const result=await db.prepare(`INSERT INTO orders(ref,digest,price,fee,other,owner,area,run,started,status)
     SELECT ?,?,0,0,0,?,?,?,CURRENT_TIMESTAMP,'running' FROM limits_config
-    WHERE id=1 AND enabled=1
+    WHERE id=1 AND enabled IN (1,2)
     AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily
     AND (SELECT count(*) FROM orders WHERE ref LIKE 'test:%' AND started>=date('now'))<3
     AND NOT EXISTS(SELECT 1 FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
@@ -122,7 +122,17 @@ export async function claimTest(env:Env,user:string,selection:string) {
   if(result.meta.changes===1) return {...ticket,run,key,replay:false}
   const previous=await db.prepare(`SELECT run FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
     AND status='done' AND started>=datetime('now','-1 hour')`).bind(owner,area).first<{run:string}>()
-  return previous ? {...ticket,run:previous.run,key:'',replay:true} : null
+  if(previous) return {...ticket,run:previous.run,key:'',replay:true}
+  const limits=await db.prepare(`SELECT enabled,daily,
+    (SELECT count(*) FROM orders WHERE started>=date('now')) AS used,
+    (SELECT count(*) FROM orders WHERE ref LIKE 'test:%' AND started>=date('now')) AS tests,
+    EXISTS(SELECT 1 FROM orders WHERE owner=? AND area=? AND ref LIKE 'test:%' AND status='running'
+      AND started>=datetime('now','-1 hour')) AS busy FROM limits_config WHERE id=1`)
+    .bind(owner,area).first<{enabled:number,daily:number,used:number,tests:number,busy:number}>()
+  if(!limits?.enabled) return {error:'Запуски выключены. В /admin выберите «Только тесты Telegram» и сохраните лимиты. Бесплатный обзор доступен для проверки чата и сравнения.'}
+  if(limits.busy) return {error:'Этот разбор уже запущен. Дождитесь результата.'}
+  if(limits.tests>=3) return {error:'Использованы все 3 теста. Лимит обновится в 00:00 UTC.'}
+  return {error:'Общий дневной лимит исчерпан ('+limits.used+' из '+limits.daily+'). Обновление в 00:00 UTC.'}
 }
 
 export async function claim(env:Env,code:string,user:string,area:string) {
@@ -170,18 +180,22 @@ export async function deepReport(env:Env,prompt:string){
 }
 
 // A paid report gives its owner two short follow-ups within an hour.
-export async function followUp(env:Env,run:string,owner:string,question:string) {
+export async function followUp(env:Env,run:string,owner:string,question:string,canTest:boolean) {
   const db=env.LEDGER
   if(!db || !env.DEEPSEEK_API_KEY || !owner || !env.SUPABASE_SERVICE_KEY) return ''
   const raw=await env.PORTRAIT_KV.get('run:'+owner+':'+run)
   if(!raw) return ''
-  const report=JSON.parse(raw).report
+  const payload=JSON.parse(raw)
+  if(payload.plan==='Тест' && !canTest) return ''
+  const facts=JSON.stringify(payload.chatFacts || {places:payload.data?.length, reviews:payload.review_count})
   const result=await db.prepare(`UPDATE orders SET questions=questions+1 WHERE run=? AND owner=?
     AND status='done' AND started>=datetime('now','-1 hour') AND questions<2
-    AND EXISTS(SELECT 1 FROM limits_config WHERE enabled=1)`).bind(run,await digest(owner)).run()
+    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND (enabled=1 OR (enabled=2 AND orders.ref LIKE 'test:%')))`).bind(run,await digest(owner)).run()
   if(!result.meta.changes) return ''
-  const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'\nОтчёт:\n'+report)
+  const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Если данных нет, прямо скажи об этом. Данные выборки: '+facts)
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
     .bind(reply.input,reply.output,run).run()
+  if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text))
+    return 'Не удалось подготовить ответ по району. Сверьтесь с отчётом.'
   return reply.text
 }

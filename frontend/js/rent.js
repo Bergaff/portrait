@@ -115,17 +115,30 @@ function showRental(places,data) {
         rentEl("rent-note").prepend(name, document.createElement("br"));
     }
     rental.rows = rows;
-    rentEl("rent-save").hidden = !currentPaidRun() || !(state.paidReport.capacity > 1);
+    updateChatInputState();
+    const save = rentEl("rent-save");
+    save.hidden = !comparisonLimit();
+    save.disabled = false;
+    save.textContent = "Сравнить";
+    if (testerOverview() && !currentPaidRun()) rentEl("rent-note").append(" Тест без расходов. Доступны сравнение трёх адресов и ответы по данным обзора без ИИ.");
+}
+
+function comparisonLimit() {
+    if(testerOverview()) return 3;
+    return currentPaidRun() && state.paidReport.capacity > 1 ? state.paidReport.capacity : 0;
 }
 
 rentEl("rent-save").onclick = () => {
-    if (!rental?.rows || !currentPaidRun() || !(state.paidReport.capacity > 1) || comparisons.includes(rental)) return;
-    if (comparisons.length >= state.paidReport.capacity) {
+    if (!rental?.rows || !comparisonLimit() || comparisons.includes(rental)) return;
+    if (comparisons.length >= comparisonLimit()) {
         addBotMessage("Уберите один адрес из сравнения, чтобы добавить новый.");
         return;
     }
+    if(comparisons.length && comparisons[0].owner!==currentUser.id) comparisons.length=0;
     rental.owner = currentUser.id;
     comparisons.push(rental);
+    rentEl("rent-save").textContent="Добавлено";
+    rentEl("rent-save").disabled=true;
     drawComparison();
 };
 function drawComparison() {
@@ -139,7 +152,7 @@ function drawComparison() {
         const btn = document.createElement("button");
         btn.textContent = p.name.split(",").slice(0,2).join(",")+" · "+p.radius+" м ×";
         btn.title = "Убрать из сравнения";
-        btn.onclick = () => { comparisons.splice(i,1); drawComparison(); };
+        btn.onclick = () => { if(p===rental) {rentEl("rent-save").disabled=false;rentEl("rent-save").textContent="Сравнить";} comparisons.splice(i,1); drawComparison(); };
         header.insertCell().append(btn);
     });
     for (const key of ["Рейтинг мест","Мест в разборе",...Object.keys(needs)]) {

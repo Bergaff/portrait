@@ -16,8 +16,8 @@
 <div class="split">
 <section><h2>Экономика пакета</h2>
 <form id="settings">
-<label>Разрешить выдачу и запуск <input type="checkbox" id="enabled"></label>
-<label>Проверок в сутки <input id="daily" type="number" min="1" max="100" required></label>
+<label>Режим запуска <select id="enabled"><option value="0">Всё выключено</option><option value="2">Только тесты Telegram</option><option value="1">Продажи и тесты</option></select></label>
+<label>Общий лимит в сутки (включая до 3 тестов UTC) <input id="daily" type="number" min="1" max="100" required></label>
 <label>Комиссия за оплату, $ <input id="fee" type="number" step=".01" min="0" required></label>
 <label>Прочие расходы на один анализ, $ <input id="other" type="number" step=".01" min="0" required></label>
 <p>Комиссия учитывается один раз за пакет. На каждый анализ резерв на Apify $1 и DeepSeek $0,05. В прочие расходы включите привлечение, налоги, бесплатные проверки, хостинг и возвраты.</p>
@@ -94,9 +94,9 @@ async function refresh(){
    section.append(name,Object.assign(document.createElement('b'),{textContent:value}));el('cards').append(section)
  }
  el('detail').textContent='Выдано кодов — '+sum('sales')+'. Тестовых запусков — '+sum('tests')+'. Резерв API с тестами — '+usd(reserve)+'. Расчёт до корректировки по счетам. DeepSeek · вход / выход, токены — '+sum('tin')+' / '+sum('tout')+'. Сегодня использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
- el('health').textContent=(c.enabled?'Выдача включена':'Выдача остановлена')+' · '+(stats.ready?'Ключи сбора заданы':'Проверьте привязки')+' · '+(stats.deepseek?'Ключ DeepSeek задан':'Шаблон без DeepSeek')
- el('issue').disabled=!c.enabled||!stats.ready
- el('daily').value=c.daily;el('enabled').checked=!!c.enabled
+ el('health').textContent=(c.enabled===2?'Только тесты Telegram':c.enabled?'Выдача включена':'Выдача остановлена')+' · '+(stats.ready?'Ключи сбора заданы':'Проверьте привязки')+' · '+(stats.deepseek?'Ключ DeepSeek задан':'Шаблон без DeepSeek')
+ el('issue').disabled=c.enabled!==1||!stats.ready
+ el('daily').value=c.daily;el('enabled').value=c.enabled
  for(const k of ['fee','other']) el(k).value=(c[k]/100).toFixed(2)
  calculate()
  table('days',['Дата','Обзоры','Отчёты без кода','Коды','Запуски','Готово','Сбои','Блокировки','Кеш','Места','Отзывы','DeepSeek','Вопросы','Apify $','Известно сумм'],
@@ -111,7 +111,7 @@ function bind(id,event,fn){
    const btn=e.submitter||e.target
    btn.disabled=true
    try{await fn()}catch(err){el('notice').textContent=err.message;window.scrollTo(0,0)}
-   finally{btn.disabled=false;if(stats){calculate();el('issue').disabled=!stats.config.enabled||!stats.ready}}
+   finally{btn.disabled=false;if(stats){calculate();el('issue').disabled=stats.config.enabled!==1||!stats.ready}}
  })
 }
 bind('auth','submit',async()=>{secret=el('key').value;el('key').value='';await refresh()})
@@ -120,7 +120,7 @@ el('logout').onclick=()=>location.reload()
 el('settings').oninput=calculate
 el('plan').onchange=()=>{el('paid').checked=false;calculate()}
 bind('settings','submit',async()=>{
- await request({action:'config',enabled:+el('enabled').checked,daily:+el('daily').value,fee:cents('fee'),other:cents('other')})
+ await request({action:'config',enabled:+el('enabled').value,daily:+el('daily').value,fee:cents('fee'),other:cents('other')})
  await refresh();el('notice').textContent='Лимиты сохранены'
 })
 el('buyer').oninput=()=>{el('verified').textContent='';el('paid').checked=false}

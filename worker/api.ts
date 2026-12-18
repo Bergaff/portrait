@@ -1,3 +1,4 @@
+import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
 import {buyerReference,claimTest,claim,metric,deepReport,followUp} from './budget'
@@ -418,7 +419,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   if(test && (req.headers.get('origin')!==new URL(req.url).origin || !await canTestReports(env,req,status.user_id)))
     return fail(403,'Тестовый разбор недоступен для этого аккаунта.')
   const ticket=test ? await claimTest(env,status.user_id,selection) : await claim(env,body.code||'',status.user_id,selection)
-  if(test && !ticket) return fail(409,'Проверьте включение выдачи и суточный лимит в админке. Возможно, разбор уже запущен.')
+  if(ticket && 'error' in ticket) return fail(409,ticket.error)
   if(!ticket) return fail(409,'Код недействителен, уже использован или достигнут лимит. Повторный запуск не выполнен.')
   if(ticket.replay) return handleScrapeStatus(env,req,ticket.run)
   try {
@@ -440,6 +441,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
       report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
+      chatFacts:{places:places.length,categories:categoriesForPlaces(places),reviews:summary},
       summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
@@ -463,54 +465,19 @@ async function handleScrapeStatus(env: Env, req: Request, runId: string): Promis
 }
 
 async function handleChat(env: Env, req: Request): Promise<Response> {
-  const body = (await req.json().catch(() => ({}))) as {
-    run_id?: string
-    question?: string
-    message?: string
-    org_text?: string
-    scores?: Record<string, unknown>
-    history?: { role: string; content: string }[]
-    context_data?: Record<string, unknown>
-    city?: string
+  const body = await req.json().catch(()=>null) as {run_id?:string,question?:string,message?:string}|null
+  const question=body?.question ?? body?.message
+  const respond=(answer:string)=>json({answer,response:answer})
+  if(!await rateLimit(env,req,'chat',60,3600)) return respond('Лимит вопросов исчерпан. Попробуйте позже.')
+  const intent=typeof question==='string' && topicFor(question.trim())
+  if(!intent) return respond('Обсуждаю только выбранный район. Спросите про шум, транспорт, магазины, парки, школы или просмотр квартиры.')
+  if(typeof body?.run_id==='string' && /^[a-f0-9-]{36}$/.test(body.run_id)){
+    const account=await planStatus(env,req)
+    return respond(await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id)) ||
+      'Проверьте доступ к отчёту. На один разбор доступны два вопроса в течение часа.')
   }
-  const question = String(body.question || body.message || '').slice(0, 600).trim()
-  if (!question) return json({ answer: 'Задайте вопрос.', response: 'Задайте вопрос.' })
-
-  if (!(await rateLimit(env, req, 'chat', 60, 3600))) {
-    const m = 'Слишком много вопросов подряд. Подождите минуту.'
-    return json({ answer: m, response: m }, { status: 429 })
-  }
-
-  if (env.DEEPSEEK_API_KEY) {
-    if (typeof body.run_id==='string' && /^[a-f0-9-]{36}$/.test(body.run_id)){
-      const account=await planStatus(env,req)
-      const answer=await followUp(env,body.run_id,account.user_id,question) ||
-        'Вопрос недоступен. Проверьте вход, срок отчёта и лимит в два вопроса.'
-      return json({answer,response:answer})
-    }
-    const answer='Вопросы DeepSeek доступны в течение часа после получения платного отчёта. В бесплатном обзоре доступны расстояния и инфраструктура.'
-    return json({answer,response:answer})
-  }
-  const history = (body.history || []).slice(-6)
-  const historyText = history
-    .map((m) => `${m.role === 'user' ? 'Пользователь' : 'Ассистент'}: ${String(m.content || '').slice(0, 500)}`)
-    .join('\n')
-
-  let prompt = `${AI_SYSTEM_RULES}\n\n`
-  if (body.city) prompt += `Город/место: ${body.city}\n`
-  if (body.scores) prompt += `Оценка района: ${JSON.stringify(body.scores).slice(0, 800)}\n`
-  if (body.context_data) prompt += `Контекст: ${JSON.stringify(body.context_data).slice(0, 600)}\n`
-  if (body.org_text) prompt += `Организации:\n${String(body.org_text).slice(0, 2500)}\n`
-  if (historyText) prompt += `История:\n${historyText}\n`
-  prompt += `Вопрос: ${question}\nОтвет (до 180 слов, 3-6 предложений или короткий список):`
-
-  const { text, ok } = env.PUBLIC_AI === 'true' ? await askAI(env, prompt, { maxTokens: 700 }) : {text:'',ok:false}
-  if (ok) return json({ answer: text, response: text, model: 'workers-ai' })
-
-  const answer =
-    'AI сейчас недоступен (лимит или ключ не задан). Данные анализа при этом актуальны — ' +
-    'смотрите метрики, «что изменилось» и идеи для бизнеса в отчёте.'
-  return json({ answer, response: answer, model: 'none' })
+  // Overview mode never invokes a model. The client adds the matching distance row.
+  return json({answer:intent.tip,response:intent.tip,row:intent.row})
 }
 
 async function handleReport(env: Env, req: Request): Promise<Response> {

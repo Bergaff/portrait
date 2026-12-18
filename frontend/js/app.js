@@ -197,19 +197,25 @@ function updateAuthUILoggedOut() {
     updateChatInputState();
 }
 
+function telegramTester() {
+    return !!(currentUser?.serverSession && currentUser.can_test_reports);
+}
+function testerOverview() {
+    return telegramTester() && typeof rental !== "undefined" && rental?.rows && rental.bbox===state.bbox;
+}
 function updateChatInputState() {
     const chatInput = document.getElementById("chat-input");
     const sendBtn = document.getElementById("send-btn");
     if (!chatInput) return;
 
-    if (isUserPro() || (currentUser && currentPaidRun())) {
+    if (testerOverview() || isUserPro() || (currentUser && currentPaidRun())) {
         chatInput.disabled = false;
-        chatInput.placeholder = "Спросите про район...";
+        chatInput.placeholder = testerOverview() && !currentPaidRun() ? "Обзор без ИИ · спросите про район" : "Спросите про район...";
         if (sendBtn) sendBtn.disabled = false;
     } else {
         // Для всех остальных (неавторизованных и Free) поле заблокировано
         chatInput.disabled = true;
-        chatInput.placeholder = "Свои вопросы — после платного разбора";
+        chatInput.placeholder = telegramTester() ? "Сначала запустите обзор или разбор" : "Свои вопросы — после платного разбора";
         if (sendBtn) sendBtn.disabled = true;
     }
 }
@@ -444,7 +450,7 @@ function openProfile() {
     container.innerHTML = "";
     const info = document.createElement("div");
     const plan = localStorage.getItem("plan_" + currentUser.id) || "free";
-    let planBadge = '<span style="color:var(--muted-fg)">Explorer</span>';
+    let planBadge = telegramTester() ? "Администратор · тест" : "Explorer";
     if (currentPaidRun()) planBadge = atlasEscape(state.paidReport.plan);
     else if (plan === "vip") planBadge = '<span class="plan-badge plan-vip">VIP</span>';
     else if (plan === "pro") planBadge = '<span class="plan-badge plan-pro">PRO</span>';
@@ -458,7 +464,7 @@ function openProfile() {
     container.appendChild(info);
     if(currentUser.serverSession && currentUser.app_metadata?.provider==="telegram") {
         const tg=document.createElement("p");
-        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Тестовые разборы включены":"");
+        tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Доступ к тестам · лимиты в /admin":"");
         container.appendChild(tg);
     }
     const history = JSON.parse(window.cpData.getItem(getHistoryKey()) || "[]");
@@ -3072,7 +3078,7 @@ function openAnalyzeModal(mode) {
     container.appendChild(p);
     {
         if (currentUser.serverSession && currentUser.can_test_reports) {
-            p.textContent="Тест без оплаты. Apify расходует до $1 за запуск, дополнительно возможны расходы на ИИ. До трёх запусков в сутки по UTC.";
+            p.textContent="Режим «Только тесты Telegram» или «Продажи и тесты» задаётся в /admin. Для проверки сравнения без расходов запустите бесплатный обзор. Apify расходует до $1 за запуск, дополнительно возможны расходы на ИИ. До трёх запусков в сутки по UTC.";
         } else {
             const voucher = document.createElement('input');
             voucher.id='report-code';
@@ -3494,12 +3500,19 @@ function checkGuestActionAllowed() {
 
 
 
+function showDistrictAnswer(d,area) {
+    if (area!==state.bbox) return;
+    const value = rental?.rows?.[d.row];
+    const prefix = value ? d.row + (value==="—" ? " · нет данных" : " · мест и расстояние до ближайшего: "+value) + "\n" : "";
+    addBotMessage(prefix + (d.answer || "Пустой ответ"));
+}
+
 async function sendMessage() {
     if (state.chatBusy) return;
 
     if (!currentUser && !checkGuestActionAllowed()) return;
 
-    if (currentUser && !isUserPro() && !currentPaidRun()) {
+    if (currentUser && !testerOverview() && !isUserPro() && !currentPaidRun()) {
         addBotMessage("Свой вопрос можно задать после платного разбора. Для бесплатного обзора выберите вопрос выше.");
         return;
     }
@@ -3512,15 +3525,10 @@ async function sendMessage() {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 75000);
         const paidRun = currentPaidRun();
-        const r = await fetch("/api/chat", {
+        const chatArea = state.bbox;
+        const r = await fetch('/api/chat', {
             method: "POST", headers: paidRun ? await atlasAuthHeaders() : { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                run_id: paidRun,
-                question: t,
-                org_text: state.orgText || "",
-                scores: state.scores || {},
-                history: state.chatHistory.slice(-6)
-            }),
+            body: JSON.stringify({run_id:paidRun,question:t}),
             signal: controller.signal
         });
         clearTimeout(timeoutId);
@@ -3528,7 +3536,7 @@ async function sendMessage() {
         try { d = await safeJson(r); }
         catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
         removeLoading();
-        addBotMessage(d.answer || "Пустой ответ");
+        showDistrictAnswer(d,chatArea);
     } catch (e) {
         removeLoading();
         if (e.name === 'AbortError') addBotMessage("⏱ Таймаут AI");
@@ -3545,15 +3553,10 @@ async function askQuick(q) {
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 75000);
         const paidRun = currentPaidRun();
-        const r = await fetch("/api/chat", {
+        const chatArea = state.bbox;
+        const r = await fetch('/api/chat', {
             method: "POST", headers: paidRun ? await atlasAuthHeaders() : { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                run_id: paidRun,
-                question: q,
-                org_text: state.orgText || "",
-                scores: state.scores || {},
-                history: state.chatHistory.slice(-6)
-            }),
+            body: JSON.stringify({run_id:paidRun,question:q}),
             signal: controller.signal
         });
         clearTimeout(timeoutId);
@@ -3561,7 +3564,7 @@ async function askQuick(q) {
         try { d = await safeJson(r); }
         catch (jsonErr) { removeLoading(); addBotMessage("Ошибка: " + jsonErr.message); return; }
         removeLoading();
-        addBotMessage(d.answer || "Пустой ответ");
+        showDistrictAnswer(d,chatArea);
     } catch (e) {
         removeLoading();
         if (e.name === 'AbortError') addBotMessage("⏱ Таймаут AI");
