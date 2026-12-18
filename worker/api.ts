@@ -424,8 +424,12 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   if(ticket && 'error' in ticket) return fail('empty' in ticket ? 402 : 409,ticket.error!)
   if(!ticket) return fail(409,'Разбор уже запущен или выдача временно недоступна. Новый разбор не списан.')
   if(ticket.replay) return handleScrapeStatus(env,req,ticket.run)
+  let charged:number|null=null
+  let stage='сбор данных Apify'
   try {
-    const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true})
+    const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true,onUsage:usd=>{charged=usd}})
+    if(res.cached) charged=0
+    stage='проверка мест в радиусе'
     const places = res.places.filter(p=>pointInShape(area,p.lat,p.lon))
     const data = toOrganizations(places).map((item,i)=>{
       const kind=venueKind(places[i])
@@ -434,27 +438,32 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     const summary = reviewReport(data)
     const review_count = data.reduce((n,p)=>n+(p.reviewStats?.count||0),0)
     if(!places.length) throw Error('Empty dataset')
+    stage='подготовка отчёта'
     const runId = ticket.run
     const ai = await deepReport(env, AI_SYSTEM_RULES+
       '\nСоставь короткую памятку арендатору: доступные услуги, ограничения выборки и три конкретных вопроса при осмотре. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
       '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(places)))
-    const report = summary + await nearbyReport(env,bbox) + (ai.text ||
+    const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
+    const report = warning + summary + await nearbyReport(env,bbox).catch(()=>'') + (ai.text ||
       '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       chatFacts:{places:places.length,categories:categoriesForPlaces(places),reviews:summary},
-      summary, review_count, source:'apify',
+      partial:!!res.partial, summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
+    stage='сохранение отчёта'
     await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:CHAT_SECONDS})
     await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=?,tokens_in=?,tokens_out=? WHERE digest=?")
       .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ai.input,ai.output,ticket.key).run()
-    await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
+    if(!res.partial) await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
     return json(payload)
   } catch {
-    await env.LEDGER.prepare("UPDATE orders SET status='failed' WHERE digest=? AND status='running'").bind(ticket.key).run()
-    return fail(502,'Сбор прерван. Повторное списание заблокировано. Обратитесь в поддержку с номером заказа.')
+    await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=? WHERE digest=? AND status='running'").bind(charged,ticket.key).run()
+    console.warn('Report failed',ticket.run,stage)
+    const problem=stage==='проверка мест в радиусе'?'В выбранном радиусе не получено подходящих мест.':'Не удалось завершить этап «'+stage+'».'
+    return fail(502,problem+(test?' Проверьте запуск в админке.':' Обратитесь в поддержку.')+' Автоматического перезапуска не было.')
   }
 }
 

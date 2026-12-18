@@ -31,7 +31,7 @@ AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 AI_FALLBACK_MODEL = "meta-llama/llama-3.3-70b-instruct"
 APIFY_ACTOR_ID = "nwua9Gu5YrADL7ZDj"
 APIFY_MAX_PLACES = "120"
-APIFY_SYNC_WAIT_SEC = "55"
+APIFY_SYNC_WAIT_SEC = "135"
 # локально без APIFY_TOKEN показываем фикстуру Убуда (worker/demo.ts)
 DEPLOY_MODE = "local"
 

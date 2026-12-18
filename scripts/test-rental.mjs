@@ -309,10 +309,52 @@ env.ADMIN_TELEGRAM_ID='778890'
 assert.equal((await testRun(820)).status,403)
 env.ADMIN_TELEGRAM_ID='778890,778899'
 assert.equal((await admin({...config,enabled:2,daily:100})).status,200)
-for(const radius of [820,830,840,850,860,870]) assert.equal((await testRun(radius)).status,200)
+// Simulate the Bydgoszcz incident: the first 55 seconds have elapsed, then
+// the actor times out with usable items. No abort or second billable POST.
+const beforePartial=global.fetch
+let starts=0, polls=0
+env.APIFY_SYNC_WAIT_SEC='55'
+global.fetch=async (target,init)=>{
+  const url=String(target)
+  if(url.includes('/acts/')){
+    assert(url.includes('maxTotalChargeUsd=1&timeout=120'))
+    starts++
+    return Response.json({data:{id:'slow',status:'RUNNING',defaultDatasetId:'dataset'}})
+  }
+  if(url.includes('/actor-runs/')){
+    assert(url.includes('waitForFinish='))
+    polls++
+    if(polls===1){
+      Date.now=()=>now()+57000
+      return Response.json({data:{id:'slow',status:'RUNNING'}})
+    }
+    Date.now=now
+    return Response.json({data:{id:'slow',status:'TIMED-OUT',usageTotalUsd:0.06}})
+  }
+  return beforePartial(target,init)
+}
+const partial=await (await testRun(820)).json()
+assert.equal(partial.partial,true)
+assert.match(partial.report,/Неполная выборка/)
+assert.equal(partial.data.length,1)
+assert.equal(starts,1)
+assert.equal(polls,2)
+assert.equal(db.prepare('SELECT actor_usd FROM orders WHERE run=?').get(partial.run_id).actor_usd,0.06)
+global.fetch=async (target,init)=>String(target).includes('/datasets/')?Response.json([]):beforePartial(target,init)
+assert.equal((await testRun(830)).status,502)
+const missingCost=db.prepare("SELECT ref FROM orders WHERE status='failed' AND actor_usd IS NULL").get()
+const adjustment={action:'record-cost',ref:missingCost.ref,usd:0.06}
+assert.equal((await post('admin',adjustment,token)).status,401)
+assert.equal((await admin(adjustment)).status,200)
+assert.equal((await admin(adjustment)).status,409)
+global.fetch=async (target,init)=>String(target).includes('/acts/')?Response.json({data:{id:'err',status:'ABORTED',usageTotalUsd:0.04}}):beforePartial(target,init)
+assert.equal((await testRun(840)).status,502)
+global.fetch=beforePartial
+for(const radius of [850,860,870]) assert.equal((await testRun(radius)).status,200)
 assert.equal((await testRun(880)).status,409)
 const afterTest=(await (await tgCall('admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}})).json()).days[0]
 assert.equal(afterTest.tests,7)
+assert.equal(afterTest.test_usd,0.16)
 assert.equal(afterTest.sales,totals.sales)
 assert.equal(afterTest.revenue,totals.revenue)
 console.log('Signed Telegram tests, origin, role revocation, idempotency, spending and revenue OK')

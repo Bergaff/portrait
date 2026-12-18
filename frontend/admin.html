@@ -3,7 +3,7 @@
 <title>City Portrait · Управление</title>
 <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
 <style>
-*{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:3vw;background:#232220;color:#f5eee4;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header,.row{flex-wrap:wrap}header{color:#ee996d;font:24px Georgia}small,p{color:#c6beb2;font-size:14px}h1,h2{font:normal 30px Georgia;margin:20px 0}h1{font-size:clamp(29px,4vw,47px)}section{padding:20px;margin-bottom:16px;background:#2c2a27;border:1px solid #49443f;overflow:auto}button,input,select{font:inherit;background:#211f1d;color:inherit;padding:9px;border:1px solid #655b51;max-width:100%}button{background:#ee996d;color:#221c18;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#ede2d7;background:transparent}label{margin:10px 0}input[type=number]{width:100px}input[type=checkbox]{accent-color:#ed9469;width:18px;height:18px}#cards,.split{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.split{grid-template-columns:1fr 1fr}#cards b,output{font:30px Georgia;color:#ffb08a;display:block;margin:6px 0}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}th,td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #46423c}th{font-weight:500;color:#c7baac}td:first-child,th:first-child{text-align:left}#notice{color:#ffa87a}#login{max-width:460px;margin:12vh auto}#login input,#order input[type=text]{width:100%;margin-bottom:14px}#receipt{font:16px monospace;overflow-wrap:anywhere;user-select:all}form{margin:0}#budget{display:flex;height:10px;margin:14px 0}#budget i{min-width:0}#budget i:last-child{background:#a6c89e}#margin{color:#b9dfa8}#notice:empty{display:none}
+*{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:3vw;background:#232220;color:#f5eee4;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header,.row{flex-wrap:wrap}header{color:#ee996d;font:24px Georgia}small,p{color:#c6beb2;font-size:14px}h1,h2{font:normal 30px Georgia;margin:20px 0}h1{font-size:clamp(29px,4vw,47px)}section{padding:20px;margin-bottom:16px;background:#2c2a27;border:1px solid #49443f;overflow:auto}button,input,select{font:inherit;background:#211f1d;color:inherit;padding:9px;border:1px solid #655b51;max-width:100%}button{background:#ee996d;color:#221c18;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#ede2d7;background:transparent}label{margin:10px 0}input[type=number]{width:100px}input[type=checkbox]{accent-color:#ed9469;width:18px;height:18px}#cards,.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(192px,1fr));gap:14px}.split{grid-template-columns:1fr 1fr}#cards b,output{font:30px Georgia;color:#ffb08a;display:block;margin:6px 0}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}th,td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #46423c}th{font-weight:500;color:#c7baac}td:first-child,th:first-child{text-align:left}#notice{color:#ffa87a}#login{max-width:460px;margin:12vh auto}#login input,#order input[type=text]{width:100%;margin-bottom:14px}#receipt{font:16px monospace;overflow-wrap:anywhere;user-select:all}form{margin:0}#budget{display:flex;height:10px;margin:14px 0}#budget i{min-width:0}#budget i:last-child{background:#a6c89e}#margin{color:#b9dfa8}#notice:empty{display:none}
 @media(max-width:800px){#cards{grid-template-columns:repeat(2,1fr)}.split{display:block}section{padding:13px}#cards{gap:7px}#cards b{font-size:24px}}
 </style>
 <header>CITY PORTRAIT <small>Управление · USD · UTC</small></header>
@@ -42,7 +42,7 @@
 </section>
 </div>
 <section><h2>Активность по дням</h2><div id="days"></div>
-<p>Дни без активности пропущены. Продажа учитывается при зачислении разборов. Запуски включают ошибки и попадания в кеш. Сумма Apify включает только известные расходы по завершённым запускам.</p></section>
+<p>Дни без активности пропущены. Продажа учитывается при зачислении разборов. Запуски включают ошибки и попадания в кеш. Суммы Apify включают известные расходы по успешным и прерванным запускам. Прочерк означает, что сумма неизвестна.</p></section>
 <section><h2>Последние 25 анализов</h2><div id="recent"></div></section>
 </main>
 <script>
@@ -64,11 +64,30 @@ function table(id,head,rows){
   const tr=t.insertRow()
   for(const value of row){
    const cell=document.createElement(i?'td':'th')
-   cell.textContent=value??0
+   if(value instanceof Node) cell.append(value)
+   else cell.textContent=value??0
    tr.append(cell)
   }
  }
  el(id).replaceChildren(t)
+}
+function actorCost(row){
+ if(row.actor_usd!=null) return Number(row.actor_usd).toFixed(4)
+ if(row.status!=='failed'||row.cached) return '—'
+ const btn=document.createElement('button')
+ btn.className='secondary'
+ btn.textContent='Указать расход'
+ btn.onclick=async()=>{
+   const value=prompt('Расход по этой операции в Apify, USD. Например, 0,06. Это только запись в статистике.')
+   if(value===null)return
+   const raw=value.trim().replace(',','.')
+   if(!/^\d+(?:\.\d{1,8})?$/.test(raw)||Number(raw)>100) return alert('Проверьте сумму в долларах.')
+   if(!confirm('Сохранить $'+raw+' для '+row.ref+'? Изменить сумму через панель будет нельзя.'))return
+   btn.disabled=true
+   try {await request({action:'record-cost',ref:row.ref,usd:Number(raw)});await refresh()}
+   catch(err){alert(err.message);btn.disabled=false}
+ }
+ return btn
 }
 const cents=id=>Math.round(Number(el(id).value)*100)
 function calculate(){
@@ -89,23 +108,23 @@ async function refresh(){
  const {config:c,days,recent}=stats
  const sum=k=>days.reduce((a,d)=>a+Number(d[k]||0),0)
  el('plan').replaceChildren(...stats.plans.map(p=>new Option(p.name+' · €'+(p.eur/100).toFixed(2)+' · '+p.count,p.name)))
- const reserve=sum('credits')*(stats.actor+stats.ai)
+ const reserve=(sum('credits')-sum('tests'))*(stats.actor+stats.ai)
  const residual=sum('revenue')-sum('expenses')-reserve
  el('cards').replaceChildren()
- for(const [name,value] of [['Обзоры',sum('previews')],['Продажи по расчётному курсу',usd(sum('revenue'))],['Готовые отчёты',sum('done')],['Плановый остаток',usd(residual)]]){
+ for(const [name,value] of [['Обзоры',sum('previews')],['Продажи по расчётному курсу',usd(sum('revenue'))],['Готовые отчёты',sum('done')],['Плановый остаток без тестов',usd(residual)],['Apify · учтённые расходы',sum('known')?'$'+sum('actual').toFixed(4):'—']]){
    const section=document.createElement('section')
    section.append(name,Object.assign(document.createElement('b'),{textContent:value}));el('cards').append(section)
  }
- el('detail').textContent='Покупок — '+sum('sales')+'. Тестовых запусков — '+sum('tests')+'. Резерв API с тестами — '+usd(reserve)+'. Расчёт до корректировки по счетам. DeepSeek · вход / выход, токены — '+sum('tin')+' / '+sum('tout')+'. Оценка по пиковым ставкам Flash ($0.30 / $1.20 за млн) — $'+((sum('tin')*0.30+sum('tout')*1.20)/1e6).toFixed(4)+'. Разбор и 10 вопросов ≈ $0.0473 по этим ставкам, резерв $0.10. Сегодня использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
+ el('detail').textContent='Покупок — '+sum('sales')+'. Тестовых запусков — '+sum('tests')+'. Резерв API по продажам — '+usd(reserve)+'. Это расчёт, не списание. Известные расходы Apify на тесты — $'+sum('test_usd').toFixed(4)+'. Запусков без суммы — '+sum('unknown_costs')+'. DeepSeek · вход / выход, токены — '+sum('tin')+' / '+sum('tout')+'. Оценка по пиковым ставкам Flash ($0.30 / $1.20 за млн) — $'+((sum('tin')*0.30+sum('tout')*1.20)/1e6).toFixed(4)+'. Разбор и 10 вопросов ≈ $0.0473 по этим ставкам, резерв $0.10. Сегодня использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
  el('health').textContent=(c.enabled===2?'Только тесты Telegram':c.enabled?'Выдача включена':'Продажи выключены · администратор Telegram сохраняет доступ')+' · '+(stats.ready?'Ключи сбора заданы':'Проверьте привязки')+' · '+(stats.deepseek?'Ключ DeepSeek задан':'Шаблон без DeepSeek')
  el('issue').disabled=c.enabled!==1||!stats.ready
  el('daily').value=c.daily;el('enabled').value=c.enabled
  for(const k of ['fee','other']) el(k).value=(c[k]/100).toFixed(2)
  calculate()
  table('days',['Дата','Обзоры','Базовые отчёты','Покупки','Запуски','Готово','Сбои','Блокировки','Кеш','Места','Отзывы','DeepSeek','Вопросы','Apify $','Известно сумм'],
- days.map(d=>[d.day,d.previews,d.reports,d.sales,d.attempts,d.done,d.failed,d.blocked,d.hits,d.places,d.reviews,d.ai,d.questions,(d.actual||0).toFixed(4),d.known]))
+ days.map(d=>[d.day,d.previews,d.reports,d.sales,d.attempts,d.done,d.failed,d.blocked,d.hits,d.places,d.reviews,d.ai,d.questions,d.known?d.actual.toFixed(4):'—',d.known]))
  const labels={ready:'Выдан',running:'Начат',failed:'Сбой',done:'Готов'}
- table('recent',['Операция','Выдан','Запуск','Статус','Места','Отзывы','Apify $','Текст'],recent.map(r=>[r.ref,r.issued,r.started||'—',labels[r.status],r.places,r.reviews,r.cached?'Кеш':r.actor_usd??'—',r.ai||'—']))
+ table('recent',['Операция','Выдан','Запуск','Статус','Места','Отзывы','Apify $','Текст'],recent.map(r=>[r.ref,r.issued,r.started||'—',labels[r.status],r.places,r.reviews,r.cached?'Кеш':actorCost(r),r.ai||'—']))
  el('login').hidden=true;el('panel').hidden=false
 }
 function bind(id,event,fn){

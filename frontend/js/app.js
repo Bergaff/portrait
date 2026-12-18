@@ -3362,7 +3362,7 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
-    const msg = enrichData ? "Глубокий разбор рейтингов и отзывов..." : "Собираю живые данные заведений...";
+    const msg = (enrichData ? "Собираю рейтинги и отзывы." : "Собираю сведения о местах.")+" Это может занять несколько минут. Оставьте страницу открытой.";
     addBotMessage(msg);
     try {
         const headers = await atlasAuthHeaders();
@@ -3397,10 +3397,10 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
                     document.getElementById("rent-save").disabled = false;
                     document.getElementById("rent-save").hidden = !(d.capacity > 1);
                 }
-                addBotMessage(state.paidReport.plan + " · Полный отчёт готов. Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
+                addBotMessage(state.paidReport.plan + (d.partial ? " · Сбор завершён частично. В отчёте только полученные места." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
                     (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
             }
-            if (enrichData) addBotMessage(d.summary ? "Обзор отзывов добавлен в полный отчёт." : "Недостаточно данных для обзора отзывов.");
+            if (enrichData) addBotMessage(d.review_count ? "Обзор отзывов добавлен в полный отчёт." : "Недостаточно данных для обзора отзывов.");
             if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
             return;
         }

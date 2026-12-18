@@ -8,7 +8,7 @@ import type { NormalizedPlace } from './places'
 const DEFAULT_ACTOR = 'nwua9Gu5YrADL7ZDj'
 const RUN_TTL_SEC = 900 // результат запуска живёт 15 минут
 
-const POLL_MS = 2_500
+const ACTOR_TIMEOUT = 120
 
 /** Карта наших категорий в поисковые запросы актора. */
 export const CATEGORY_QUERIES: Record<string, string[]> = {
@@ -34,8 +34,9 @@ function actorId(env: Env): string {
 }
 
 function syncWaitSec(env: Env): number {
-  const n = Number(env.APIFY_SYNC_WAIT_SEC || '55')
-  return Math.min(Math.max(Number.isFinite(n) ? n : 55, 10), 90)
+  // The legacy 55s setting must never kill a run before its own deadline.
+  const n = Number(env.APIFY_SYNC_WAIT_SEC)
+  return Math.min(150,Math.max(ACTOR_TIMEOUT+15,Number.isFinite(n)?n:0))
 }
 
 function maxPlaces(env: Env): number {
@@ -66,7 +67,7 @@ async function apifyFetch(env: Env, path: string, init: RequestInit = {}): Promi
 type ApifyRun = {
   usageTotalUsd?: number
   id: string
-  status: 'READY' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'ABORTED' | 'TIMED-OUT'
+  status: 'READY' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'ABORTED' | 'TIMED-OUT' | 'TIMING-OUT' | 'ABORTING'
   defaultDatasetId?: string
   startedAt?: string
   finishedAt?: string
@@ -90,7 +91,7 @@ async function startRun(
     maxImages:0, scrapeContacts:false
   }
 
-  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=${APIFY_CENTS/100}&timeout=120`, {
+  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=${APIFY_CENTS/100}&timeout=${ACTOR_TIMEOUT}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
@@ -105,29 +106,26 @@ async function startRun(
   return { run, input, queries }
 }
 
-async function unstick(env: Env, runId: string): Promise<void> {
-  // Страховка: если вышли из строя по времени, даём абортиться,
-  // чтобы не жечь кредиты за «висящие» запуски.
-  try {
-    await apifyFetch(env, `/actor-runs/${runId}/abort`, { method: 'POST' })
-  } catch {
-    /* ignore */
-  }
+function terminal(run:ApifyRun) {
+  return ['SUCCEEDED','ABORTED','TIMED-OUT','FAILED'].includes(run.status)
 }
 
 async function waitRun(env: Env, initial: ApifyRun): Promise<ApifyRun> {
-  let run = initial
-  const deadline = Date.now() + syncWaitSec(env) * 1000
-  while (run.status === 'READY' || run.status === 'RUNNING') {
-    if (Date.now() > deadline) {
-      await unstick(env, run.id)
-      throw new Error('Apify не успел за отведённое время)')
-    }
-    await new Promise((res) => setTimeout(res, POLL_MS))
-    const r = await apifyFetch(env, `/actor-runs/${run.id}`)
-    if (!r.ok) continue
-    const payload = (await r.json()) as { data?: ApifyRun }
-    if (payload.data) run = payload.data
+  let run=initial
+  const deadline=Date.now()+syncWaitSec(env)*1000
+  // Only retry reads. The actor has its own time and dollar caps.
+  for(let i=0;i<16 && !terminal(run) && Date.now()<deadline;i++){
+    const before=Date.now()
+    const seconds=Math.min(12,Math.ceil((deadline-before)/1000))
+    try {
+      const r=await apifyFetch(env,`/actor-runs/${initial.id}?waitForFinish=${seconds}`)
+      if(r.ok){
+        const {data}=await r.json() as {data?:ApifyRun}
+        if(data?.id===initial.id) run={...run,...data,usageTotalUsd:data.usageTotalUsd}
+      } else if(r.status===401 || r.status===403) break
+    } catch { /* transient read failure */ }
+    if(!terminal(run) && Date.now()-before<1000)
+      await new Promise(resolve=>setTimeout(resolve,2000))
   }
   return run
 }
@@ -267,6 +265,7 @@ export function normalizeApifyItem(raw: unknown): NormalizedPlace | null {
 /* ------------------------------------------------------------------ */
 
 export type ApifyResult = {
+  partial?: boolean
   usageTotalUsd?: number
   places: NormalizedPlace[]
   run_id: string
@@ -287,11 +286,11 @@ export async function fetchApifyPlaces(
   env: Env,
   bbox: BBox,
   categories: string[],
-  opts: { refresh?: boolean; reviews?:boolean } = {},
+  opts: { refresh?: boolean; reviews?:boolean; onUsage?:(usd:number)=>void } = {},
 ): Promise<ApifyResult> {
   const key = `google-counts-v2:${!!opts.reviews}:${maxPlaces(env)}:${runKey(bbox, categories)}`
 
-  // Кеш на 20 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
+  // Кеш на 15 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
   if (!opts.refresh) {
     const cached = await env.PORTRAIT_KV.get(key).catch(() => null)
     if (cached) {
@@ -310,10 +309,10 @@ export async function fetchApifyPlaces(
   const { run, queries } = await startRun(env, bbox, categories, !!opts.reviews)
   const done = await waitRun(env, run)
 
-  if (done.status !== 'SUCCEEDED') {
-    throw new Error(`Apify run ${done.status}${done.defaultDatasetId ? '' : ' (dataset нет)'}`)
-  }
-  if (!done.defaultDatasetId) throw new Error('Apify: dataset id missing after SUCCEEDED')
+  const partial=done.status!=='SUCCEEDED'
+  const cost=terminal(done) && typeof done.usageTotalUsd==='number' && Number.isFinite(done.usageTotalUsd) && done.usageTotalUsd>=0 ? done.usageTotalUsd : undefined
+  if(cost!==undefined) opts.onUsage?.(cost)
+  if(!done.defaultDatasetId) throw new Error('Apify dataset missing')
 
   const items = (await fetchItems(env, done.defaultDatasetId)).slice(0,maxPlaces(env))
   const normalized = items.map(normalizeApifyItem).filter((x): x is NormalizedPlace => x !== null)
@@ -337,7 +336,7 @@ export async function fetchApifyPlaces(
   }
   const result: ApifyResult = {
     reviewStats, asOf:Date.now(),
-    usageTotalUsd:done.usageTotalUsd,
+    usageTotalUsd:cost, partial,
     places,
     run_id: done.id,
     actor_id: actorId(env),
@@ -349,7 +348,7 @@ export async function fetchApifyPlaces(
     items_rejected: items.length - places.length,
   }
 
-  await env.PORTRAIT_KV.put(key, JSON.stringify({ at: Date.now(), result }), {
+  if(!partial && places.length) await env.PORTRAIT_KV.put(key, JSON.stringify({ at: Date.now(), result }), {
     expirationTtl: RUN_TTL_SEC,
   }).catch(() => {})
 

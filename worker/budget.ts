@@ -89,7 +89,9 @@ export async function admin(req:Request,env:Env) {
       SELECT date(started) day,count(*) attempts,sum(status='done') done,sum(status='failed') failed,
       sum(status='running') running,sum(cached) hits,sum(places) places,sum(reviews) reviews,
       sum(questions) questions,sum(ai='deepseek') ai,sum(tokens_in) tin,sum(tokens_out) tout,
-      sum(COALESCE(actor_usd,0)) actual,sum(actor_usd IS NOT NULL AND cached=0) known
+      sum(COALESCE(actor_usd,0)) actual,
+      sum(CASE WHEN ref LIKE 'test:%' THEN COALESCE(actor_usd,0) ELSE 0 END) test_usd,
+      sum(cached=0 AND actor_usd IS NULL) unknown_costs,sum(actor_usd IS NOT NULL AND cached=0) known
       FROM orders WHERE started IS NOT NULL GROUP BY 1)
       SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
       WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all()
@@ -98,7 +100,14 @@ export async function admin(req:Request,env:Env) {
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
   }
   if(req.method!=='POST') return fail(405,'Метод недоступен')
-  const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean;plan?:string;buyer?:string})|null
+  const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean;plan?:string;buyer?:string;usd?:number})|null
+  if(b?.action==='record-cost'){
+    if(typeof b.ref!=='string' || typeof b.usd!=='number' || !Number.isFinite(b.usd) || b.usd<0 || b.usd>100)
+      return fail(400,'Проверьте сумму в долларах.')
+    const result=await db.prepare(`UPDATE orders SET actor_usd=? WHERE ref=? AND status='failed'
+      AND cached=0 AND actor_usd IS NULL`).bind(b.usd,b.ref).run()
+    return result.meta.changes===1?json({ok:true}):fail(409,'Расход уже указан или операция недоступна.')
+  }
   if(b?.action==='config'){
     if(![0,1,2].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
        b.daily<1||b.daily>100||b.fee<0||b.other<0||b.fee+b.other>remaining)
