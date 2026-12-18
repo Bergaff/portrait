@@ -127,10 +127,19 @@ window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/jpeg;base64,/9j
 
 let geoRequests = 0
 window.navigator.geolocation = { getCurrentPosition() { geoRequests++ } }
+window.eval(fs.readFileSync('frontend/js/preferences.js','utf8'))
 window.eval(app + '\n;window.__t = { startCircleTool, stateRef: () => state, areaQuery, isInsideDrawn, formatRadius };')
 await new Promise((r) => setTimeout(r, 250))
 
 check('app.js загрузился без ошибок', errors.length === 0, errors[0])
+check("история выключена при первом визите", !window.cpData.enabled("history"))
+window.cpData.setItem("cp_recent_search","[]")
+check("поиск не сохраняется до выбора", window.localStorage.getItem("cp_recent_search") === null)
+d.querySelector("[data-choice=yes]").click()
+window.cpData.setItem("cp_recent_search","[]")
+check("согласие разрешает хранение", window.cpData.getItem("cp_recent_search") === "[]")
+d.querySelector("[data-choice=no]").click()
+check("отзыв закрывает доступ к прежней истории", window.cpData.getItem("cp_recent_search") === null)
 
 check('геолокация только по запросу', !d.querySelector('#geo-notice').hidden && geoRequests === 0)
 d.querySelector('#geo-share').click()

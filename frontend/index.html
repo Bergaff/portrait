@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=45">
-    <link rel="stylesheet" href="/css/theme-print.css?v=45">
+    <link rel="stylesheet" href="/css/style.css?v=46">
+    <link rel="stylesheet" href="/css/theme-print.css?v=46">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -183,9 +183,10 @@
                         </button>
                     </div>
                 </div>
-                <div class="legal-links">
-                    <a href="/terms.html">Условия использования</a>
-                    <a href="/privacy.html">Конфиденциальность</a>
+                <div class="cp-links">
+                    <a href="/terms.html">Условия</a><a href="/privacy.html">Конфиденциальность</a>
+                    <a href="/refunds.html">Оплата и возвраты</a><a href="/cookies.html">Cookies</a>
+                    <button type="button" data-preferences>Настройки данных</button>
                 </div>
             </aside>
         </div>
@@ -211,6 +212,7 @@
         </div>
         <p>В каждом платном отчёте доступны два вопроса в течение часа. Сводка отзывов зависит от наличия данных.</p>
         <p>Перед оплатой войдите в аккаунт. Оплату подтверждаем вручную. Код пакета работает только в аккаунте покупателя.</p>
+        <p class="cp-notice">В отчёте используются ответы ИИ. Сверяйте важные сведения перед арендой. До оплаты ознакомьтесь с <a href="/terms.html" target="_blank" rel="noopener">условиями</a> и <a href="/refunds.html" target="_blank" rel="noopener">правилами возврата</a>.</p>
         <p id="buyer-status" role="status" hidden></p>
         <button class="btn-outline" id="buyer-start" hidden>Получить номер покупателя</button>
         <button class="btn-primary" id="plan-next"></button>
@@ -240,7 +242,7 @@
 
 
             <div id="auth-error" role="alert"></div>
-            <a class="btn-link" href="/terms.html">Условия использования</a>
+            <p class="cp-notice">Продолжая вход, вы принимаете <a href="/terms.html">условия использования</a>. Узнайте, <a href="/privacy.html">как мы обрабатываем данные</a>. Сохранение истории можно <button data-preferences>настроить отдельно</button>.</p>
         </div>
     </div>
 
@@ -251,6 +253,12 @@
             <button class="modal-close" onclick="closeProfile()">×</button>
             <h2>Профиль</h2>
             <div id="profile-content"></div>
+            <div class="cp-links">
+                <button data-preferences>Настройки данных</button>
+                <button id="export-local">Скачать данные из браузера</button>
+                <a href="mailto:support@cityportrait.app?subject=City%20Portrait%20data%20access">Запросить копию данных с сервера</a>
+                <a href="mailto:support@cityportrait.app?subject=City%20Portrait%20account%20deletion">Запросить удаление аккаунта</a>
+            </div>
         </div>
     </div>
 
@@ -306,7 +314,11 @@
         <div class="modal-bg" onclick="toggleHelp()"></div>
         <div class="modal-box" style="max-width:380px;text-align:left;">
             <button class="modal-close" onclick="toggleHelp()">×</button>
-            <h2>Как пользоваться</h2>
+            <h2>Как пользоваться</h2><div class="cp-links">
+                    <a href="/terms.html">Условия</a><a href="/privacy.html">Конфиденциальность</a>
+                    <a href="/refunds.html">Оплата и возвраты</a><a href="/cookies.html">Cookies</a>
+                    <button type="button" data-preferences>Настройки данных</button>
+                </div>
             <p style="text-align:left;line-height:1.6;">
                 <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км. Если границы известны, карта покажет районы, кварталы и ЖК в этом круге. Нажмите «Обзор района». После обзора нажимайте на метки, чтобы узнать больше о местах. Для смены дома нажмите «Новый анализ» и выберите точку.<br><br>
                 <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
@@ -337,9 +349,28 @@
     const SUPABASE_URL = "https://epjtzfhlyyrzmcjqqlyw.supabase.co";
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
-<script src="/js/app.js?v=45"></script>
-<script src="/js/rent.js?v=45"></script>
-<script src="/js/search.js?v=45"></script>
+<aside id="cp-consent" hidden aria-labelledby="cp-heading">
+    <strong id="cp-heading">Данные в этом браузере</strong>
+    <p>Для входа и защиты сервиса нужны cookies и локальное хранилище. С вашего разрешения запомним тему, последние адреса и анализы. <a target="_blank" rel="noopener" href="/cookies.html">Подробнее</a></p>
+    <div><button data-choice="no">Только необходимые</button><button data-choice="yes">Принять все</button></div>
+    <button data-preferences>Настроить</button>
+</aside>
+<dialog id="cp-options" aria-labelledby="cp-options-title">
+    <form method="dialog"><button aria-label="Закрыть настройки">×</button></form>
+    <h2 id="cp-options-title">Настройки данных</h2>
+    <p>Выбор действует в этом браузере. Вход, безопасность и запоминание выбора работают всегда.</p>
+    <label><input id="cp-theme" type="checkbox">Запоминать тему и положение карты при входе</label>
+    <label><input id="cp-history" type="checkbox">Хранить историю поиска и анализов</label>
+    <p>Шесть недавних мест видны всем пользователям этого браузера. До 20 анализов хранятся отдельно для каждого аккаунта. При отключении истории прежние записи скрываются. Их можно удалить отдельно.</p>
+    <button id="cp-clear">Удалить недавние места и мои анализы из браузера</button>
+    <p role="status" id="cp-status"></p>
+    <button id="cp-save">Сохранить выбор</button>
+    <a target="_blank" href="/cookies.html" rel="noopener">О cookies</a>
+</dialog>
+<script src="/js/preferences.js?v=46"></script>
+<script src="/js/app.js?v=46"></script>
+<script src="/js/rent.js?v=46"></script>
+<script src="/js/search.js?v=46"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

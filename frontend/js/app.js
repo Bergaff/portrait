@@ -19,6 +19,7 @@ async function safeJson(response) {
 /* zoomControl: false — зум у нас в общем блоке инструментов, иначе кнопки
    Leaflet и кнопки рисования стоят в одном углу друг на друге. */
 const map = L.map("map", { zoomControl: false, zoomSnap: 0.25 });
+map.attributionControl?.setPrefix(false);
 map.fitBounds([[35, -11], [71, 33]], { padding: [10, 10], animate: false });
 const initTheme = document.body.getAttribute("data-theme") || "dark";
 window.currentTileLayer = makeTileLayer(initTheme).addTo(map);
@@ -105,7 +106,7 @@ function tileUrlFor(theme) {
 
 function makeTileLayer(theme) {
     const layer = L.tileLayer(tileUrlFor(theme), {
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        attribution: '<a href="https://www.geoapify.com/" target="_blank" rel="noopener">Powered by Geoapify</a> · <a href="/terms.html" target="_blank" rel="noopener">© GeoNames</a> · © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
         maxZoom: 19,
         crossOrigin: true
     });
@@ -137,12 +138,12 @@ function toggleTheme() {
     const cur = document.body.getAttribute("data-theme") || "dark";
     const newTheme = cur === "dark" ? "light" : "dark";
     document.body.setAttribute("data-theme", newTheme);
-    localStorage.setItem("qp_theme", newTheme);
+    window.cpData.setItem("qp_theme", newTheme);
     if (window.currentTileLayer) map.removeLayer(window.currentTileLayer);
     window.currentTileLayer = makeTileLayer(newTheme).addTo(map);
     paintSvgIcons();
 }
-const savedTheme = localStorage.getItem("qp_theme") || "dark";
+const savedTheme = window.cpData.getItem("qp_theme") || "dark";
 document.body.setAttribute("data-theme", savedTheme);
 
 // ========== SUPABASE ==========
@@ -348,7 +349,7 @@ function processOAuthCallback() {
             if (!acc) return;
             addBotMessage((acc.name ? acc.name + ", " : "") + "вход выполнен через " +
                 (acc.provider === "telegram" ? "Telegram" : "Mail.ru") +
-                ". История анализов доступна в этом браузере.");
+                ".");
         });
     }
 }
@@ -358,7 +359,7 @@ function saveMapPosition() {
         if (window.map && typeof window.map.getCenter === 'function') {
             const c = window.map.getCenter();
             const z = window.map.getZoom();
-            localStorage.setItem("qp_map_pos", JSON.stringify({ lat: c.lat, lon: c.lng, zoom: z }));
+            window.cpData.setItem("qp_map_pos", JSON.stringify({ lat: c.lat, lon: c.lng, zoom: z }));
         }
     } catch (e) {
         console.warn("Map position not saved:", e.message);
@@ -395,8 +396,8 @@ function toggleAuth() {
 
 // ========== PROFILE ==========
 function loadUserStats() {
-    const s = localStorage.getItem("stats_" + currentUser?.id);
-    if (s) userStats = JSON.parse(s);
+    const s = window.cpData.getItem("stats_" + currentUser?.id);
+    userStats = s ? JSON.parse(s) : {requests:0};
     fetchUserPlan();
 }
 
@@ -433,7 +434,7 @@ async function fetchUserPlan() {
         console.warn("Не удалось получить статус VIP/PRO:", e);
     }
 }
-function saveStats() { if (currentUser) localStorage.setItem("stats_" + currentUser.id, JSON.stringify(userStats)); }
+function saveStats() { if (currentUser) window.cpData.setItem("stats_" + currentUser.id, JSON.stringify(userStats)); }
 function trackRequest() { userStats.requests++; saveStats(); }
 function openProfile() {
     if (!currentUser) { toggleAuth(); return; }
@@ -460,7 +461,7 @@ function openProfile() {
         tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Тестовые разборы включены":"");
         container.appendChild(tg);
     }
-    const history = JSON.parse(localStorage.getItem(getHistoryKey()) || "[]");
+    const history = JSON.parse(window.cpData.getItem(getHistoryKey()) || "[]");
     const histHeader = document.createElement("div");
     histHeader.style.cssText = "margin-top:16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px";
     histHeader.innerHTML = '<span class="profile-label" style="font-weight:600">История в этом браузере (' + history.length + ')</span>';
@@ -521,12 +522,13 @@ function getHistoryKey() {
 }
 
 function saveToHistory(mode, placesCount, score) {
+    if (!window.cpData.enabled("history")) return;
     if (!currentUser) return;
     if (!state.bbox) return;
     const key = getHistoryKey();
     let history = [];
     try {
-        history = JSON.parse(localStorage.getItem(key) || "[]");
+        history = JSON.parse(window.cpData.getItem(key) || "[]");
     } catch (e) {}
     const center = state.drawnLayer ? state.drawnLayer.getBounds().getCenter() : null;
     let shapeData = null;
@@ -563,13 +565,13 @@ function saveToHistory(mode, placesCount, score) {
         date: new Date().toISOString()
     });
     history = history.slice(0, 20);
-    try { localStorage.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
+    try { window.cpData.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
 }
 
 function loadFromHistory(idx) {
     if (!currentUser) return;
     const key = getHistoryKey();
-    const history = JSON.parse(localStorage.getItem(key) || "[]");
+    const history = JSON.parse(window.cpData.getItem(key) || "[]");
     if (!history[idx]) return;
     const h = history[idx];
     previewRequest?.abort();
@@ -651,10 +653,10 @@ function deleteHistoryItem(idx, event) {
     if (!currentUser) return;
     if (event) event.stopPropagation();
     const key = getHistoryKey();
-    let history = JSON.parse(localStorage.getItem(key) || "[]");
+    let history = JSON.parse(window.cpData.getItem(key) || "[]");
     if (!history[idx]) return;
     history.splice(idx, 1);
-    try { localStorage.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
+    try { window.cpData.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
     openProfile();
 }
 
@@ -708,7 +710,7 @@ if (resizer && sidebar) {
 
 // ========== MAP ==========
 
-const savedPos = localStorage.getItem("qp_map_pos");
+const savedPos = window.cpData.getItem("qp_map_pos");
 if (savedPos) {
     try {
         const p = JSON.parse(savedPos);

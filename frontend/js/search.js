@@ -62,7 +62,7 @@
         box.classList.remove("search-open");
     }
     function recent() {
-        try { return JSON.parse(localStorage.getItem(historyKey)||"[]"); } catch { return []; }
+        try { return JSON.parse(window.cpData.getItem(historyKey)||"[]"); } catch { return []; }
     }
     function choose(item) {
         close();
@@ -70,7 +70,7 @@
         input.value=item.display_name;
         try {
             const saved=recent().filter(x=>x.display_name!==item.display_name);
-            localStorage.setItem(historyKey,JSON.stringify([item,...saved].slice(0,6)));
+            window.cpData.setItem(historyKey,JSON.stringify([item,...saved].slice(0,6)));
         } catch {}
         map.closePopup();
         if(item.kind==="point") choosePoint(item.lat,item.lon,item.display_name,true);
@@ -88,9 +88,9 @@
     function render(items,message="",action=null,history=false) {
         list.replaceChildren();
         selected=-1;
-        const sources=new Set();
+
         for(const item of items) {
-            sources.add(item.source);
+
             const b=button("",()=>choose(item));
             const icon=document.createElement("span"), line=document.createElement("div");
             icon.textContent=icons[item.kind];
@@ -105,17 +105,7 @@
             else list.append(Object.assign(document.createElement("p"),{textContent:message}));
         }
         if(history && items.length) button("Очистить недавние",()=>{localStorage.removeItem(historyKey);close();});
-        const refs=document.createElement("footer");
-        function link(text,href) {
-            refs.append(Object.assign(document.createElement("a"),{href,textContent:text,target:"_blank",rel:"noopener noreferrer"}));
-        }
-        if(sources.has("geoapify")) link("Powered by Geoapify","https://www.geoapify.com/");
-        if(sources.has("geoapify")||sources.has("nominatim")) link("© OpenStreetMap","https://www.openstreetmap.org/copyright");
-        if(sources.has("cities")) {
-            link("© GeoNames · выборка","https://www.geonames.org/");
-            link("CC BY 4.0","https://creativecommons.org/licenses/by/4.0/");
-        }
-        if(refs.childElementCount) list.prepend(refs);
+
     }
     async function search(submit=false) {
         cancel();

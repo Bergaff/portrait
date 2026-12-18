@@ -2114,3 +2114,35 @@ body[data-theme="light"] .score-overall.combined-card { background:#ffc29f !impo
 #search-results small { display:block; color:var(--muted-fg); font-size:12px }
 #search-results footer, #search-results p { display:flex; flex-wrap:wrap; gap:4px 10px; padding:7px 12px; font:12px system-ui; color:var(--foreground) }
 #search-results a { color:inherit; text-decoration:underline }
+
+.cp-links { display:flex; flex-wrap:wrap; gap:9px 14px; padding:14px 10px; font:13px/1.45 system-ui }
+.cp-notice { font:13px/1.5 system-ui; margin-top:12px }
+:is(.cp-links,.cp-notice,#cp-consent,#cp-options) :is(a,button) {
+    background:none; color:inherit; border:0; text-decoration:underline; text-underline-offset:3px;
+    font:inherit; cursor:pointer; padding:0;
+}
+#cp-consent, #cp-options {
+    position:fixed; width:min(490px,calc(100vw - 24px)); max-height:calc(100dvh - 32px);
+    overflow:auto; padding:18px; color:var(--foreground); font:14px/1.5 system-ui;
+    background:var(--card); border:1px solid var(--border); box-shadow:0 6px 26px #0003;
+}
+#cp-consent { left:50%; transform:translateX(-50%); bottom:calc(16px + env(safe-area-inset-bottom)); z-index:22000;
+    background:color-mix(in srgb,var(--card) 98%,transparent); backdrop-filter:blur(10px) }
+body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
+#cp-consent div { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+#cp-consent strong, #cp-options h2 { font:400 22px/1.25 Georgia,serif }
+#cp-consent p, #cp-options p { margin:10px 0 }
+#cp-consent [data-choice], #cp-options #cp-save {
+    min-height:44px; padding:6px; border:1px solid var(--primary); text-decoration:none; font-weight:600 }
+#cp-consent [data-preferences] { margin-top:12px }
+#cp-options { inset:0; margin:auto }
+#cp-options::backdrop { background:#0009 }
+#cp-options form { float:right; font-size:24px; width:32px }
+#cp-options label { display:flex; align-items:center; gap:10px; padding:12px 0; border-top:1px solid var(--border) }
+#cp-options input { flex:none; width:20px; height:20px; accent-color:var(--primary) }
+#cp-options #cp-save { padding:8px 16px; margin-right:14px }
+.doc-wrap p,.doc-wrap li { font:16px/1.6 system-ui; overflow-wrap:anywhere }
+.doc-wrap h2 { font-size:21px }
+.doc-wrap h1 { overflow-wrap:anywhere }
+.doc-head { flex-wrap:wrap }
+@media print { .doc-head,.doc-footer {display:none} .doc-page {height:auto;overflow:visible} }
