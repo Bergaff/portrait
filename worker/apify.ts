@@ -66,6 +66,25 @@ function runKey(bbox: BBox, categories: string[]): string {
   return (h >>> 0).toString(36)
 }
 
+// Never persist provider response bodies, URLs, credentials or user input.
+export class ApifyFailure extends Error {}
+function httpFailure(step:string,status:number) {
+  const hints:Record<number,string>={
+    400:'параметры запроса отклонены',401:'проверьте токен',402:'проверьте оплату и лимиты аккаунта',
+    403:'нет доступа',404:'ресурс не найден',429:'слишком много запросов'
+  }
+  return new ApifyFailure('Apify · '+step+' (HTTP '+status+') — '+(hints[status] || (status>=500?'сбой сервиса':'запрос отклонён'))+'.')
+}
+function incomplete(status:string){
+  switch(status){
+    case 'SUCCEEDED': return ''
+    case 'TIMED-OUT': return 'Apify остановил сбор по таймауту.'
+    case 'ABORTED': return 'Запуск остановлен в Apify.'
+    case 'FAILED': return 'Актор Apify завершился с ошибкой. Проверьте журнал запуска.'
+    default: return 'Истекло время ожидания завершения Apify.'
+  }
+}
+
 async function apifyFetch(env: Env, path: string, init: RequestInit = {}): Promise<Response> {
   const url = `https://api.apify.com/v2${path}`
   return fetch(url, {
@@ -93,7 +112,7 @@ async function startRun(
   limit: Policy,
 ): Promise<{ run: ApifyRun; input: Record<string, unknown>; queries: string[] }> {
   const queries = categories.map(k => CATEGORY_QUERIES[k]?.[0]).filter(Boolean).slice(0,limit.places)
-  if (!queries.length) throw new Error('Empty search')
+  if (!queries.length) throw new ApifyFailure('Нет поисковых категорий для Apify.')
   const {west:w,east:e,north:n,south:s} = bbox
   const input = {
     searchStringsArray:queries,
@@ -108,13 +127,10 @@ async function startRun(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
   })
-  if (!r.ok) {
-    const text = await r.text().catch(() => '')
-    throw new Error(`Apify start ${r.status}: ${text.slice(0, 300)}`)
-  }
+  if (!r.ok) throw httpFailure('запуск',r.status)
   const payload = (await r.json()) as { data?: ApifyRun }
   const run = payload.data
-  if (!run?.id) throw new Error('Apify: no run id in response')
+  if (!run?.id) throw new ApifyFailure('Apify не вернул идентификатор запуска.')
   return { run, input, queries }
 }
 
@@ -122,18 +138,21 @@ function terminal(run:ApifyRun) {
   return ['SUCCEEDED','ABORTED','TIMED-OUT','FAILED'].includes(run.status)
 }
 
-async function readRun(env:Env,id:string):Promise<ApifyRun|null>{
+async function readRun(env:Env,id:string,last:boolean):Promise<ApifyRun|null>{
   try {
     const response=await apifyFetch(env,`/actor-runs/${encodeURIComponent(id)}?waitForFinish=6`)
-    if(!response.ok) return null
+    if(!response.ok) {
+      if(last) throw httpFailure('проверка статуса',response.status)
+      return null
+    }
     const {data}=await response.json() as {data?:ApifyRun}
     return data?.id===id?data:null
-  } catch {return null}
+  } catch(e) {if(last) throw e;return null}
 }
 
 async function fetchItems(env: Env, datasetId: string, limit:number): Promise<unknown[]> {
   const r = await apifyFetch(env, `/datasets/${datasetId}/items?clean=true&format=json&limit=${limit}`)
-  if (!r.ok) throw new Error(`Apify dataset ${r.status}`)
+  if (!r.ok) throw httpFailure('загрузка мест',r.status)
   const data = (await r.json()) as unknown
   return Array.isArray(data) ? data : []
 }
@@ -267,6 +286,7 @@ export function normalizeApifyItem(raw: unknown): NormalizedPlace | null {
 
 export type ApifyResult = {
   partial?: boolean
+  incompleteReason?: string
   usageTotalUsd?: number
   places: NormalizedPlace[]
   run_id: string
@@ -313,15 +333,15 @@ export async function fetchApifyPlaces(
   const started = Date.now()
   const queries=categories.map(k=>CATEGORY_QUERIES[k]?.[0]).filter(Boolean)
   if(!opts.resume && !await opts.authorize(limit.cents)) return {blocked:true}
-  const done=opts.resume ? await readRun(env,opts.resume) : (await startRun(env,bbox,categories,!!opts.reviews,limit)).run
+  const done=opts.resume ? await readRun(env,opts.resume,(opts.elapsed??0)>=limit.wait) : (await startRun(env,bbox,categories,!!opts.reviews,limit)).run
   if(!done || !terminal(done)){
     if((opts.elapsed??0)<limit.wait) return {pending:done?.id || opts.resume!}
-    if(!done?.defaultDatasetId) throw Error('Apify status unavailable')
+    if(!done?.defaultDatasetId) throw new ApifyFailure('Не удалось получить статус или результаты Apify до конца ожидания.')
   }
   const partial=done.status!=='SUCCEEDED'
   const cost=terminal(done) && typeof done.usageTotalUsd==='number' && Number.isFinite(done.usageTotalUsd) && done.usageTotalUsd>=0 ? done.usageTotalUsd : undefined
   if(cost!==undefined) opts.onUsage?.(cost)
-  if(!done.defaultDatasetId) throw new Error('Apify dataset missing')
+  if(!done.defaultDatasetId) throw new ApifyFailure((incomplete(done.status)+' Apify не вернул набор данных.').trim())
 
   const items = (await fetchItems(env,done.defaultDatasetId,limit.places)).slice(0,limit.places)
   const normalized = items.map(normalizeApifyItem).filter((x): x is NormalizedPlace => x !== null)
@@ -345,7 +365,7 @@ export async function fetchApifyPlaces(
   }
   const result: ApifyResult = {
     reviewStats, asOf:Date.now(),
-    usageTotalUsd:cost, partial,
+    usageTotalUsd:cost, partial, incompleteReason:incomplete(done.status),
     places,
     run_id: done.id,
     actor_id: actorId(env),

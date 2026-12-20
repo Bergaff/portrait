@@ -97,8 +97,14 @@ export async function admin(req:Request,env:Env) {
       FROM orders WHERE started IS NOT NULL GROUP BY 1)
       SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
       WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all()
-    const recent=await db.prepare("SELECT ref,issued,started,status,cached,places,reviews,actor_usd,(SELECT cents FROM apify_holds WHERE run=orders.run) reserved,tokens_in tin,tokens_out tout,CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN 'Подготовка' ELSE ai END ai FROM orders ORDER BY rowid DESC LIMIT 25").all()
+    await ensureReportDiagnostics(db)
     await ensureDiagnostics(db)
+    const recent=await db.prepare(`SELECT ref,issued,started,status,cached,places,reviews,actor_usd,
+      (SELECT cents FROM apify_holds WHERE run=orders.run) reserved,tokens_in tin,tokens_out tout,
+      CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN 'Подготовка' ELSE ai END ai,
+      status='running' AND started<datetime('now','-5 minutes') stale,
+      d.reason,d.ai_code FROM orders LEFT JOIN report_diagnostics d ON d.run=orders.run
+      ORDER BY orders.rowid DESC LIMIT 25`).all()
     const aiStatus=(await db.prepare('SELECT channel,code,updated FROM ai_status').all()).results
     return json({config,aiStatus,spend:await spendStatus(db),days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
@@ -177,8 +183,8 @@ export async function claimTest(env:Env,user:string,selection:string,reopen=fals
     .bind(owner,area).first<{enabled:number,daily:number,used:number,tests:number,busy:number}>()
   if(!limits) return {error:'Не настроены лимиты расходов.'}
   if(limits.busy) return {error:'Этот разбор уже запущен. Дождитесь результата.'}
-  if(limits.tests>=7) return {error:'Использованы все 7 разборов администратора. Лимит обновится в 00:00 UTC.'}
-  return {error:'Общий дневной лимит исчерпан ('+limits.used+' из '+limits.daily+'). Обновление в 00:00 UTC.'}
+  if(limits.tests>=7) return {error:'Использованы все 7 разборов администратора. Лимит обновится в 03:00 UTC+3.'}
+  return {error:'Общий дневной лимит исчерпан ('+limits.used+' из '+limits.daily+'). Обновление в 03:00 UTC+3.'}
 }
 
 // A status request must never reserve another credit or start another actor.
@@ -233,6 +239,18 @@ export async function claim(env:Env,user:string,selection:string,reopen=false) {
   return {run,key:credit.digest,replay:false,plan:plan.name,capacity:plan.count} as const
 }
 
+async function ensureReportDiagnostics(db:Ledger) {
+  await db.prepare('CREATE TABLE IF NOT EXISTS report_diagnostics(run TEXT PRIMARY KEY, reason TEXT, ai_code TEXT)').run()
+}
+export async function recordReport(db:Ledger,run:string,reason:string,code:string|null) {
+  if(!reason && (!code || code==='ok')) return
+  try {
+    await ensureReportDiagnostics(db)
+    await db.prepare('INSERT OR REPLACE INTO report_diagnostics(run,reason,ai_code) VALUES(?,?,?)')
+      .bind(run,reason||null,code).run()
+  } catch { console.warn('Report diagnostics unavailable') }
+}
+
 // One status per channel. Never store the provider response, prompt, or token.
 async function ensureDiagnostics(db:Ledger) {
   await db.prepare('CREATE TABLE IF NOT EXISTS ai_status(channel TEXT PRIMARY KEY, code TEXT NOT NULL, updated TEXT NOT NULL)').run()
@@ -247,9 +265,12 @@ async function recordAI(env:Env,chat:boolean,code:string) {
 }
 
 export async function deepReport(env:Env,prompt:string,chat=false){
-  const fallback={text:'',model:'template',input:0,output:0}
+  async function fallback(code:string) {
+    await recordAI(env,chat,code)
+    return {text:'',model:'template',input:0,output:0,code}
+  }
   const key=env.DEEPSEEK_API_KEY?.trim().replace(/^Bearer\s+/i,'')
-  if(!key) {await recordAI(env,chat,'missing');return fallback}
+  if(!key) return fallback('missing')
   try {
     const response=await fetch('https://api.deepseek.com/chat/completions',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
@@ -257,13 +278,13 @@ export async function deepReport(env:Env,prompt:string,chat=false){
       body:JSON.stringify({model:'deepseek-flash',thinking:{type:'disabled'},max_tokens:chat?500:1400,
         messages:[{role:'user',content:new TextDecoder().decode(new TextEncoder().encode(prompt.slice(0,6000)).subarray(0,12000))}]})
     })
-    if(!response.ok) {await recordAI(env,chat,String(response.status));return fallback}
+    if(!response.ok) return fallback(String(response.status))
     const d=await response.json() as {choices?:{message:{content:string}}[];usage?:{prompt_tokens:number;completion_tokens:number}}
     const text=d.choices?.[0]?.message?.content?.trim() || ''
     const tokens=(n?:number)=>n && Number.isSafeInteger(n) && n>0 ? n : 0
     await recordAI(env,chat,text?'ok':'empty')
-    return {text,model:text?'deepseek':'template',input:tokens(d.usage?.prompt_tokens),output:tokens(d.usage?.completion_tokens)}
-  } catch (e) {await recordAI(env,chat,e instanceof Error && e.name==='TimeoutError'?'timeout':'network');return fallback}
+    return {text,code:text?'ok':'empty',model:text?'deepseek':'template',input:tokens(d.usage?.prompt_tokens),output:tokens(d.usage?.completion_tokens)}
+  } catch (e) {return fallback(e instanceof Error && e.name==='TimeoutError'?'timeout':'network')}
 }
 
 // A paid report gives its owner ten short follow-ups within 24 hours.

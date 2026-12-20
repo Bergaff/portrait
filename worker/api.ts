@@ -2,7 +2,7 @@ import {prepareSpend,reserveActor,releaseUnstarted} from './apify-budget'
 import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
-import {activeReport,buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
+import {recordReport,activeReport,buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
 import { nearbyReport, reviewReport, sunParagraph, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -51,7 +51,7 @@ import {
 import { buildFreshness, fail, json, type Freshness } from './http'
 import { handleSession, handleStatus, handleTrial, planStatus } from './auth'
 import { demoPlaces, nearUbud } from './demo'
-import { apifyConfigured, fetchApifyPlaces, apifyPolicy } from './apify'
+import { ApifyFailure, apifyConfigured, fetchApifyPlaces, apifyPolicy } from './apify'
 import { buildDistrictReport } from './districts'
 import { distanceMeters, parseArea, pointInShape, shapeAreaKm2, shapeBBox } from './area'
 import { canTestReports, clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
@@ -443,20 +443,29 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   let locked=false
   let charged:number|null=null
   let stage='сбор данных Apify'
+  let diagnostic=''
+  let aiCode:string|null=null
   try {
     const res = await fetchApifyPlaces(env,area,categories,{
-      authorize:cents=>reserveActor(env.LEDGER!,ticket.run,cents),
+      authorize:async cents=>{
+        stage='резервирование бюджета Apify в D1'
+        const reserved=await reserveActor(env.LEDGER!,ticket.run,cents)
+        stage='сбор данных Apify'
+        return reserved
+      },
       reviews:body.enrich_data===true,onUsage:usd=>{charged=usd},
       resume:active?.stage?.slice(6),elapsed:active?.elapsed})
     if('blocked' in res){
       await releaseUnstarted(env.LEDGER,ticket.run,test)
-      return fail(429,'Суточный бюджет сбора исчерпан или запуск приостановлен. Разбор не списан. Лимит обновится в 00:00 UTC.')
+      return fail(429,'Суточный бюджет сбора исчерпан или запуск приостановлен. Разбор не списан. Лимит обновится в 03:00 UTC+3.')
     }
     if('pending' in res){
+      stage='запись запуска Apify в D1'
       if(!active) await env.LEDGER.prepare("UPDATE orders SET ai=? WHERE digest=? AND status='running' AND ai IS NULL")
         .bind('apify:'+res.pending,ticket.key).run()
       return pending(ticket.run,active?.elapsed??0)
     }
+    stage='запись результатов сбора в D1'
     const lock=await env.LEDGER.prepare("UPDATE orders SET ai='building',actor_usd=? WHERE digest=? AND status='running' AND ai IS ?")
       .bind(res.cached?0:charged,ticket.key,active?.stage??null).run()
     if(!lock.meta.changes) return pending(ticket.run,active?.elapsed??0)
@@ -485,7 +494,12 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       '- '+g.category+' — ★ '+g.average.toFixed(1).replace('.',',')+' из 5').join('\n')+'\n\n':''
     const summary = reviewReport(data)
     const review_count = data.reduce((n,p)=>n+(p.reviewStats?.count||0),0)
-    if(!places.length) throw Error('Empty dataset')
+    if(!places.length) {
+      const why=!res.items_raw?'Apify вернул пустой список мест.':!res.places.length?
+        'В ответе нет подходящих карточек с названием и координатами.':'Все полученные места за пределами выбранной зоны.'
+      diagnostic=[res.incompleteReason,why].filter(Boolean).join(' ')
+      throw Error('Empty dataset')
+    }
     stage='подготовка отчёта'
     const runId = ticket.run
     // The capped sample supplies ratings. Infrastructure also includes the
@@ -532,6 +546,8 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     const ai = await deepReport(env, AI_SYSTEM_RULES+
       '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
       '\nКоличество мест по категориям: '+JSON.stringify(categoriesAll))
+    aiCode=ai.code
+    stage="запись расхода DeepSeek в D1"
     // Keep billed usage even if the subsequent report storage fails.
     await env.LEDGER.prepare("UPDATE orders SET tokens_in=?, tokens_out=? WHERE digest=?")
       .bind(ai.input,ai.output,ticket.key).run()
@@ -545,15 +561,22 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       partial:!!res.partial, summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
-    stage='сохранение отчёта'
+    stage='сохранение отчёта в KV'
     await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:CHAT_SECONDS})
+    stage="запись готового отчёта в D1"
     await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=? WHERE digest=?")
       .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ticket.key).run()
+    await recordReport(env.LEDGER,runId,res.incompleteReason||'',aiCode)
     if(!res.partial) await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
     return json(payload)
-  } catch {
-    await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=?,ai=NULL WHERE digest=? AND status='running' AND ai IS ?").bind(charged,ticket.key,locked?'building':active?.stage??null).run()
-    console.warn('Report failed',ticket.run,stage)
+  } catch (error) {
+    const reason=diagnostic || (error instanceof ApifyFailure ? error.message :
+      'Этап «'+stage+'». '+(error instanceof SyntaxError?'Получен некорректный ответ.':
+        error instanceof Error && ['AbortError','TimeoutError'].includes(error.name)?'Истекло время ожидания.':
+        error instanceof TypeError && stage==='сбор данных Apify'?'Не удалось выполнить запрос к Apify.':'Этап не завершён. Подробности в журнале Worker.'))
+    const failed=await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=?,ai=NULL WHERE digest=? AND status='running' AND ai IS ?").bind(charged,ticket.key,locked?'building':active?.stage??null).run()
+    if(failed.meta.changes) await recordReport(env.LEDGER,ticket.run,reason,aiCode)
+    console.warn('Report failed',ticket.run,reason)
     const problem=stage==='проверка мест в радиусе'?'В выбранном радиусе не получено подходящих мест.':'Не удалось завершить этап «'+stage+'».'
     return fail(502,problem+(test?' Проверьте запуск в админке.':' Обратитесь в поддержку.')+' Автоматического перезапуска не было.')
   }

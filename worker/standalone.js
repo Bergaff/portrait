@@ -392,8 +392,14 @@ async function admin(req, env) {
       FROM orders WHERE started IS NOT NULL GROUP BY 1)
       SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
       WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all();
-    const recent = await db.prepare("SELECT ref,issued,started,status,cached,places,reviews,actor_usd,(SELECT cents FROM apify_holds WHERE run=orders.run) reserved,tokens_in tin,tokens_out tout,CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN '\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430' ELSE ai END ai FROM orders ORDER BY rowid DESC LIMIT 25").all();
+    await ensureReportDiagnostics(db);
     await ensureDiagnostics(db);
+    const recent = await db.prepare(`SELECT ref,issued,started,status,cached,places,reviews,actor_usd,
+      (SELECT cents FROM apify_holds WHERE run=orders.run) reserved,tokens_in tin,tokens_out tout,
+      CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN '\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430' ELSE ai END ai,
+      status='running' AND started<datetime('now','-5 minutes') stale,
+      d.reason,d.ai_code FROM orders LEFT JOIN report_diagnostics d ON d.run=orders.run
+      ORDER BY orders.rowid DESC LIMIT 25`).all();
     const aiStatus = (await db.prepare("SELECT channel,code,updated FROM ai_status").all()).results;
     return json({
       config,
@@ -477,8 +483,8 @@ async function claimTest(env, user, selection, reopen = false) {
       AND started>=datetime('now','-1 hour')) AS busy FROM limits_config WHERE id=1`).bind(owner, area).first();
   if (!limits) return { error: "\u041D\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u044B \u043B\u0438\u043C\u0438\u0442\u044B \u0440\u0430\u0441\u0445\u043E\u0434\u043E\u0432." };
   if (limits.busy) return { error: "\u042D\u0442\u043E\u0442 \u0440\u0430\u0437\u0431\u043E\u0440 \u0443\u0436\u0435 \u0437\u0430\u043F\u0443\u0449\u0435\u043D. \u0414\u043E\u0436\u0434\u0438\u0442\u0435\u0441\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u0430." };
-  if (limits.tests >= 7) return { error: "\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u044B \u0432\u0441\u0435 7 \u0440\u0430\u0437\u0431\u043E\u0440\u043E\u0432 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430. \u041B\u0438\u043C\u0438\u0442 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0441\u044F \u0432 00:00 UTC." };
-  return { error: "\u041E\u0431\u0449\u0438\u0439 \u0434\u043D\u0435\u0432\u043D\u043E\u0439 \u043B\u0438\u043C\u0438\u0442 \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D (" + limits.used + " \u0438\u0437 " + limits.daily + "). \u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0432 00:00 UTC." };
+  if (limits.tests >= 7) return { error: "\u0418\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u044B \u0432\u0441\u0435 7 \u0440\u0430\u0437\u0431\u043E\u0440\u043E\u0432 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430. \u041B\u0438\u043C\u0438\u0442 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0441\u044F \u0432 03:00 UTC+3." };
+  return { error: "\u041E\u0431\u0449\u0438\u0439 \u0434\u043D\u0435\u0432\u043D\u043E\u0439 \u043B\u0438\u043C\u0438\u0442 \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D (" + limits.used + " \u0438\u0437 " + limits.daily + "). \u041E\u0431\u043D\u043E\u0432\u043B\u0435\u043D\u0438\u0435 \u0432 03:00 UTC+3." };
 }
 async function activeReport(env, user, selection, test) {
   const db = env.LEDGER;
@@ -524,6 +530,18 @@ async function claim(env, user, selection, reopen = false) {
   const plan = planForPrice(root?.price);
   return { run, key: credit.digest, replay: false, plan: plan.name, capacity: plan.count };
 }
+async function ensureReportDiagnostics(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS report_diagnostics(run TEXT PRIMARY KEY, reason TEXT, ai_code TEXT)").run();
+}
+async function recordReport(db, run, reason, code) {
+  if (!reason && (!code || code === "ok")) return;
+  try {
+    await ensureReportDiagnostics(db);
+    await db.prepare("INSERT OR REPLACE INTO report_diagnostics(run,reason,ai_code) VALUES(?,?,?)").bind(run, reason || null, code).run();
+  } catch {
+    console.warn("Report diagnostics unavailable");
+  }
+}
 async function ensureDiagnostics(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS ai_status(channel TEXT PRIMARY KEY, code TEXT NOT NULL, updated TEXT NOT NULL)").run();
 }
@@ -537,12 +555,12 @@ async function recordAI(env, chat, code) {
   }
 }
 async function deepReport(env, prompt, chat = false) {
-  const fallback = { text: "", model: "template", input: 0, output: 0 };
-  const key = env.DEEPSEEK_API_KEY?.trim().replace(/^Bearer\s+/i, "");
-  if (!key) {
-    await recordAI(env, chat, "missing");
-    return fallback;
+  async function fallback(code) {
+    await recordAI(env, chat, code);
+    return { text: "", model: "template", input: 0, output: 0, code };
   }
+  const key = env.DEEPSEEK_API_KEY?.trim().replace(/^Bearer\s+/i, "");
+  if (!key) return fallback("missing");
   try {
     const response = await fetch("https://api.deepseek.com/chat/completions", {
       method: "POST",
@@ -556,18 +574,14 @@ async function deepReport(env, prompt, chat = false) {
         messages: [{ role: "user", content: new TextDecoder().decode(new TextEncoder().encode(prompt.slice(0, 6e3)).subarray(0, 12e3)) }]
       })
     });
-    if (!response.ok) {
-      await recordAI(env, chat, String(response.status));
-      return fallback;
-    }
+    if (!response.ok) return fallback(String(response.status));
     const d = await response.json();
     const text = d.choices?.[0]?.message?.content?.trim() || "";
     const tokens = (n) => n && Number.isSafeInteger(n) && n > 0 ? n : 0;
     await recordAI(env, chat, text ? "ok" : "empty");
-    return { text, model: text ? "deepseek" : "template", input: tokens(d.usage?.prompt_tokens), output: tokens(d.usage?.completion_tokens) };
+    return { text, code: text ? "ok" : "empty", model: text ? "deepseek" : "template", input: tokens(d.usage?.prompt_tokens), output: tokens(d.usage?.completion_tokens) };
   } catch (e) {
-    await recordAI(env, chat, e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network");
-    return fallback;
+    return fallback(e instanceof Error && e.name === "TimeoutError" ? "timeout" : "network");
   }
 }
 async function followUp(env, run, owner, question, canTest) {
@@ -2237,6 +2251,33 @@ function runKey(bbox, categories) {
   }
   return (h >>> 0).toString(36);
 }
+var ApifyFailure = class extends Error {
+};
+function httpFailure(step, status) {
+  const hints = {
+    400: "\u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u044B \u0437\u0430\u043F\u0440\u043E\u0441\u0430 \u043E\u0442\u043A\u043B\u043E\u043D\u0435\u043D\u044B",
+    401: "\u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0442\u043E\u043A\u0435\u043D",
+    402: "\u043F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043E\u043F\u043B\u0430\u0442\u0443 \u0438 \u043B\u0438\u043C\u0438\u0442\u044B \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430",
+    403: "\u043D\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F\u0430",
+    404: "\u0440\u0435\u0441\u0443\u0440\u0441 \u043D\u0435 \u043D\u0430\u0439\u0434\u0435\u043D",
+    429: "\u0441\u043B\u0438\u0448\u043A\u043E\u043C \u043C\u043D\u043E\u0433\u043E \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432"
+  };
+  return new ApifyFailure("Apify \xB7 " + step + " (HTTP " + status + ") \u2014 " + (hints[status] || (status >= 500 ? "\u0441\u0431\u043E\u0439 \u0441\u0435\u0440\u0432\u0438\u0441\u0430" : "\u0437\u0430\u043F\u0440\u043E\u0441 \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D")) + ".");
+}
+function incomplete(status) {
+  switch (status) {
+    case "SUCCEEDED":
+      return "";
+    case "TIMED-OUT":
+      return "Apify \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u043B \u0441\u0431\u043E\u0440 \u043F\u043E \u0442\u0430\u0439\u043C\u0430\u0443\u0442\u0443.";
+    case "ABORTED":
+      return "\u0417\u0430\u043F\u0443\u0441\u043A \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u0432 Apify.";
+    case "FAILED":
+      return "\u0410\u043A\u0442\u043E\u0440 Apify \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u0441\u044F \u0441 \u043E\u0448\u0438\u0431\u043A\u043E\u0439. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0436\u0443\u0440\u043D\u0430\u043B \u0437\u0430\u043F\u0443\u0441\u043A\u0430.";
+    default:
+      return "\u0418\u0441\u0442\u0435\u043A\u043B\u043E \u0432\u0440\u0435\u043C\u044F \u043E\u0436\u0438\u0434\u0430\u043D\u0438\u044F \u0437\u0430\u0432\u0435\u0440\u0448\u0435\u043D\u0438\u044F Apify.";
+  }
+}
 async function apifyFetch(env, path, init = {}) {
   const url = `https://api.apify.com/v2${path}`;
   return fetch(url, {
@@ -2248,7 +2289,7 @@ async function apifyFetch(env, path, init = {}) {
 }
 async function startRun(env, bbox, categories, reviews, limit) {
   const queries = categories.map((k) => CATEGORY_QUERIES[k]?.[0]).filter(Boolean).slice(0, limit.places);
-  if (!queries.length) throw new Error("Empty search");
+  if (!queries.length) throw new ApifyFailure("\u041D\u0435\u0442 \u043F\u043E\u0438\u0441\u043A\u043E\u0432\u044B\u0445 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u0439 \u0434\u043B\u044F Apify.");
   const { west: w, east: e, north: n, south: s } = bbox;
   const input = {
     searchStringsArray: queries,
@@ -2265,31 +2306,32 @@ async function startRun(env, bbox, categories, reviews, limit) {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input)
   });
-  if (!r.ok) {
-    const text = await r.text().catch(() => "");
-    throw new Error(`Apify start ${r.status}: ${text.slice(0, 300)}`);
-  }
+  if (!r.ok) throw httpFailure("\u0437\u0430\u043F\u0443\u0441\u043A", r.status);
   const payload = await r.json();
   const run = payload.data;
-  if (!run?.id) throw new Error("Apify: no run id in response");
+  if (!run?.id) throw new ApifyFailure("Apify \u043D\u0435 \u0432\u0435\u0440\u043D\u0443\u043B \u0438\u0434\u0435\u043D\u0442\u0438\u0444\u0438\u043A\u0430\u0442\u043E\u0440 \u0437\u0430\u043F\u0443\u0441\u043A\u0430.");
   return { run, input, queries };
 }
 function terminal(run) {
   return ["SUCCEEDED", "ABORTED", "TIMED-OUT", "FAILED"].includes(run.status);
 }
-async function readRun(env, id) {
+async function readRun(env, id, last) {
   try {
     const response = await apifyFetch(env, `/actor-runs/${encodeURIComponent(id)}?waitForFinish=6`);
-    if (!response.ok) return null;
+    if (!response.ok) {
+      if (last) throw httpFailure("\u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0441\u0442\u0430\u0442\u0443\u0441\u0430", response.status);
+      return null;
+    }
     const { data } = await response.json();
     return data?.id === id ? data : null;
-  } catch {
+  } catch (e) {
+    if (last) throw e;
     return null;
   }
 }
 async function fetchItems(env, datasetId, limit) {
   const r = await apifyFetch(env, `/datasets/${datasetId}/items?clean=true&format=json&limit=${limit}`);
-  if (!r.ok) throw new Error(`Apify dataset ${r.status}`);
+  if (!r.ok) throw httpFailure("\u0437\u0430\u0433\u0440\u0443\u0437\u043A\u0430 \u043C\u0435\u0441\u0442", r.status);
   const data = await r.json();
   return Array.isArray(data) ? data : [];
 }
@@ -2416,15 +2458,15 @@ async function fetchApifyPlaces(env, shape, categories, opts) {
   const started = Date.now();
   const queries = categories.map((k) => CATEGORY_QUERIES[k]?.[0]).filter(Boolean);
   if (!opts.resume && !await opts.authorize(limit.cents)) return { blocked: true };
-  const done = opts.resume ? await readRun(env, opts.resume) : (await startRun(env, bbox, categories, !!opts.reviews, limit)).run;
+  const done = opts.resume ? await readRun(env, opts.resume, (opts.elapsed ?? 0) >= limit.wait) : (await startRun(env, bbox, categories, !!opts.reviews, limit)).run;
   if (!done || !terminal(done)) {
     if ((opts.elapsed ?? 0) < limit.wait) return { pending: done?.id || opts.resume };
-    if (!done?.defaultDatasetId) throw Error("Apify status unavailable");
+    if (!done?.defaultDatasetId) throw new ApifyFailure("\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u043F\u043E\u043B\u0443\u0447\u0438\u0442\u044C \u0441\u0442\u0430\u0442\u0443\u0441 \u0438\u043B\u0438 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u044B Apify \u0434\u043E \u043A\u043E\u043D\u0446\u0430 \u043E\u0436\u0438\u0434\u0430\u043D\u0438\u044F.");
   }
   const partial = done.status !== "SUCCEEDED";
   const cost = terminal(done) && typeof done.usageTotalUsd === "number" && Number.isFinite(done.usageTotalUsd) && done.usageTotalUsd >= 0 ? done.usageTotalUsd : void 0;
   if (cost !== void 0) opts.onUsage?.(cost);
-  if (!done.defaultDatasetId) throw new Error("Apify dataset missing");
+  if (!done.defaultDatasetId) throw new ApifyFailure((incomplete(done.status) + " Apify \u043D\u0435 \u0432\u0435\u0440\u043D\u0443\u043B \u043D\u0430\u0431\u043E\u0440 \u0434\u0430\u043D\u043D\u044B\u0445.").trim());
   const items = (await fetchItems(env, done.defaultDatasetId, limit.places)).slice(0, limit.places);
   const normalized = items.map(normalizeApifyItem).filter((x) => x !== null);
   const places = [];
@@ -2448,6 +2490,7 @@ async function fetchApifyPlaces(env, shape, categories, opts) {
     asOf: Date.now(),
     usageTotalUsd: cost,
     partial,
+    incompleteReason: incomplete(done.status),
     places,
     run_id: done.id,
     actor_id: actorId(env),
@@ -3239,9 +3282,16 @@ async function handleScrapeStart(env, req) {
   let locked = false;
   let charged = null;
   let stage = "\u0441\u0431\u043E\u0440 \u0434\u0430\u043D\u043D\u044B\u0445 Apify";
+  let diagnostic = "";
+  let aiCode = null;
   try {
     const res = await fetchApifyPlaces(env, area, categories, {
-      authorize: (cents) => reserveActor(env.LEDGER, ticket.run, cents),
+      authorize: async (cents) => {
+        stage = "\u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u0438\u0435 \u0431\u044E\u0434\u0436\u0435\u0442\u0430 Apify \u0432 D1";
+        const reserved = await reserveActor(env.LEDGER, ticket.run, cents);
+        stage = "\u0441\u0431\u043E\u0440 \u0434\u0430\u043D\u043D\u044B\u0445 Apify";
+        return reserved;
+      },
       reviews: body.enrich_data === true,
       onUsage: (usd) => {
         charged = usd;
@@ -3251,12 +3301,14 @@ async function handleScrapeStart(env, req) {
     });
     if ("blocked" in res) {
       await releaseUnstarted(env.LEDGER, ticket.run, test);
-      return fail(429, "\u0421\u0443\u0442\u043E\u0447\u043D\u044B\u0439 \u0431\u044E\u0434\u0436\u0435\u0442 \u0441\u0431\u043E\u0440\u0430 \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D \u0438\u043B\u0438 \u0437\u0430\u043F\u0443\u0441\u043A \u043F\u0440\u0438\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D. \u0420\u0430\u0437\u0431\u043E\u0440 \u043D\u0435 \u0441\u043F\u0438\u0441\u0430\u043D. \u041B\u0438\u043C\u0438\u0442 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0441\u044F \u0432 00:00 UTC.");
+      return fail(429, "\u0421\u0443\u0442\u043E\u0447\u043D\u044B\u0439 \u0431\u044E\u0434\u0436\u0435\u0442 \u0441\u0431\u043E\u0440\u0430 \u0438\u0441\u0447\u0435\u0440\u043F\u0430\u043D \u0438\u043B\u0438 \u0437\u0430\u043F\u0443\u0441\u043A \u043F\u0440\u0438\u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D. \u0420\u0430\u0437\u0431\u043E\u0440 \u043D\u0435 \u0441\u043F\u0438\u0441\u0430\u043D. \u041B\u0438\u043C\u0438\u0442 \u043E\u0431\u043D\u043E\u0432\u0438\u0442\u0441\u044F \u0432 03:00 UTC+3.");
     }
     if ("pending" in res) {
+      stage = "\u0437\u0430\u043F\u0438\u0441\u044C \u0437\u0430\u043F\u0443\u0441\u043A\u0430 Apify \u0432 D1";
       if (!active) await env.LEDGER.prepare("UPDATE orders SET ai=? WHERE digest=? AND status='running' AND ai IS NULL").bind("apify:" + res.pending, ticket.key).run();
       return pending(ticket.run, active?.elapsed ?? 0);
     }
+    stage = "\u0437\u0430\u043F\u0438\u0441\u044C \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442\u043E\u0432 \u0441\u0431\u043E\u0440\u0430 \u0432 D1";
     const lock = await env.LEDGER.prepare("UPDATE orders SET ai='building',actor_usd=? WHERE digest=? AND status='running' AND ai IS ?").bind(res.cached ? 0 : charged, ticket.key, active?.stage ?? null).run();
     if (!lock.meta.changes) return pending(ticket.run, active?.elapsed ?? 0);
     locked = true;
@@ -3285,7 +3337,11 @@ async function handleScrapeStart(env, req) {
     const ratingSection = ratingsByCategory.length ? "\n\n## \u0421\u0440\u0435\u0434\u043D\u0438\u0435 \u043E\u0446\u0435\u043D\u043A\u0438 \u043F\u043E \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F\u043C\n" + ratingsByCategory.map((g) => "- " + g.category + " \u2014 \u2605 " + g.average.toFixed(1).replace(".", ",") + " \u0438\u0437 5").join("\n") + "\n\n" : "";
     const summary = reviewReport(data);
     const review_count = data.reduce((n, p) => n + (p.reviewStats?.count || 0), 0);
-    if (!places.length) throw Error("Empty dataset");
+    if (!places.length) {
+      const why = !res.items_raw ? "Apify \u0432\u0435\u0440\u043D\u0443\u043B \u043F\u0443\u0441\u0442\u043E\u0439 \u0441\u043F\u0438\u0441\u043E\u043A \u043C\u0435\u0441\u0442." : !res.places.length ? "\u0412 \u043E\u0442\u0432\u0435\u0442\u0435 \u043D\u0435\u0442 \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u043A\u0430\u0440\u0442\u043E\u0447\u0435\u043A \u0441 \u043D\u0430\u0437\u0432\u0430\u043D\u0438\u0435\u043C \u0438 \u043A\u043E\u043E\u0440\u0434\u0438\u043D\u0430\u0442\u0430\u043C\u0438." : "\u0412\u0441\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u044B\u0435 \u043C\u0435\u0441\u0442\u0430 \u0437\u0430 \u043F\u0440\u0435\u0434\u0435\u043B\u0430\u043C\u0438 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u0439 \u0437\u043E\u043D\u044B.";
+      diagnostic = [res.incompleteReason, why].filter(Boolean).join(" ");
+      throw Error("Empty dataset");
+    }
     stage = "\u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430 \u043E\u0442\u0447\u0451\u0442\u0430";
     const runId = ticket.run;
     const infrastructure = analyzeCore(env, bbox, DEFAULT_CATEGORIES).then((core) => {
@@ -3324,6 +3380,8 @@ async function handleScrapeStart(env, req) {
     const viewing = "## \u0427\u0442\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043F\u0435\u0440\u0435\u0434 \u0430\u0440\u0435\u043D\u0434\u043E\u0439\n" + (trip ? "\u041E\u0442 \u0434\u043E\u043C\u0430 \u0434\u043E " + trip.label + " \u043E\u043A\u043E\u043B\u043E " + trip.meters + " \u043C \u043F\u043E \u043F\u0440\u044F\u043C\u043E\u0439. \u041F\u0440\u043E\u0439\u0434\u0438\u0442\u0435 \u044D\u0442\u043E\u0442 \u043F\u0443\u0442\u044C \u043F\u0435\u0448\u043A\u043E\u043C, \u0447\u0442\u043E\u0431\u044B \u043F\u043E\u043D\u044F\u0442\u044C, \u0441\u043A\u043E\u043B\u044C\u043A\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u0437\u0430\u0439\u043C\u0443\u0442 \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u044B \u0438 \u043E\u0431\u0445\u043E\u0434\u044B \u0434\u0432\u043E\u0440\u043E\u0432. " : "\u041D\u0430\u0437\u043D\u0430\u0447\u044C\u0442\u0435 \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u043D\u0430 \u0432\u0440\u0435\u043C\u044F, \u043A\u043E\u0433\u0434\u0430 \u0432\u044B \u043E\u0431\u044B\u0447\u043D\u043E \u0432\u043E\u0437\u0432\u0440\u0430\u0449\u0430\u0435\u0442\u0435\u0441\u044C \u0441 \u0440\u0430\u0431\u043E\u0442\u044B. \u041F\u043E \u043F\u0443\u0442\u0438 \u043E\u0442 \u043E\u0441\u0442\u0430\u043D\u043E\u0432\u043A\u0438 \u043F\u043E\u0441\u043C\u043E\u0442\u0440\u0438\u0442\u0435, \u0445\u043E\u0440\u043E\u0448\u043E \u043B\u0438 \u043E\u0441\u0432\u0435\u0449\u0435\u043D\u044B \u043F\u0435\u0440\u0435\u0445\u043E\u0434\u044B \u0438 \u0434\u0432\u043E\u0440. ") + "\u0412 \u0441\u043F\u0430\u043B\u044C\u043D\u0435 \u043E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u043E\u043A\u043D\u043E \u043D\u0430 \u043C\u0438\u043D\u0443\u0442\u0443, \u0430 \u0437\u0430\u0442\u0435\u043C \u0437\u0430\u043A\u0440\u043E\u0439\u0442\u0435. \u0422\u0430\u043A \u0432\u044B \u0443\u0441\u043B\u044B\u0448\u0438\u0442\u0435, \u043D\u0430\u0441\u043A\u043E\u043B\u044C\u043A\u043E \u043E\u043A\u043D\u0430 \u043F\u0440\u0438\u0433\u043B\u0443\u0448\u0430\u044E\u0442 \u0443\u043B\u0438\u0447\u043D\u044B\u0439 \u0448\u0443\u043C.\n";
     const routeFacts = routes.map(({ label, meters }) => "\u0434\u043E " + label + " \u2014 " + meters + " \u043C").join(", ");
     const ai = await deepReport(env, AI_SYSTEM_RULES + "\n\u041D\u0430\u043F\u0438\u0448\u0438 \u0440\u0430\u0437\u0434\u0435\u043B \xAB\u0427\u0442\u043E \u043F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u043F\u0435\u0440\u0435\u0434 \u0430\u0440\u0435\u043D\u0434\u043E\u0439\xBB \u0434\u043B\u044F \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0430, \u043A\u043E\u0442\u043E\u0440\u044B\u0439 \u0438\u0434\u0451\u0442 \u043D\u0430 \u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440. \u0421\u0432\u044F\u0436\u0438 \u043C\u0435\u0441\u0442\u043D\u044B\u0435 \u043E\u0441\u043E\u0431\u0435\u043D\u043D\u043E\u0441\u0442\u0438 \u0441 \u043F\u043E\u0432\u0441\u0435\u0434\u043D\u0435\u0432\u043D\u044B\u043C\u0438 \u0441\u0438\u0442\u0443\u0430\u0446\u0438\u044F\u043C\u0438. \u0414\u0430\u0439 \u0434\u0432\u0430 \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u044B\u0445 \u0441\u043E\u0432\u0435\u0442\u0430 \u043F\u0440\u043E\u0441\u0442\u044B\u043C \u044F\u0437\u044B\u043A\u043E\u043C. \u0411\u0435\u0437 \u043E\u043F\u0438\u0441\u0430\u043D\u0438\u044F \u043C\u0435\u0442\u043E\u0434\u0438\u043A\u0438, \u043E\u0431\u044A\u0451\u043C\u0430 \u0432\u044B\u0431\u043E\u0440\u043A\u0438 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0435\u043D\u0438\u044F \u0440\u0430\u0437\u0434\u0435\u043B\u0430 \u043E\u0442\u0437\u044B\u0432\u043E\u0432. \u041D\u0435 \u043F\u0440\u0438\u0434\u0443\u043C\u044B\u0432\u0430\u0439 \u0444\u0430\u043A\u0442\u044B. \u0423\u043F\u043E\u043C\u0438\u043D\u0430\u043D\u0438\u044F \u043D\u0435 \u0434\u043E\u043A\u0430\u0437\u044B\u0432\u0430\u044E\u0442 \u043F\u0440\u043E\u0431\u043B\u0435\u043C\u0443. \u041D\u0435 \u043D\u0430\u0437\u044B\u0432\u0430\u0439 \u043B\u044E\u0434\u0435\u0439. \u0420\u0430\u0441\u0441\u0442\u043E\u044F\u043D\u0438\u044F \u043F\u043E \u043F\u0440\u044F\u043C\u043E\u0439: " + routeFacts + "\n" + summary + "\n\u041A\u043E\u043B\u0438\u0447\u0435\u0441\u0442\u0432\u043E \u043C\u0435\u0441\u0442 \u043F\u043E \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044F\u043C: " + JSON.stringify(categoriesAll));
+    aiCode = ai.code;
+    stage = "\u0437\u0430\u043F\u0438\u0441\u044C \u0440\u0430\u0441\u0445\u043E\u0434\u0430 DeepSeek \u0432 D1";
     await env.LEDGER.prepare("UPDATE orders SET tokens_in=?, tokens_out=? WHERE digest=?").bind(ai.input, ai.output, ticket.key).run();
     const warning = res.partial ? "**\u041D\u0435\u043F\u043E\u043B\u043D\u0430\u044F \u0432\u044B\u0431\u043E\u0440\u043A\u0430.** \u0421\u0431\u043E\u0440 \u043D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u043B\u0441\u044F. \u041F\u043E\u043A\u0430\u0437\u0430\u043D\u044B \u0442\u043E\u043B\u044C\u043A\u043E \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043D\u044B\u0435 \u043C\u0435\u0441\u0442\u0430 \u0432 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u043C \u0440\u0430\u0434\u0438\u0443\u0441\u0435.\n\n" : "";
     const report = warning + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) + "\n\n## \u041C\u0435\u0441\u0442\u0430 \u0432 \u0432\u044B\u0431\u043E\u0440\u043A\u0435 Google Maps\n" + toOrgText(places.slice(0, 30));
@@ -3348,14 +3406,18 @@ async function handleScrapeStart(env, req) {
       source: "apify",
       freshness: buildFreshness({ asOf: res.asOf, source: "apify", cached: res.cached, ttlMin: 15, changes: 0 })
     };
-    stage = "\u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043E\u0442\u0447\u0451\u0442\u0430";
+    stage = "\u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0438\u0435 \u043E\u0442\u0447\u0451\u0442\u0430 \u0432 KV";
     await env.PORTRAIT_KV.put("run:" + status.user_id + ":" + runId, JSON.stringify(payload), { expirationTtl: CHAT_SECONDS });
+    stage = "\u0437\u0430\u043F\u0438\u0441\u044C \u0433\u043E\u0442\u043E\u0432\u043E\u0433\u043E \u043E\u0442\u0447\u0451\u0442\u0430 \u0432 D1";
     await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=? WHERE digest=?").bind(+res.cached, places.length, review_count, res.cached ? 0 : res.usageTotalUsd ?? null, ai.model, ticket.key).run();
+    await recordReport(env.LEDGER, runId, res.incompleteReason || "", aiCode);
     if (!res.partial) await saveSample(env, area, places, res.asOf).catch(() => console.warn("Optional venue cache unavailable"));
     return json(payload);
-  } catch {
-    await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=?,ai=NULL WHERE digest=? AND status='running' AND ai IS ?").bind(charged, ticket.key, locked ? "building" : active?.stage ?? null).run();
-    console.warn("Report failed", ticket.run, stage);
+  } catch (error) {
+    const reason = diagnostic || (error instanceof ApifyFailure ? error.message : "\u042D\u0442\u0430\u043F \xAB" + stage + "\xBB. " + (error instanceof SyntaxError ? "\u041F\u043E\u043B\u0443\u0447\u0435\u043D \u043D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0439 \u043E\u0442\u0432\u0435\u0442." : error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name) ? "\u0418\u0441\u0442\u0435\u043A\u043B\u043E \u0432\u0440\u0435\u043C\u044F \u043E\u0436\u0438\u0434\u0430\u043D\u0438\u044F." : error instanceof TypeError && stage === "\u0441\u0431\u043E\u0440 \u0434\u0430\u043D\u043D\u044B\u0445 Apify" ? "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u044B\u043F\u043E\u043B\u043D\u0438\u0442\u044C \u0437\u0430\u043F\u0440\u043E\u0441 \u043A Apify." : "\u042D\u0442\u0430\u043F \u043D\u0435 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D. \u041F\u043E\u0434\u0440\u043E\u0431\u043D\u043E\u0441\u0442\u0438 \u0432 \u0436\u0443\u0440\u043D\u0430\u043B\u0435 Worker."));
+    const failed = await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=?,ai=NULL WHERE digest=? AND status='running' AND ai IS ?").bind(charged, ticket.key, locked ? "building" : active?.stage ?? null).run();
+    if (failed.meta.changes) await recordReport(env.LEDGER, ticket.run, reason, aiCode);
+    console.warn("Report failed", ticket.run, reason);
     const problem = stage === "\u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u043C\u0435\u0441\u0442 \u0432 \u0440\u0430\u0434\u0438\u0443\u0441\u0435" ? "\u0412 \u0432\u044B\u0431\u0440\u0430\u043D\u043D\u043E\u043C \u0440\u0430\u0434\u0438\u0443\u0441\u0435 \u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0435\u043D\u043E \u043F\u043E\u0434\u0445\u043E\u0434\u044F\u0449\u0438\u0445 \u043C\u0435\u0441\u0442." : "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u044D\u0442\u0430\u043F \xAB" + stage + "\xBB.";
     return fail(502, problem + (test ? " \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0437\u0430\u043F\u0443\u0441\u043A \u0432 \u0430\u0434\u043C\u0438\u043D\u043A\u0435." : " \u041E\u0431\u0440\u0430\u0442\u0438\u0442\u0435\u0441\u044C \u0432 \u043F\u043E\u0434\u0434\u0435\u0440\u0436\u043A\u0443.") + " \u0410\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u0435\u0441\u043A\u043E\u0433\u043E \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u043A\u0430 \u043D\u0435 \u0431\u044B\u043B\u043E.");
   }
@@ -4035,8 +4097,15 @@ var INLINE_ASSETS = {
 *{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:3vw;background:#232220;color:#f5eee4;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header,.row{flex-wrap:wrap}header{color:#ee996d;font:24px Georgia}small,p{color:#c6beb2;font-size:14px}h1,h2{font:normal 30px Georgia;margin:20px 0}h1{font-size:clamp(29px,4vw,47px)}section{padding:20px;margin-bottom:16px;background:#2c2a27;border:1px solid #49443f;overflow:auto}button,input,select{font:inherit;background:#211f1d;color:inherit;padding:9px;border:1px solid #655b51;max-width:100%}button{background:#ee996d;color:#221c18;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#ede2d7;background:transparent}label{margin:10px 0}input[type=number]{width:100px}input[type=checkbox]{accent-color:#ed9469;width:18px;height:18px}#cards,.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(192px,1fr));gap:14px}.split{grid-template-columns:1fr 1fr}#cards b,output{font:30px Georgia;color:#ffb08a;display:block;margin:6px 0}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}th,td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #46423c}th{font-weight:500;color:#c7baac}td:first-child,th:first-child{text-align:left}#notice{color:#ffa87a}#login{max-width:460px;margin:12vh auto}#login input,#order input[type=text]{width:100%;margin-bottom:14px}#receipt{font:16px monospace;overflow-wrap:anywhere;user-select:all}form{margin:0}#budget{display:flex;height:10px;margin:14px 0}#budget i{min-width:0}#budget i:last-child{background:#a6c89e}#margin{color:#b9dfa8}#notice:empty{display:none}
 @media(max-width:800px){#cards{grid-template-columns:repeat(2,1fr)}.split{display:block}section{padding:13px}#cards{gap:7px}#cards b{font-size:24px}}
 #usage{overflow-x:auto}#usage table{min-width:0;width:100%}#usage td{font-size:clamp(16px,2vw,24px);color:#f3a47c}
+#recent td:nth-child(2){min-width:220px;max-width:330px;white-space:normal;text-align:left;line-height:1.45}
+#recent th:nth-child(2){text-align:left}
+#recent td:first-child{max-width:175px;white-space:normal;overflow-wrap:anywhere;user-select:all;font:13px monospace}
+#recent td:nth-child(2) small{display:block;margin-top:4px;font-size:13px}
+#recent strong[data-tone="bad"]{color:#ffac91}
+#recent strong[data-tone="warn"]{color:#f1ce87}
+#recent strong[data-tone="ok"]{color:#aace9d}
 </style>
-<header>CITY PORTRAIT <small>\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \xB7 USD \xB7 UTC</small></header>
+<header>CITY PORTRAIT <small>\u0423\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435 \xB7 USD \xB7 UTC+3</small></header>
 <p id="notice" role="alert"></p>
 <section id="login"><h2>\u0412\u0445\u043E\u0434 \u0432 \u0443\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u0438\u0435</h2><p>\u0421\u0435\u0430\u043D\u0441 \u0434\u0435\u0439\u0441\u0442\u0432\u0443\u0435\u0442 8 \u0447\u0430\u0441\u043E\u0432. \u041D\u0430 \u043E\u0431\u0449\u0435\u043C \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u0435 \u043D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0412\u044B\u0439\u0442\u0438\xBB \u043F\u043E\u0441\u043B\u0435 \u0440\u0430\u0431\u043E\u0442\u044B.</p><form id="auth"><input type="password" id="key" autocomplete="off" placeholder="\u041A\u043B\u044E\u0447 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430" aria-label="\u041A\u043B\u044E\u0447 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430" required><button>\u0412\u043E\u0439\u0442\u0438</button></form></section>
 <main hidden id="panel">
@@ -4052,9 +4121,9 @@ var INLINE_ASSETS = {
 <section><h2>\u042D\u043A\u043E\u043D\u043E\u043C\u0438\u043A\u0430 \u043F\u0430\u043A\u0435\u0442\u0430</h2>
 <form id="settings">
 <label>\u0420\u0435\u0436\u0438\u043C \u0437\u0430\u043F\u0443\u0441\u043A\u0430 <select id="enabled"><option value="0">\u041F\u0440\u043E\u0434\u0430\u0436\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u044B \xB7 \u0434\u043E\u0441\u0442\u0443\u043F \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430</option><option value="2">\u0422\u043E\u043B\u044C\u043A\u043E \u0442\u0435\u0441\u0442\u044B Telegram</option><option value="1">\u041F\u0440\u043E\u0434\u0430\u0436\u0438 \u0438 \u0442\u0435\u0441\u0442\u044B</option></select></label>
-<label>\u041E\u0431\u0449\u0438\u0439 \u043B\u0438\u043C\u0438\u0442 \u0432 \u0441\u0443\u0442\u043A\u0438 (\u0432\u043A\u043B\u044E\u0447\u0430\u044F \u0434\u043E 7 \u0440\u0430\u0437\u0431\u043E\u0440\u043E\u0432 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430 UTC) <input id="daily" type="number" min="1" max="100" required></label>
+<label>\u041E\u0431\u0449\u0438\u0439 \u043B\u0438\u043C\u0438\u0442 \u0432 \u0441\u0443\u0442\u043A\u0438 (\u0432\u043A\u043B\u044E\u0447\u0430\u044F \u0434\u043E 7 \u0440\u0430\u0437\u0431\u043E\u0440\u043E\u0432 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440\u0430) <input id="daily" type="number" min="1" max="100" required></label>
 <label>\u0411\u044E\u0434\u0436\u0435\u0442 Apify \u0432 \u0441\u0443\u0442\u043A\u0438, $ <input id="apify-cap" type="number" min="0" max="100" step="0.01" placeholder="\u0410\u0432\u0442\u043E"></label>
-<small>\u041F\u0443\u0441\u0442\u043E\u0435 \u043F\u043E\u043B\u0435 \u2014 $1 \u043D\u0430 \u043A\u0430\u0436\u0434\u044B\u0439 \u0440\u0430\u0437\u0440\u0435\u0448\u0451\u043D\u043D\u044B\u0439 \u0437\u0430\u043F\u0443\u0441\u043A. \u041D\u043E\u043B\u044C \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442 \u043D\u043E\u0432\u044B\u0435 \u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u0437\u0430\u043F\u0440\u043E\u0441\u044B \u043A Apify, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \u0442\u0435\u0441\u0442\u043E\u0432\u044B\u0435. \u0414\u043E 00:00 UTC \u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u0443\u0435\u043C \u0432\u0435\u0441\u044C \u043B\u0438\u043C\u0438\u0442 \u0437\u0430\u043F\u0443\u0441\u043A\u0430 \u0434\u0430\u0436\u0435 \u043F\u0440\u0438 \u0441\u0431\u043E\u0435.</small>
+<small>\u041F\u0443\u0441\u0442\u043E\u0435 \u043F\u043E\u043B\u0435 \u2014 $1 \u043D\u0430 \u043A\u0430\u0436\u0434\u044B\u0439 \u0440\u0430\u0437\u0440\u0435\u0448\u0451\u043D\u043D\u044B\u0439 \u0437\u0430\u043F\u0443\u0441\u043A. \u041D\u043E\u043B\u044C \u043E\u0441\u0442\u0430\u043D\u0430\u0432\u043B\u0438\u0432\u0430\u0435\u0442 \u043D\u043E\u0432\u044B\u0435 \u043F\u043B\u0430\u0442\u043D\u044B\u0435 \u0437\u0430\u043F\u0440\u043E\u0441\u044B \u043A Apify, \u0432\u043A\u043B\u044E\u0447\u0430\u044F \u0442\u0435\u0441\u0442\u043E\u0432\u044B\u0435. \u0414\u043E 03:00 UTC+3 \u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u0443\u0435\u043C \u0432\u0435\u0441\u044C \u043B\u0438\u043C\u0438\u0442 \u0437\u0430\u043F\u0443\u0441\u043A\u0430 \u0434\u0430\u0436\u0435 \u043F\u0440\u0438 \u0441\u0431\u043E\u0435.</small>
 <p id="apify-today"></p>
 <small>400 \u043C \xB7 \u0434\u043E 50 \u043C\u0435\u0441\u0442 \xB7 $0,50 \xB7 75 \u0441<br>800 \u043C \xB7 \u0434\u043E 90 \u043C\u0435\u0441\u0442 \xB7 $0,80 \xB7 105 \u0441<br>1200 \u043C \xB7 \u0434\u043E 120 \u043C\u0435\u0441\u0442 \xB7 $1,00 \xB7 135 \u0441</small>
 <label>\u041A\u043E\u043C\u0438\u0441\u0441\u0438\u044F \u0437\u0430 \u043E\u043F\u043B\u0430\u0442\u0443, $ <input id="fee" type="number" step=".01" min="0" required></label>
@@ -4081,7 +4150,7 @@ var INLINE_ASSETS = {
 </section>
 </div>
 <section><h2>\u0410\u043A\u0442\u0438\u0432\u043D\u043E\u0441\u0442\u044C \u043F\u043E \u0434\u043D\u044F\u043C</h2><div id="days"></div>
-<p>\u0414\u043D\u0438 \u0431\u0435\u0437 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0441\u0442\u0438 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u044B. \u041F\u0440\u043E\u0434\u0430\u0436\u0430 \u0443\u0447\u0438\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u0437\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u0438\u0438 \u0440\u0430\u0437\u0431\u043E\u0440\u043E\u0432. \u0417\u0430\u043F\u0443\u0441\u043A\u0438 \u0432\u043A\u043B\u044E\u0447\u0430\u044E\u0442 \u043E\u0448\u0438\u0431\u043A\u0438 \u0438 \u043F\u043E\u043F\u0430\u0434\u0430\u043D\u0438\u044F \u0432 \u043A\u0435\u0448. \u0421\u0443\u043C\u043C\u044B Apify \u0432\u043A\u043B\u044E\u0447\u0430\u044E\u0442 \u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u044B \u043F\u043E \u0443\u0441\u043F\u0435\u0448\u043D\u044B\u043C \u0438 \u043F\u0440\u0435\u0440\u0432\u0430\u043D\u043D\u044B\u043C \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u043C. \u041F\u0440\u043E\u0447\u0435\u0440\u043A \u043E\u0437\u043D\u0430\u0447\u0430\u0435\u0442, \u0447\u0442\u043E \u0441\u0443\u043C\u043C\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430.</p></section>
+<p>\u0420\u0430\u0441\u0447\u0451\u0442\u043D\u044B\u0435 \u0441\u0443\u0442\u043A\u0438 \u043D\u0430\u0447\u0438\u043D\u0430\u044E\u0442\u0441\u044F \u0432 03:00 \u043F\u043E UTC+3. \u0414\u043D\u0438 \u0431\u0435\u0437 \u0430\u043A\u0442\u0438\u0432\u043D\u043E\u0441\u0442\u0438 \u043F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u044B. \u041F\u0440\u043E\u0434\u0430\u0436\u0430 \u0443\u0447\u0438\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F \u043F\u0440\u0438 \u0437\u0430\u0447\u0438\u0441\u043B\u0435\u043D\u0438\u0438 \u0440\u0430\u0437\u0431\u043E\u0440\u043E\u0432. \u0417\u0430\u043F\u0443\u0441\u043A\u0438 \u0432\u043A\u043B\u044E\u0447\u0430\u044E\u0442 \u043E\u0448\u0438\u0431\u043A\u0438 \u0438 \u043F\u043E\u043F\u0430\u0434\u0430\u043D\u0438\u044F \u0432 \u043A\u0435\u0448. \u0421\u0443\u043C\u043C\u044B Apify \u0432\u043A\u043B\u044E\u0447\u0430\u044E\u0442 \u0438\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u044B \u043F\u043E \u0443\u0441\u043F\u0435\u0448\u043D\u044B\u043C \u0438 \u043F\u0440\u0435\u0440\u0432\u0430\u043D\u043D\u044B\u043C \u0437\u0430\u043F\u0443\u0441\u043A\u0430\u043C. \u041F\u0440\u043E\u0447\u0435\u0440\u043A \u043E\u0437\u043D\u0430\u0447\u0430\u0435\u0442, \u0447\u0442\u043E \u0441\u0443\u043C\u043C\u0430 \u043D\u0435\u0438\u0437\u0432\u0435\u0441\u0442\u043D\u0430.</p></section>
 <section><h2>\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0438\u0435 25 \u0430\u043D\u0430\u043B\u0438\u0437\u043E\u0432</h2><div id="recent"></div></section>
 </main>
 <script>
@@ -4109,6 +4178,12 @@ function table(id,head,rows){
   }
  }
  el(id).replaceChildren(t)
+}
+// D1 timestamps are UTC. Formatting must not depend on the administrator's device.
+function localTime(value){
+ if(!value) return '\u2014'
+ const ms=Date.parse(value.replace(' ','T').replace(/(\\d)$/, '$1Z'))
+ return Number.isFinite(ms)?new Date(ms+3*3600000).toISOString().slice(0,19).replace('T',' '):'\u2014'
 }
 function actorCost(row){
  if(row.actor_usd!=null) return Number(row.actor_usd).toFixed(4)
@@ -4155,28 +4230,44 @@ async function refresh(){
    const section=document.createElement('section')
    section.append(name,Object.assign(document.createElement('b'),{textContent:value}));el('cards').append(section)
  }
- el('detail').textContent='\u041F\u043E\u043A\u0443\u043F\u043E\u043A \u2014 '+sum('sales')+'. \u0422\u0435\u0441\u0442\u043E\u0432\u044B\u0445 \u0437\u0430\u043F\u0443\u0441\u043A\u043E\u0432 \u2014 '+sum('tests')+'. \u0420\u0435\u0437\u0435\u0440\u0432 API \u043F\u043E \u043F\u0440\u043E\u0434\u0430\u0436\u0430\u043C \u2014 '+usd(reserve)+'. \u042D\u0442\u043E \u0440\u0430\u0441\u0447\u0451\u0442, \u043D\u0435 \u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435. \u0418\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u044B Apify \u043D\u0430 \u0442\u0435\u0441\u0442\u044B \u2014 $'+sum('test_usd').toFixed(4)+'. \u0417\u0430\u043F\u0443\u0441\u043A\u043E\u0432 \u0431\u0435\u0437 \u0441\u0443\u043C\u043C\u044B \u2014 '+sum('unknown_costs')+'. \u0421\u0435\u0433\u043E\u0434\u043D\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043E '+(days[0].attempts||0)+' \u0438\u0437 '+c.daily+'.'
+ el('detail').textContent='\u041F\u043E\u043A\u0443\u043F\u043E\u043A \u2014 '+sum('sales')+'. \u0422\u0435\u0441\u0442\u043E\u0432\u044B\u0445 \u0437\u0430\u043F\u0443\u0441\u043A\u043E\u0432 \u2014 '+sum('tests')+'. \u0420\u0435\u0437\u0435\u0440\u0432 API \u043F\u043E \u043F\u0440\u043E\u0434\u0430\u0436\u0430\u043C \u2014 '+usd(reserve)+'. \u042D\u0442\u043E \u0440\u0430\u0441\u0447\u0451\u0442, \u043D\u0435 \u0441\u043F\u0438\u0441\u0430\u043D\u0438\u0435. \u0418\u0437\u0432\u0435\u0441\u0442\u043D\u044B\u0435 \u0440\u0430\u0441\u0445\u043E\u0434\u044B Apify \u043D\u0430 \u0442\u0435\u0441\u0442\u044B \u2014 $'+sum('test_usd').toFixed(4)+'. \u0417\u0430\u043F\u0443\u0441\u043A\u043E\u0432 \u0431\u0435\u0437 \u0441\u0443\u043C\u043C\u044B \u2014 '+sum('unknown_costs')+'. \u0417\u0430 \u0440\u0430\u0441\u0447\u0451\u0442\u043D\u044B\u0435 \u0441\u0443\u0442\u043A\u0438 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u043E '+(days[0].attempts||0)+' \u0438\u0437 '+c.daily+'.'
  el('health').textContent=(c.enabled===2?'\u0422\u043E\u043B\u044C\u043A\u043E \u0442\u0435\u0441\u0442\u044B Telegram':c.enabled?'\u0412\u044B\u0434\u0430\u0447\u0430 \u0432\u043A\u043B\u044E\u0447\u0435\u043D\u0430':'\u041F\u0440\u043E\u0434\u0430\u0436\u0438 \u0432\u044B\u043A\u043B\u044E\u0447\u0435\u043D\u044B \xB7 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440 Telegram \u0441\u043E\u0445\u0440\u0430\u043D\u044F\u0435\u0442 \u0434\u043E\u0441\u0442\u0443\u043F')+' \xB7 '+(stats.ready?'\u041A\u043B\u044E\u0447\u0438 \u0441\u0431\u043E\u0440\u0430 \u0437\u0430\u0434\u0430\u043D\u044B':'\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043F\u0440\u0438\u0432\u044F\u0437\u043A\u0438')+' \xB7 '+(stats.deepseek?'\u041A\u043B\u044E\u0447 DeepSeek \u0437\u0430\u0434\u0430\u043D':'\u0428\u0430\u0431\u043B\u043E\u043D \u0431\u0435\u0437 DeepSeek')
  el('issue').disabled=c.enabled!==1||!stats.ready
  const spend=stats.spend
  el('apify-cap').value=spend?.configured==null?'':(spend.configured/100).toFixed(2)
- el('apify-today').textContent=spend?'\u0421\u0435\u0433\u043E\u0434\u043D\u044F \u0437\u0430\u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u043E '+usd(spend.reserved)+' \u0438\u0437 '+usd(spend.cap)+'. '+(spend.stopped?'\u041B\u0438\u043C\u0438\u0442 \u0437\u0430\u043F\u0443\u0441\u043A\u0430 \u043F\u0440\u0435\u0432\u044B\u0448\u0435\u043D. \u041D\u043E\u0432\u044B\u0435 \u0441\u0431\u043E\u0440\u044B \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u044B.':'\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E '+usd(Math.max(0,spend.cap-spend.reserved))+'.'):''
+ el('apify-today').textContent=spend?'\u0417\u0430 \u0440\u0430\u0441\u0447\u0451\u0442\u043D\u044B\u0435 \u0441\u0443\u0442\u043A\u0438 \u0437\u0430\u0440\u0435\u0437\u0435\u0440\u0432\u0438\u0440\u043E\u0432\u0430\u043D\u043E '+usd(spend.reserved)+' \u0438\u0437 '+usd(spend.cap)+'. '+(spend.stopped?'\u041B\u0438\u043C\u0438\u0442 \u0437\u0430\u043F\u0443\u0441\u043A\u0430 \u043F\u0440\u0435\u0432\u044B\u0448\u0435\u043D. \u041D\u043E\u0432\u044B\u0435 \u0441\u0431\u043E\u0440\u044B \u0437\u0430\u0431\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u0430\u043D\u044B.':'\u0414\u043E\u0441\u0442\u0443\u043F\u043D\u043E '+usd(Math.max(0,spend.cap-spend.reserved))+'.'):''
  el('daily').value=c.daily;el('enabled').value=c.enabled
  for(const k of ['fee','other']) el(k).value=(c[k]/100).toFixed(2)
  calculate()
  const reasons={ok:'\u041E\u0442\u0432\u0435\u0442 \u043F\u043E\u043B\u0443\u0447\u0435\u043D',missing:'\u041D\u0435 \u0437\u0430\u0434\u0430\u043D \u043A\u043B\u044E\u0447',401:'\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043A\u043B\u044E\u0447 DeepSeek',402:'\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u043E\u0447\u043D\u043E \u0441\u0440\u0435\u0434\u0441\u0442\u0432 \u043D\u0430 \u0431\u0430\u043B\u0430\u043D\u0441\u0435 DeepSeek',403:'\u0414\u043E\u0441\u0442\u0443\u043F \u0437\u0430\u043F\u0440\u0435\u0449\u0451\u043D',400:'\u041E\u0448\u0438\u0431\u043A\u0430 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u043E\u0432 \u0437\u0430\u043F\u0440\u043E\u0441\u0430',422:'\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u043C\u043E\u0434\u0435\u043B\u044C \u0438 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u044B',429:'\u041F\u0440\u0435\u0432\u044B\u0448\u0435\u043D \u043B\u0438\u043C\u0438\u0442 \u0437\u0430\u043F\u0440\u043E\u0441\u043E\u0432',503:'\u0421\u0435\u0440\u0432\u0438\u0441 \u043F\u0435\u0440\u0435\u0433\u0440\u0443\u0436\u0435\u043D',timeout:'\u041D\u0435\u0442 \u043E\u0442\u0432\u0435\u0442\u0430 \u0437\u0430 25 \u0441\u0435\u043A\u0443\u043D\u0434',filtered:'\u041E\u0442\u0432\u0435\u0442 \u043E\u0442\u043A\u043B\u043E\u043D\u0451\u043D \u0444\u0438\u043B\u044C\u0442\u0440\u043E\u043C',empty:'\u041F\u0443\u0441\u0442\u043E\u0439 \u043E\u0442\u0432\u0435\u0442',network:'\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0435\u0442\u0438 \u0438\u043B\u0438 \u0444\u043E\u0440\u043C\u0430\u0442\u0430 \u043E\u0442\u0432\u0435\u0442\u0430'}
+ const describe=code=>(reasons[code]||'\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0435\u0440\u0432\u0438\u0441\u0430')+(/^\\d+$/.test(code)?' (HTTP '+code+')':'')
  el('ai-status').replaceChildren(...(stats.aiStatus||[]).map(row=>{
    const line=document.createElement('p')
-   line.textContent=(row.channel==='chat'?'\u0427\u0430\u0442':'\u041E\u0442\u0447\u0451\u0442')+' \xB7 '+row.updated+' UTC \xB7 '+(reasons[row.code]||'\u041E\u0448\u0438\u0431\u043A\u0430 \u0441\u0435\u0440\u0432\u0438\u0441\u0430')+(/^\\d+$/.test(row.code)?' (HTTP '+row.code+')':'')
+   line.textContent=(row.channel==='chat'?'\u0427\u0430\u0442':'\u041E\u0442\u0447\u0451\u0442')+' \xB7 '+localTime(row.updated)+' UTC+3 \xB7 '+describe(row.code)
    return line
  }))
  const usageHead=['\u0412\u0445\u043E\u0434','\u0412\u044B\u0445\u043E\u0434','\u0412\u0441\u0435\u0433\u043E \u0442\u043E\u043A\u0435\u043D\u043E\u0432','DeepSeek $ \u2248']
  const usage=({tin=0,tout=0})=>[tin,tout,tin+tout,tin+tout?((tin*0.30+tout*1.20)/1e6).toFixed(6):'\u2014']
  table('usage',usageHead,[usage({tin:sum('tin'),tout:sum('tout')})])
- table('days',['\u0414\u0430\u0442\u0430','\u041E\u0431\u0437\u043E\u0440\u044B','\u0411\u0430\u0437\u043E\u0432\u044B\u0435 \u043E\u0442\u0447\u0451\u0442\u044B','\u041F\u043E\u043A\u0443\u043F\u043A\u0438','\u0417\u0430\u043F\u0443\u0441\u043A\u0438','\u0413\u043E\u0442\u043E\u0432\u043E','\u0421\u0431\u043E\u0438','\u0411\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0438','\u041A\u0435\u0448','\u041C\u0435\u0441\u0442\u0430','\u041E\u0442\u0437\u044B\u0432\u044B','\u0418\u0418-\u043E\u0442\u0447\u0451\u0442\u044B','\u0412\u043E\u043F\u0440\u043E\u0441\u044B',...usageHead,'Apify $','\u0418\u0437\u0432\u0435\u0441\u0442\u043D\u043E \u0441\u0443\u043C\u043C'],
+ table('days',['\u0421 03:00 UTC+3','\u041E\u0431\u0437\u043E\u0440\u044B','\u0411\u0430\u0437\u043E\u0432\u044B\u0435 \u043E\u0442\u0447\u0451\u0442\u044B','\u041F\u043E\u043A\u0443\u043F\u043A\u0438','\u0417\u0430\u043F\u0443\u0441\u043A\u0438','\u0413\u043E\u0442\u043E\u0432\u043E','\u0421\u0431\u043E\u0438','\u0411\u043B\u043E\u043A\u0438\u0440\u043E\u0432\u043A\u0438','\u041A\u0435\u0448','\u041C\u0435\u0441\u0442\u0430','\u041E\u0442\u0437\u044B\u0432\u044B','\u0418\u0418-\u043E\u0442\u0447\u0451\u0442\u044B','\u0412\u043E\u043F\u0440\u043E\u0441\u044B',...usageHead,'Apify $','\u0418\u0437\u0432\u0435\u0441\u0442\u043D\u043E \u0441\u0443\u043C\u043C'],
  days.map(d=>[d.day,d.previews,d.reports,d.sales,d.attempts,d.done,d.failed,d.blocked,d.hits,d.places,d.reviews,d.ai,d.questions,...usage(d),d.known?d.actual.toFixed(4):'\u2014',d.known]))
- const labels={ready:'\u0412\u044B\u0434\u0430\u043D',running:'\u041D\u0430\u0447\u0430\u0442',failed:'\u0421\u0431\u043E\u0439',done:'\u0413\u043E\u0442\u043E\u0432'}
- table('recent',['\u041E\u043F\u0435\u0440\u0430\u0446\u0438\u044F','\u0412\u044B\u0434\u0430\u043D','\u0417\u0430\u043F\u0443\u0441\u043A','\u0421\u0442\u0430\u0442\u0443\u0441','\u041C\u0435\u0441\u0442\u0430','\u041E\u0442\u0437\u044B\u0432\u044B','\u0420\u0435\u0437\u0435\u0440\u0432 $','Apify $',...usageHead,'\u0422\u0435\u043A\u0441\u0442'],recent.map(r=>[r.ref,r.issued,r.started||'\u2014',labels[r.status],r.places,r.reviews,r.reserved?usd(r.reserved):'\u2014',r.cached?'\u041A\u0435\u0448':actorCost(r),...usage(r),r.ai||'\u2014']))
+ function outcome(r){
+   const box=document.createElement('div')
+   const title=document.createElement('strong')
+   const add=text=>box.append(Object.assign(document.createElement('small'),{textContent:text}))
+   const done=r.status==='done'
+   title.textContent=done?(r.reason?'\u0413\u043E\u0442\u043E\u0432 \u0447\u0430\u0441\u0442\u0438\u0447\u043D\u043E':'\u0413\u043E\u0442\u043E\u0432'):r.stale?'\u041D\u0435\u0442 \u043F\u043E\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043D\u0438\u044F':({failed:'\u0421\u0431\u043E\u0439',running:'\u041D\u0430\u0447\u0430\u0442',ready:'\u0412\u044B\u0434\u0430\u043D'}[r.status]||'\u2014')
+   title.dataset.tone=r.status==='failed'?'bad':r.stale||r.reason||r.ai==='template'?'warn':done?'ok':''
+   box.append(title)
+   if(r.reason) add(r.reason)
+   else if(r.status==='failed') add('\u041F\u0440\u0438\u0447\u0438\u043D\u0430 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0436\u0443\u0440\u043D\u0430\u043B\u044B Apify \u0438 Worker \u043F\u043E \u0432\u0440\u0435\u043C\u0435\u043D\u0438 \u0437\u0430\u043F\u0443\u0441\u043A\u0430.')
+   if(r.stale) add('\u041F\u0440\u043E\u0448\u043B\u043E \u0431\u043E\u043B\u0435\u0435 5 \u043C\u0438\u043D\u0443\u0442. '+(r.ai==='Apify'?'\u041E\u0442\u043A\u0440\u043E\u0439\u0442\u0435 \u0440\u0430\u0437\u0431\u043E\u0440 \u0441 \u0442\u0435\u043C\u0438 \u0436\u0435 \u043F\u0430\u0440\u0430\u043C\u0435\u0442\u0440\u0430\u043C\u0438 \u0434\u043B\u044F \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 \u0441\u0442\u0430\u0442\u0443\u0441\u0430.':'\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043D\u0435 \u0437\u0430\u043F\u0438\u0441\u0430\u043D. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0436\u0443\u0440\u043D\u0430\u043B Worker.'))
+   else if(r.status==='running') add(r.ai==='Apify'?'\u041E\u0436\u0438\u0434\u0430\u0435\u043C \u0434\u0430\u043D\u043D\u044B\u0435 Apify.':r.ai==='\u041F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u043A\u0430'?'\u0413\u043E\u0442\u043E\u0432\u0438\u043C \u043E\u0442\u0447\u0451\u0442.':'\u0417\u0430\u043F\u0443\u0441\u043A\u0430\u0435\u043C \u0441\u0431\u043E\u0440.')
+   if(done && r.ai==='deepseek') add('\u0422\u0435\u043A\u0441\u0442 \u043F\u043E\u0434\u0433\u043E\u0442\u043E\u0432\u0438\u043B DeepSeek.')
+   if(done && r.ai==='template') add('\u0420\u0435\u043A\u043E\u043C\u0435\u043D\u0434\u0430\u0446\u0438\u0438 \u0441\u043E\u0441\u0442\u0430\u0432\u043B\u0435\u043D\u044B \u043F\u043E \u0434\u0430\u043D\u043D\u044B\u043C \u043E\u0442\u0447\u0451\u0442\u0430 \u0431\u0435\u0437 \u0418\u0418. '+(r.ai_code?'DeepSeek \xB7 '+describe(r.ai_code)+'.':'\u041F\u0440\u0438\u0447\u0438\u043D\u0430 \u043D\u0435 \u0441\u043E\u0445\u0440\u0430\u043D\u0435\u043D\u0430.'))
+   return box
+ }
+ table('recent',['\u041E\u043F\u0435\u0440\u0430\u0446\u0438\u044F','\u0420\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u0438 \u043F\u0440\u0438\u0447\u0438\u043D\u0430','\u0412\u044B\u0434\u0430\u043D','\u0417\u0430\u043F\u0443\u0441\u043A','\u041C\u0435\u0441\u0442\u0430','\u041E\u0442\u0437\u044B\u0432\u044B','\u0420\u0435\u0437\u0435\u0440\u0432 $','Apify $',...usageHead],recent.map(r=>[r.ref,outcome(r),localTime(r.issued),localTime(r.started),r.places,r.reviews,r.reserved?usd(r.reserved):'\u2014',r.cached?'\u041A\u0435\u0448':actorCost(r),...usage(r)]))
  el('login').hidden=true;el('panel').hidden=false
 }
 function bind(id,event,fn){

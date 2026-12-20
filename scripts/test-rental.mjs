@@ -379,6 +379,7 @@ global.fetch=async (target,init)=>{
   }
   return beforePartial(target,init)
 }
+const recentRows=async()=> (await (await tgCall('admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}})).json()).recent
 const pending=await testRun(820)
 assert.equal(pending.status,202)
 const resume=radius=>tgCall('scrape/start',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},
@@ -388,6 +389,7 @@ assert.equal((await testRun(820)).status,202)
 const partial=await (await resume(820)).json()
 assert.equal((await (await resume(820)).json()).run_id,partial.run_id)
 assert.equal(partial.partial,true)
+assert.match((await recentRows())[0].reason,/таймауту/)
 assert.match(partial.report,/Неполная выборка/)
 assert.equal(partial.data.length,1)
 assert.equal(starts,1)
@@ -395,6 +397,7 @@ assert.equal(polls,2)
 assert.equal(db.prepare('SELECT actor_usd FROM orders WHERE run=?').get(partial.run_id).actor_usd,0.06)
 global.fetch=async (target,init)=>String(target).includes('/datasets/')?Response.json([]):beforePartial(target,init)
 assert.equal((await testRun(830)).status,502)
+assert.match((await recentRows())[0].reason,/пустой список/)
 const missingCost=db.prepare("SELECT ref FROM orders WHERE status='failed' AND actor_usd IS NULL").get()
 const adjustment={action:'record-cost',ref:missingCost.ref,usd:0.06}
 assert.equal((await post('admin',adjustment,token)).status,401)
@@ -402,6 +405,7 @@ assert.equal((await admin(adjustment)).status,200)
 assert.equal((await admin(adjustment)).status,409)
 global.fetch=async (target,init)=>String(target).includes('/acts/')?Response.json({data:{id:'err',status:'ABORTED',usageTotalUsd:0.04}}):beforePartial(target,init)
 assert.equal((await testRun(840)).status,502)
+assert.match((await recentRows())[0].reason,/остановлен/)
 global.fetch=beforePartial
 const cities={Prague:[50.071,14.424],Dresden:[51.05,13.74]}
 const cityRun=(city,resume=false)=>tgCall('scrape/start',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},
@@ -433,7 +437,11 @@ for(const city of ['Dresden','Prague']){
 assert.equal(cityStarts,2)
 console.log('Prague and Dresden resumed in reverse order without mixing results or duplicate charges')
 global.fetch=beforePartial
+global.fetch=async (target,init)=>String(target).includes('api.deepseek.com')?new Response(null,{status:402}):beforePartial(target,init)
 assert.equal((await testRun(870)).status,200)
+global.fetch=beforePartial
+assert.equal((await recentRows())[0].ai,'template')
+assert.equal((await recentRows())[0].ai_code,'402')
 assert.equal((await testRun(880)).status,409)
 const afterTest=(await (await tgCall('admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}})).json()).days[0]
 assert.equal(afterTest.tests,7)
@@ -448,6 +456,12 @@ assert.deepEqual(diagnostic.apify_policy.limits.map(p=>[p.radius_m,p.max_places,
 assert.equal((await admin({...config,daily:100,apifyCents:50})).status,200)
 db.exec("UPDATE orders SET started=datetime('now','-2 days') WHERE started IS NOT NULL; UPDATE apify_holds SET day=date('now','-2 days')")
 for(const k of store.keys()) if(k.startsWith('rl:pro:')) store.delete(k)
+global.fetch=async (target,init)=>String(target).includes('/acts/')?new Response('private response body',{status:403}):beforePartial(target,init)
+assert.equal((await testRun(385)).status,502)
+const rejected=(await recentRows())[0]
+assert.match(rejected.reason,/HTTP 403/)
+assert.doesNotMatch(rejected.reason,/private/)
+db.exec("UPDATE orders SET started=datetime('now','-2 days') WHERE started IS NOT NULL; UPDATE apify_holds SET day=date('now','-2 days')")
 const attempts=[]
 global.fetch=async (target,init)=>{
  const url=String(target)

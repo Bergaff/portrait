@@ -6,8 +6,15 @@
 *{box-sizing:border-box}body{max-width:1220px;margin:auto;padding:3vw;background:#232220;color:#f5eee4;font:15px/1.5 system-ui;font-variant-numeric:tabular-nums}header,.row,label{display:flex;align-items:center;justify-content:space-between;gap:12px}header,.row{flex-wrap:wrap}header{color:#ee996d;font:24px Georgia}small,p{color:#c6beb2;font-size:14px}h1,h2{font:normal 30px Georgia;margin:20px 0}h1{font-size:clamp(29px,4vw,47px)}section{padding:20px;margin-bottom:16px;background:#2c2a27;border:1px solid #49443f;overflow:auto}button,input,select{font:inherit;background:#211f1d;color:inherit;padding:9px;border:1px solid #655b51;max-width:100%}button{background:#ee996d;color:#221c18;cursor:pointer}button:disabled{opacity:.5}button.secondary{color:#ede2d7;background:transparent}label{margin:10px 0}input[type=number]{width:100px}input[type=checkbox]{accent-color:#ed9469;width:18px;height:18px}#cards,.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(192px,1fr));gap:14px}.split{grid-template-columns:1fr 1fr}#cards b,output{font:30px Georgia;color:#ffb08a;display:block;margin:6px 0}table{width:100%;text-align:right;border-collapse:collapse;font-size:14px}th,td{padding:9px 10px;white-space:nowrap;border-bottom:1px solid #46423c}th{font-weight:500;color:#c7baac}td:first-child,th:first-child{text-align:left}#notice{color:#ffa87a}#login{max-width:460px;margin:12vh auto}#login input,#order input[type=text]{width:100%;margin-bottom:14px}#receipt{font:16px monospace;overflow-wrap:anywhere;user-select:all}form{margin:0}#budget{display:flex;height:10px;margin:14px 0}#budget i{min-width:0}#budget i:last-child{background:#a6c89e}#margin{color:#b9dfa8}#notice:empty{display:none}
 @media(max-width:800px){#cards{grid-template-columns:repeat(2,1fr)}.split{display:block}section{padding:13px}#cards{gap:7px}#cards b{font-size:24px}}
 #usage{overflow-x:auto}#usage table{min-width:0;width:100%}#usage td{font-size:clamp(16px,2vw,24px);color:#f3a47c}
+#recent td:nth-child(2){min-width:220px;max-width:330px;white-space:normal;text-align:left;line-height:1.45}
+#recent th:nth-child(2){text-align:left}
+#recent td:first-child{max-width:175px;white-space:normal;overflow-wrap:anywhere;user-select:all;font:13px monospace}
+#recent td:nth-child(2) small{display:block;margin-top:4px;font-size:13px}
+#recent strong[data-tone="bad"]{color:#ffac91}
+#recent strong[data-tone="warn"]{color:#f1ce87}
+#recent strong[data-tone="ok"]{color:#aace9d}
 </style>
-<header>CITY PORTRAIT <small>Управление · USD · UTC</small></header>
+<header>CITY PORTRAIT <small>Управление · USD · UTC+3</small></header>
 <p id="notice" role="alert"></p>
 <section id="login"><h2>Вход в управление</h2><p>Сеанс действует 8 часов. На общем устройстве нажмите «Выйти» после работы.</p><form id="auth"><input type="password" id="key" autocomplete="off" placeholder="Ключ администратора" aria-label="Ключ администратора" required><button>Войти</button></form></section>
 <main hidden id="panel">
@@ -23,9 +30,9 @@
 <section><h2>Экономика пакета</h2>
 <form id="settings">
 <label>Режим запуска <select id="enabled"><option value="0">Продажи выключены · доступ администратора</option><option value="2">Только тесты Telegram</option><option value="1">Продажи и тесты</option></select></label>
-<label>Общий лимит в сутки (включая до 7 разборов администратора UTC) <input id="daily" type="number" min="1" max="100" required></label>
+<label>Общий лимит в сутки (включая до 7 разборов администратора) <input id="daily" type="number" min="1" max="100" required></label>
 <label>Бюджет Apify в сутки, $ <input id="apify-cap" type="number" min="0" max="100" step="0.01" placeholder="Авто"></label>
-<small>Пустое поле — $1 на каждый разрешённый запуск. Ноль останавливает новые платные запросы к Apify, включая тестовые. До 00:00 UTC резервируем весь лимит запуска даже при сбое.</small>
+<small>Пустое поле — $1 на каждый разрешённый запуск. Ноль останавливает новые платные запросы к Apify, включая тестовые. До 03:00 UTC+3 резервируем весь лимит запуска даже при сбое.</small>
 <p id="apify-today"></p>
 <small>400 м · до 50 мест · $0,50 · 75 с<br>800 м · до 90 мест · $0,80 · 105 с<br>1200 м · до 120 мест · $1,00 · 135 с</small>
 <label>Комиссия за оплату, $ <input id="fee" type="number" step=".01" min="0" required></label>
@@ -52,7 +59,7 @@
 </section>
 </div>
 <section><h2>Активность по дням</h2><div id="days"></div>
-<p>Дни без активности пропущены. Продажа учитывается при зачислении разборов. Запуски включают ошибки и попадания в кеш. Суммы Apify включают известные расходы по успешным и прерванным запускам. Прочерк означает, что сумма неизвестна.</p></section>
+<p>Расчётные сутки начинаются в 03:00 по UTC+3. Дни без активности пропущены. Продажа учитывается при зачислении разборов. Запуски включают ошибки и попадания в кеш. Суммы Apify включают известные расходы по успешным и прерванным запускам. Прочерк означает, что сумма неизвестна.</p></section>
 <section><h2>Последние 25 анализов</h2><div id="recent"></div></section>
 </main>
 <script>
@@ -80,6 +87,12 @@ function table(id,head,rows){
   }
  }
  el(id).replaceChildren(t)
+}
+// D1 timestamps are UTC. Formatting must not depend on the administrator's device.
+function localTime(value){
+ if(!value) return '—'
+ const ms=Date.parse(value.replace(' ','T').replace(/(\d)$/, '$1Z'))
+ return Number.isFinite(ms)?new Date(ms+3*3600000).toISOString().slice(0,19).replace('T',' '):'—'
 }
 function actorCost(row){
  if(row.actor_usd!=null) return Number(row.actor_usd).toFixed(4)
@@ -126,28 +139,44 @@ async function refresh(){
    const section=document.createElement('section')
    section.append(name,Object.assign(document.createElement('b'),{textContent:value}));el('cards').append(section)
  }
- el('detail').textContent='Покупок — '+sum('sales')+'. Тестовых запусков — '+sum('tests')+'. Резерв API по продажам — '+usd(reserve)+'. Это расчёт, не списание. Известные расходы Apify на тесты — $'+sum('test_usd').toFixed(4)+'. Запусков без суммы — '+sum('unknown_costs')+'. Сегодня использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
+ el('detail').textContent='Покупок — '+sum('sales')+'. Тестовых запусков — '+sum('tests')+'. Резерв API по продажам — '+usd(reserve)+'. Это расчёт, не списание. Известные расходы Apify на тесты — $'+sum('test_usd').toFixed(4)+'. Запусков без суммы — '+sum('unknown_costs')+'. За расчётные сутки использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
  el('health').textContent=(c.enabled===2?'Только тесты Telegram':c.enabled?'Выдача включена':'Продажи выключены · администратор Telegram сохраняет доступ')+' · '+(stats.ready?'Ключи сбора заданы':'Проверьте привязки')+' · '+(stats.deepseek?'Ключ DeepSeek задан':'Шаблон без DeepSeek')
  el('issue').disabled=c.enabled!==1||!stats.ready
  const spend=stats.spend
  el('apify-cap').value=spend?.configured==null?'':(spend.configured/100).toFixed(2)
- el('apify-today').textContent=spend?'Сегодня зарезервировано '+usd(spend.reserved)+' из '+usd(spend.cap)+'. '+(spend.stopped?'Лимит запуска превышен. Новые сборы заблокированы.':'Доступно '+usd(Math.max(0,spend.cap-spend.reserved))+'.'):''
+ el('apify-today').textContent=spend?'За расчётные сутки зарезервировано '+usd(spend.reserved)+' из '+usd(spend.cap)+'. '+(spend.stopped?'Лимит запуска превышен. Новые сборы заблокированы.':'Доступно '+usd(Math.max(0,spend.cap-spend.reserved))+'.'):''
  el('daily').value=c.daily;el('enabled').value=c.enabled
  for(const k of ['fee','other']) el(k).value=(c[k]/100).toFixed(2)
  calculate()
  const reasons={ok:'Ответ получен',missing:'Не задан ключ',401:'Проверьте ключ DeepSeek',402:'Недостаточно средств на балансе DeepSeek',403:'Доступ запрещён',400:'Ошибка параметров запроса',422:'Проверьте модель и параметры',429:'Превышен лимит запросов',503:'Сервис перегружен',timeout:'Нет ответа за 25 секунд',filtered:'Ответ отклонён фильтром',empty:'Пустой ответ',network:'Ошибка сети или формата ответа'}
+ const describe=code=>(reasons[code]||'Ошибка сервиса')+(/^\d+$/.test(code)?' (HTTP '+code+')':'')
  el('ai-status').replaceChildren(...(stats.aiStatus||[]).map(row=>{
    const line=document.createElement('p')
-   line.textContent=(row.channel==='chat'?'Чат':'Отчёт')+' · '+row.updated+' UTC · '+(reasons[row.code]||'Ошибка сервиса')+(/^\d+$/.test(row.code)?' (HTTP '+row.code+')':'')
+   line.textContent=(row.channel==='chat'?'Чат':'Отчёт')+' · '+localTime(row.updated)+' UTC+3 · '+describe(row.code)
    return line
  }))
  const usageHead=['Вход','Выход','Всего токенов','DeepSeek $ ≈']
  const usage=({tin=0,tout=0})=>[tin,tout,tin+tout,tin+tout?((tin*0.30+tout*1.20)/1e6).toFixed(6):'—']
  table('usage',usageHead,[usage({tin:sum('tin'),tout:sum('tout')})])
- table('days',['Дата','Обзоры','Базовые отчёты','Покупки','Запуски','Готово','Сбои','Блокировки','Кеш','Места','Отзывы','ИИ-отчёты','Вопросы',...usageHead,'Apify $','Известно сумм'],
+ table('days',['С 03:00 UTC+3','Обзоры','Базовые отчёты','Покупки','Запуски','Готово','Сбои','Блокировки','Кеш','Места','Отзывы','ИИ-отчёты','Вопросы',...usageHead,'Apify $','Известно сумм'],
  days.map(d=>[d.day,d.previews,d.reports,d.sales,d.attempts,d.done,d.failed,d.blocked,d.hits,d.places,d.reviews,d.ai,d.questions,...usage(d),d.known?d.actual.toFixed(4):'—',d.known]))
- const labels={ready:'Выдан',running:'Начат',failed:'Сбой',done:'Готов'}
- table('recent',['Операция','Выдан','Запуск','Статус','Места','Отзывы','Резерв $','Apify $',...usageHead,'Текст'],recent.map(r=>[r.ref,r.issued,r.started||'—',labels[r.status],r.places,r.reviews,r.reserved?usd(r.reserved):'—',r.cached?'Кеш':actorCost(r),...usage(r),r.ai||'—']))
+ function outcome(r){
+   const box=document.createElement('div')
+   const title=document.createElement('strong')
+   const add=text=>box.append(Object.assign(document.createElement('small'),{textContent:text}))
+   const done=r.status==='done'
+   title.textContent=done?(r.reason?'Готов частично':'Готов'):r.stale?'Нет подтверждения':({failed:'Сбой',running:'Начат',ready:'Выдан'}[r.status]||'—')
+   title.dataset.tone=r.status==='failed'?'bad':r.stale||r.reason||r.ai==='template'?'warn':done?'ok':''
+   box.append(title)
+   if(r.reason) add(r.reason)
+   else if(r.status==='failed') add('Причина не сохранена. Проверьте журналы Apify и Worker по времени запуска.')
+   if(r.stale) add('Прошло более 5 минут. '+(r.ai==='Apify'?'Откройте разбор с теми же параметрами для проверки статуса.':'Результат не записан. Проверьте журнал Worker.'))
+   else if(r.status==='running') add(r.ai==='Apify'?'Ожидаем данные Apify.':r.ai==='Подготовка'?'Готовим отчёт.':'Запускаем сбор.')
+   if(done && r.ai==='deepseek') add('Текст подготовил DeepSeek.')
+   if(done && r.ai==='template') add('Рекомендации составлены по данным отчёта без ИИ. '+(r.ai_code?'DeepSeek · '+describe(r.ai_code)+'.':'Причина не сохранена.'))
+   return box
+ }
+ table('recent',['Операция','Результат и причина','Выдан','Запуск','Места','Отзывы','Резерв $','Apify $',...usageHead],recent.map(r=>[r.ref,outcome(r),localTime(r.issued),localTime(r.started),r.places,r.reviews,r.reserved?usd(r.reserved):'—',r.cached?'Кеш':actorCost(r),...usage(r)]))
  el('login').hidden=true;el('panel').hidden=false
 }
 function bind(id,event,fn){
