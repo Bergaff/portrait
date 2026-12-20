@@ -50,7 +50,7 @@ import {
 import { buildFreshness, fail, json, type Freshness } from './http'
 import { handleSession, handleStatus, handleTrial, planStatus } from './auth'
 import { demoPlaces, nearUbud } from './demo'
-import { apifyConfigured, fetchApifyPlaces } from './apify'
+import { apifyConfigured, fetchApifyPlaces, apifyPolicy } from './apify'
 import { buildDistrictReport } from './districts'
 import { parseArea, pointInShape, shapeAreaKm2, shapeBBox } from './area'
 import { canTestReports, clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
@@ -652,6 +652,7 @@ export async function handleApi(
       checks,
       problems,
       apify_configured: checks.apify,
+      apify_policy: apifyPolicy(env),
       apify_actor: env.APIFY_ACTOR_ID || 'nwua9Gu5YrADL7ZDj',
       google_places_configured: placesConfigured(env),
       ai_configured: checks.ai,

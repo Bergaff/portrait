@@ -359,6 +359,8 @@ assert.equal(afterTest.sales,totals.sales)
 assert.equal(afterTest.revenue,totals.revenue)
 console.log('Signed Telegram tests, origin, role revocation, idempotency, spending and revenue OK')
 const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
+const diagnostic=await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()
+assert.deepEqual(diagnostic.apify_policy,{actor_timeout_sec:120,wait_sec:135,max_charge_usd:1,partial_results:true})
 assert.equal((await health()).d1_schema,true)
 db.exec('ALTER TABLE orders RENAME COLUMN questions TO unavailable')
 assert.equal((await health()).d1_schema,false)

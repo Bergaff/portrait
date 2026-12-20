@@ -39,6 +39,15 @@ function syncWaitSec(env: Env): number {
   return Math.min(150,Math.max(ACTOR_TIMEOUT+15,Number.isFinite(n)?n:0))
 }
 
+export function apifyPolicy(env:Env) {
+  return {
+    actor_timeout_sec:ACTOR_TIMEOUT,
+    wait_sec:syncWaitSec(env),
+    max_charge_usd:APIFY_CENTS/100,
+    partial_results:true,
+  }
+}
+
 function maxPlaces(env: Env): number {
   const n = Number(env.APIFY_MAX_PLACES || '120')
   return Math.min(Math.max(Number.isFinite(n) ? n : 120, 10), 120)
@@ -124,8 +133,12 @@ async function waitRun(env: Env, initial: ApifyRun): Promise<ApifyRun> {
         if(data?.id===initial.id) run={...run,...data,usageTotalUsd:data.usageTotalUsd}
       } else if(r.status===401 || r.status===403) break
     } catch { /* transient read failure */ }
-    if(!terminal(run) && Date.now()-before<1000)
-      await new Promise(resolve=>setTimeout(resolve,2000))
+    // If the status endpoint returns immediately, spread remaining reads
+    // over the remaining window instead of exhausting them in 32 seconds.
+    if(!terminal(run) && i<15) {
+      const pause=Math.ceil((deadline-before)/(16-i))-(Date.now()-before)
+      if(pause>0) await new Promise(resolve=>setTimeout(resolve,pause))
+    }
   }
   return run
 }

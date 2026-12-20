@@ -2025,6 +2025,14 @@ function syncWaitSec(env) {
   const n = Number(env.APIFY_SYNC_WAIT_SEC);
   return Math.min(150, Math.max(ACTOR_TIMEOUT + 15, Number.isFinite(n) ? n : 0));
 }
+function apifyPolicy(env) {
+  return {
+    actor_timeout_sec: ACTOR_TIMEOUT,
+    wait_sec: syncWaitSec(env),
+    max_charge_usd: APIFY_CENTS / 100,
+    partial_results: true
+  };
+}
 function maxPlaces(env) {
   const n = Number(env.APIFY_MAX_PLACES || "120");
   return Math.min(Math.max(Number.isFinite(n) ? n : 120, 10), 120);
@@ -2091,8 +2099,10 @@ async function waitRun(env, initial) {
       } else if (r.status === 401 || r.status === 403) break;
     } catch {
     }
-    if (!terminal(run) && Date.now() - before < 1e3)
-      await new Promise((resolve) => setTimeout(resolve, 2e3));
+    if (!terminal(run) && i < 15) {
+      const pause = Math.ceil((deadline - before) / (16 - i)) - (Date.now() - before);
+      if (pause > 0) await new Promise((resolve) => setTimeout(resolve, pause));
+    }
   }
   return run;
 }
@@ -3248,6 +3258,7 @@ async function handleApi(req, env, ctx) {
       checks,
       problems,
       apify_configured: checks.apify,
+      apify_policy: apifyPolicy(env),
       apify_actor: env.APIFY_ACTOR_ID || "nwua9Gu5YrADL7ZDj",
       google_places_configured: placesConfigured(env),
       ai_configured: checks.ai,
