@@ -95,7 +95,7 @@ export async function admin(req:Request,env:Env) {
       FROM orders WHERE started IS NOT NULL GROUP BY 1)
       SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
       WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all()
-    const recent=await db.prepare('SELECT ref,issued,started,status,cached,places,reviews,actor_usd,ai FROM orders ORDER BY rowid DESC LIMIT 25').all()
+    const recent=await db.prepare("SELECT ref,issued,started,status,cached,places,reviews,actor_usd,CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN 'Подготовка' ELSE ai END ai FROM orders ORDER BY rowid DESC LIMIT 25").all()
     return json({config,days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
   }
@@ -143,13 +143,13 @@ export async function admin(req:Request,env:Env) {
 }
 
 // Separate zero-revenue entries. The write reserves both daily budgets atomically.
-export async function claimTest(env:Env,user:string,selection:string) {
+export async function claimTest(env:Env,user:string,selection:string,reopen=false) {
   const db=env.LEDGER
   if(!db) return null
   const owner=await digest(user),area=await digest(selection),run=crypto.randomUUID()
   const key=await digest(run)
   const ticket={plan:'Тест',capacity:7}
-  const result=await db.prepare(`INSERT INTO orders(ref,digest,price,fee,other,owner,area,run,started,status)
+  const result=reopen?null:await db.prepare(`INSERT INTO orders(ref,digest,price,fee,other,owner,area,run,started,status)
     SELECT ?,?,0,0,0,?,?,?,CURRENT_TIMESTAMP,'running' FROM limits_config
     WHERE id=1
     AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily
@@ -157,7 +157,7 @@ export async function claimTest(env:Env,user:string,selection:string) {
     AND NOT EXISTS(SELECT 1 FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
       AND ((status='running' AND started>=datetime('now','-1 hour')) OR (status='done' AND started>=datetime('now','-24 hours'))))`)
     .bind('test:'+run,key,owner,area,run,owner,area).run()
-  if(result.meta.changes===1) return {...ticket,run,key,replay:false}
+  if(result?.meta.changes===1) return {...ticket,run,key,replay:false}
   const previous=await db.prepare(`SELECT run FROM orders WHERE ref LIKE 'test:%' AND owner=? AND area=?
     AND status='done' AND started>=datetime('now','-24 hours')`).bind(owner,area).first<{run:string}>()
   if(previous) return {...ticket,run:previous.run,key:'',replay:true}
@@ -171,6 +171,28 @@ export async function claimTest(env:Env,user:string,selection:string) {
   if(limits.busy) return {error:'Этот разбор уже запущен. Дождитесь результата.'}
   if(limits.tests>=7) return {error:'Использованы все 7 разборов администратора. Лимит обновится в 00:00 UTC.'}
   return {error:'Общий дневной лимит исчерпан ('+limits.used+' из '+limits.daily+'). Обновление в 00:00 UTC.'}
+}
+
+// A status request must never reserve another credit or start another actor.
+export async function activeReport(env:Env,user:string,selection:string,test:boolean){
+  const db=env.LEDGER!
+  const row=await db.prepare(`SELECT run,digest,ref,ai,unixepoch()-unixepoch(started) elapsed FROM orders
+    WHERE owner=? AND area=? AND (ref LIKE 'test:%')=? AND status='running' AND (ai LIKE 'apify:%' OR started>=datetime('now','-1 hour'))
+    ORDER BY started DESC LIMIT 1`).bind(await digest(user),await digest(selection),+test)
+    .first<{run:string,digest:string,ref:string,ai:string|null,elapsed:number}>()
+  if(!row) return null
+  let plan='Тест',capacity=7
+  if(!test){
+    const root=await db.prepare('SELECT price FROM orders WHERE ref=?').bind(row.ref.split(':')[0]).first<{price:number}>()
+    const p=planForPrice(root?.price)
+    plan=p.name;capacity=p.count
+  }
+  return {run:row.run,key:row.digest,plan,capacity,replay:false as const,stage:row.ai,elapsed:row.elapsed}
+}
+
+function planForPrice(price?:number){
+  const legacy:Record<number,string>={500:'Single',999:'Compare',1999:'Relocation'}
+  return plans.find(p=>p.eur===price || p.name===legacy[price??0]) ?? plans[0]
 }
 
 export async function claim(env:Env,user:string,selection:string,reopen=false) {
@@ -199,8 +221,7 @@ export async function claim(env:Env,user:string,selection:string,reopen=false) {
   }
   const root=await db.prepare('SELECT price FROM orders WHERE ref=? AND owner=?')
     .bind(credit.ref.split(':')[0],owner).first<{price:number}>()
-  const legacy:Record<number,string>={500:'Single',999:'Compare',1999:'Relocation'}
-  const plan=plans.find(p=>p.eur===root?.price || p.name===legacy[root?.price??0]) ?? plans[0]
+  const plan=planForPrice(root?.price)
   return {run,key:credit.digest,replay:false,plan:plan.name,capacity:plan.count} as const
 }
 

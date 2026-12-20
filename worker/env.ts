@@ -51,6 +51,8 @@ export interface Env {
   /** Адрес Overpass для границ районов; по умолчанию публичный overpass-api.de */
   OVERPASS_URL?: string
   RESEND_API_KEY?: string
+  DIGEST_FROM?: string
+  DIGEST_TO?: string
 
   // --- dev-only ---
   /** Локальный предпросмотр без сети: отдавать фикстуру Бали */

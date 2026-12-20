@@ -8,7 +8,7 @@ import type { NormalizedPlace } from './places'
 const DEFAULT_ACTOR = 'nwua9Gu5YrADL7ZDj'
 const RUN_TTL_SEC = 900 // результат запуска живёт 15 минут
 
-const ACTOR_TIMEOUT = 120
+const ACTOR_TIMEOUT = 75
 
 /** Карта наших категорий в поисковые запросы актора. */
 export const CATEGORY_QUERIES: Record<string, string[]> = {
@@ -44,13 +44,13 @@ export function apifyPolicy(env:Env) {
     actor_timeout_sec:ACTOR_TIMEOUT,
     wait_sec:syncWaitSec(env),
     max_charge_usd:APIFY_CENTS/100,
-    partial_results:true,
+    partial_results:true, max_places:maxPlaces(env), resumable:true,
   }
 }
 
 function maxPlaces(env: Env): number {
-  const n = Number(env.APIFY_MAX_PLACES || '120')
-  return Math.min(Math.max(Number.isFinite(n) ? n : 120, 10), 120)
+  const n = Number(env.APIFY_MAX_PLACES || '60')
+  return Math.min(Math.max(Number.isFinite(n) ? n : 60, 10), 60)
 }
 
 /** Ключ-хеш для дедупликации одновременных запросов по одной зоне. */
@@ -119,28 +119,13 @@ function terminal(run:ApifyRun) {
   return ['SUCCEEDED','ABORTED','TIMED-OUT','FAILED'].includes(run.status)
 }
 
-async function waitRun(env: Env, initial: ApifyRun): Promise<ApifyRun> {
-  let run=initial
-  const deadline=Date.now()+syncWaitSec(env)*1000
-  // Only retry reads. The actor has its own time and dollar caps.
-  for(let i=0;i<16 && !terminal(run) && Date.now()<deadline;i++){
-    const before=Date.now()
-    const seconds=Math.min(12,Math.ceil((deadline-before)/1000))
-    try {
-      const r=await apifyFetch(env,`/actor-runs/${initial.id}?waitForFinish=${seconds}`)
-      if(r.ok){
-        const {data}=await r.json() as {data?:ApifyRun}
-        if(data?.id===initial.id) run={...run,...data,usageTotalUsd:data.usageTotalUsd}
-      } else if(r.status===401 || r.status===403) break
-    } catch { /* transient read failure */ }
-    // If the status endpoint returns immediately, spread remaining reads
-    // over the remaining window instead of exhausting them in 32 seconds.
-    if(!terminal(run) && i<15) {
-      const pause=Math.ceil((deadline-before)/(16-i))-(Date.now()-before)
-      if(pause>0) await new Promise(resolve=>setTimeout(resolve,pause))
-    }
-  }
-  return run
+async function readRun(env:Env,id:string):Promise<ApifyRun|null>{
+  try {
+    const response=await apifyFetch(env,`/actor-runs/${encodeURIComponent(id)}?waitForFinish=6`)
+    if(!response.ok) return null
+    const {data}=await response.json() as {data?:ApifyRun}
+    return data?.id===id?data:null
+  } catch {return null}
 }
 
 async function fetchItems(env: Env, datasetId: string): Promise<unknown[]> {
@@ -299,12 +284,12 @@ export async function fetchApifyPlaces(
   env: Env,
   bbox: BBox,
   categories: string[],
-  opts: { refresh?: boolean; reviews?:boolean; onUsage?:(usd:number)=>void } = {},
-): Promise<ApifyResult> {
+  opts: { resume?:string; elapsed?:number; refresh?: boolean; reviews?:boolean; onUsage?:(usd:number)=>void } = {},
+): Promise<ApifyResult|{pending:string}> {
   const key = `google-counts-v2:${!!opts.reviews}:${maxPlaces(env)}:${runKey(bbox, categories)}`
 
   // Кеш на 15 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
-  if (!opts.refresh) {
+  if (!opts.refresh && !opts.resume) {
     const cached = await env.PORTRAIT_KV.get(key).catch(() => null)
     if (cached) {
       try {
@@ -319,9 +304,12 @@ export async function fetchApifyPlaces(
   }
 
   const started = Date.now()
-  const { run, queries } = await startRun(env, bbox, categories, !!opts.reviews)
-  const done = await waitRun(env, run)
-
+  const queries=categories.map(k=>CATEGORY_QUERIES[k]?.[0]).filter(Boolean)
+  const done=opts.resume ? await readRun(env,opts.resume) : (await startRun(env,bbox,categories,!!opts.reviews)).run
+  if(!done || !terminal(done)){
+    if((opts.elapsed??0)<syncWaitSec(env)) return {pending:done?.id || opts.resume!}
+    if(!done?.defaultDatasetId) throw Error('Apify status unavailable')
+  }
   const partial=done.status!=='SUCCEEDED'
   const cost=terminal(done) && typeof done.usageTotalUsd==='number' && Number.isFinite(done.usageTotalUsd) && done.usageTotalUsd>=0 ? done.usageTotalUsd : undefined
   if(cost!==undefined) opts.onUsage?.(cost)

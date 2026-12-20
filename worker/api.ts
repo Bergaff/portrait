@@ -1,7 +1,7 @@
 import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
-import {buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
+import {activeReport,buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
 import { nearbyReport, reviewReport, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -396,7 +396,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   if (!apifyConfigured(env)) return fail(503, 'Сбор Google Maps пока не подключён')
   if (!req.headers.get('content-type')?.includes('application/json')) return fail(415, 'Ожидается JSON')
   const body = await req.json().catch(() => null) as {
-    test?: boolean; reopen?:boolean; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
+    test?: boolean; resume?:boolean; reopen?:boolean; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
   } | null
   if (!body || typeof body.bbox !== 'string') return fail(400, 'Укажите область')
   const c = body.circle
@@ -413,21 +413,46 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     ? DEFAULT_CATEGORIES.concat(['Авто','Финансы','Услуги','Госучреждения']).filter(k=>body.categories!.includes(k))
     : DEFAULT_CATEGORIES
   if (!categories.length) return fail(400,'Выберите категорию')
-  if (!(await rateLimit(env,req,'pro:'+status.user_id,14,3600))) return fail(429,'Лимит глубоких проверок исчерпан')
   const selection=JSON.stringify([area,categories,body.enrich_data===true])
   if(req.headers.has('cookie') && req.headers.get('origin')!==new URL(req.url).origin)
     return fail(403,'Недопустимый источник запроса.')
   const test=body.test===true
   if(test && (req.headers.get('origin')!==new URL(req.url).origin || !await canTestReports(env,req,status.user_id)))
     return fail(403,'Тестовый разбор недоступен для этого аккаунта.')
-  const ticket=test ? await claimTest(env,status.user_id,selection) : await claim(env,status.user_id,selection,body.reopen===true)
+  const active=await activeReport(env,status.user_id,selection,test)
+  const polling=!!active || body.resume===true
+  if(!await rateLimit(env,req,(polling?'poll:':'pro:')+status.user_id,polling?360:14,3600))
+    return fail(429,'Лимит запросов исчерпан. Попробуйте позже.')
+  const pending=(run:string,elapsed:number)=>json({status:'RUNNING',run_id:run,elapsed},{status:202,headers:{'cache-control':'no-store'}})
+  if(active && !(active.stage?.startsWith('apify:') && active.stage.length>6)){
+    if(active.elapsed<150) return pending(active.run,active.elapsed)
+    return fail(409,'Предыдущий разбор прервался. Новый сбор не запущен. Обратитесь в поддержку.')
+  }
+  if(body.resume===true && !active){
+    if(test){
+      const previous=await claimTest(env,status.user_id,selection,true)
+      return previous && 'replay' in previous && previous.replay?handleScrapeStatus(env,req,previous.run):fail(409,'Сбор прерван. Повторного запуска не было.')
+    }
+  }
+  const ticket=active ?? (test ? await claimTest(env,status.user_id,selection) : await claim(env,status.user_id,selection,body.reopen===true || body.resume===true))
   if(ticket && 'error' in ticket) return fail('empty' in ticket ? 402 : 409,ticket.error!)
   if(!ticket) return fail(409,'Разбор уже запущен или выдача временно недоступна. Новый разбор не списан.')
   if(ticket.replay) return handleScrapeStatus(env,req,ticket.run)
+  let locked=false
   let charged:number|null=null
   let stage='сбор данных Apify'
   try {
-    const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true,onUsage:usd=>{charged=usd}})
+    const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true,onUsage:usd=>{charged=usd},
+      resume:active?.stage?.slice(6),elapsed:active?.elapsed})
+    if('pending' in res){
+      if(!active) await env.LEDGER.prepare("UPDATE orders SET ai=? WHERE digest=? AND status='running' AND ai IS NULL")
+        .bind('apify:'+res.pending,ticket.key).run()
+      return pending(ticket.run,active?.elapsed??0)
+    }
+    const lock=await env.LEDGER.prepare("UPDATE orders SET ai='building',actor_usd=? WHERE digest=? AND status='running' AND ai IS ?")
+      .bind(res.cached?0:charged,ticket.key,active?.stage??null).run()
+    if(!lock.meta.changes) return pending(ticket.run,active?.elapsed??0)
+    locked=true
     if(res.cached) charged=0
     stage='проверка мест в радиусе'
     const places = res.places.filter(p=>pointInShape(area,p.lat,p.lon))
@@ -440,11 +465,12 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     if(!places.length) throw Error('Empty dataset')
     stage='подготовка отчёта'
     const runId = ticket.run
+    const nearby=nearbyReport(env,bbox).catch(()=>'')
     const ai = await deepReport(env, AI_SYSTEM_RULES+
       '\nСоставь короткую памятку арендатору: доступные услуги, ограничения выборки и три конкретных вопроса при осмотре. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
       '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(places)))
     const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
-    const report = warning + summary + await nearbyReport(env,bbox).catch(()=>'') + (ai.text ||
+    const report = warning + summary + await nearby + (ai.text ||
       '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
@@ -460,7 +486,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     if(!res.partial) await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
     return json(payload)
   } catch {
-    await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=? WHERE digest=? AND status='running'").bind(charged,ticket.key).run()
+    await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=?,ai=NULL WHERE digest=? AND status='running' AND ai IS ?").bind(charged,ticket.key,locked?'building':active?.stage??null).run()
     console.warn('Report failed',ticket.run,stage)
     const problem=stage==='проверка мест в радиусе'?'В выбранном радиусе не получено подходящих мест.':'Не удалось завершить этап «'+stage+'».'
     return fail(502,problem+(test?' Проверьте запуск в админке.':' Обратитесь в поддержку.')+' Автоматического перезапуска не было.')
@@ -886,7 +912,7 @@ export async function runCron(env: Env): Promise<{ zones: number; errors: number
 /** Опциональная рассылка дайджеста (Resend). Ошибки не ломают крон. */
 function ctxFreeDigestEmail(env: Env, entries: unknown[]): void {
   const apiKey = env.RESEND_API_KEY
-  if (!apiKey) return
+  if (!apiKey || !env.DIGEST_FROM || !env.DIGEST_TO) return
   const text = entries
     .map((e) => {
       const row = e as { city: string; headline: string }
@@ -897,8 +923,8 @@ function ctxFreeDigestEmail(env: Env, entries: unknown[]): void {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      from: 'City Portrait <digest@portrait.dev>',
-      to: ['tech@tim2030.by'],
+      from: env.DIGEST_FROM,
+      to: [env.DIGEST_TO],
       subject: 'City Portrait: что изменилось в наблюдаемых зонах',
       text,
     }),

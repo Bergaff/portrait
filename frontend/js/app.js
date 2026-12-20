@@ -703,7 +703,7 @@ let state = {
     activeFilter: null, reportCache: null, chatBusy: false,
     scrapedData: [], scrapeRunId: null, scrapeEnriched: false, drawnLayer: null
 };
-let scrapingPollInterval = null;
+
 
 // ========== RESIZER ==========
 let isResizing = false;
@@ -3362,24 +3362,31 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
-    const msg = (enrichData ? "Собираю рейтинги и отзывы." : "Собираю сведения о местах.")+" Это может занять несколько минут. Оставьте страницу открытой.";
+    const msg = (enrichData ? "Собираю рейтинги и отзывы." : "Собираю сведения о местах.")+" Обычно сбор занимает до 75 секунд, затем готовим отчёт. При повторном открытии выберите те же параметры.";
     addBotMessage(msg);
     try {
-        const headers = await atlasAuthHeaders();
-        if (state.bbox !== requestedArea) return;
-        const r = await fetch("/api/scrape/start", {
-            method: "POST",
-            headers,
-            body: JSON.stringify(Object.assign(areaBody(), {
-                categories: categories,
-                test,reopen,
-                max_results: enrichData ? 60 : 100,
-                enrich_data: enrichData
-            }))
-        });
-        let d;
-        try { d = await safeJson(r); }
-        catch (jsonErr) { addBotMessage("Ошибка: " + jsonErr.message); return; }
+        const selection=Object.assign(areaBody(),{categories,test,reopen,enrich_data:enrichData});
+        const owner=currentUser.id;
+        let r,d,errors=0;
+        const started=Date.now();
+        const headers=await atlasAuthHeaders();
+        for (;;) {
+            if(state.bbox!==requestedArea || owner!==currentUser?.id) return;
+            try {
+                r=await fetch("/api/scrape/start",{method:"POST",headers,body:JSON.stringify(selection)});
+                d=await safeJson(r);
+                errors=0;
+                if(r.status!==202) break;
+            } catch(error) {
+                if(++errors>3) throw error;
+            }
+            // Even after a lost response, subsequent requests can only resume.
+            selection.resume=true;
+            const elapsed=Math.round((Date.now()-started)/1000);
+            if(elapsed>180) {addBotMessage("Откройте тот же разбор повторно, чтобы проверить готовность.");return;}
+            btn.textContent="Собираю · "+Math.max(elapsed,d?.elapsed||0)+" с";
+            await new Promise(resolve=>setTimeout(resolve,2000));
+        }
         if (state.bbox !== requestedArea) return;
         if (isMobile()) openMobileChat();
         if (r.status===402 && !test && !reopen) { showPlans(); return; }
@@ -3404,11 +3411,7 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
             if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
             return;
         }
-        if (d.from_cache) addBotMessage("Из кеша (" + (d.cache_age_min || 0) + " мин)");
-        applyFreshness(d);
-        state.scrapeRunId = d.run_id;
-        state.scrapeEnriched = enrichData;
-        pollProAnalyze(d.run_id);
+        addBotMessage("Не удалось прочитать результат разбора.");
     } catch (e) { addBotMessage("Ошибка: " + e.message); }
     finally {
         paidPending=false;
@@ -3419,39 +3422,6 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
         updateReportAccess();
         paintSvgIcons();
     }
-}
-
-function pollProAnalyze(runId) {
-    let attempts = 0;
-    const max = state.scrapeEnriched ? 80 : 36;
-    if (scrapingPollInterval) clearInterval(scrapingPollInterval);
-    const interval = runId.startsWith("cached_") ? 100 : 10000;
-    // Воркер отвечает сразу (без внешней очереди), поэтому первый запрос
-    // статуса делаем немедленно, а не через 10 секунд.
-    const pollOnce = async () => {
-        attempts++;
-        if (attempts > max) { clearInterval(scrapingPollInterval); addBotMessage("Таймаут"); return; }
-        try {
-            const r = await fetch("/api/scrape/status/" + runId);
-            let d;
-            try { d = await safeJson(r); }
-            catch (jsonErr) { clearInterval(scrapingPollInterval); addBotMessage("Ошибка: " + jsonErr.message); return; }
-            if (d.status === "SUCCEEDED") {
-                clearInterval(scrapingPollInterval);
-                processApifyResults(d.data || [], d.from_cache, d.freshness, d.changes, d.alerts);
-                saveToHistory(state.scrapeEnriched ? "pro+ai" : "pro", (d.data || []).length, state.scores.overall);
-            } else if (["FAILED", "ABORTED", "TIMED-OUT"].includes(d.status)) {
-                clearInterval(scrapingPollInterval);
-                addBotMessage("Парсинг не удался");
-            } else {
-                if (attempts === 3) addBotMessage("⏳ Парсим...");
-                if (attempts === 12) addBotMessage("⏳ Ещё парсим...");
-                if (attempts === 30) addBotMessage("⏳ AI обрабатывает...");
-            }
-        } catch (e) {}
-    };
-    scrapingPollInterval = setInterval(pollOnce, interval);
-    pollOnce();
 }
 
 function renderScrapedMarkers() {

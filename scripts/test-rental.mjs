@@ -140,7 +140,7 @@ assert.equal((await post('scrape/start',{...area,circle:{lat:55.75,lon:37.62,rad
 assert.equal((await post('scrape/start',{...area,reopen:true},token)).status,409)
 assert.equal(await balance(),1)
 const both=await Promise.all([post('scrape/start',area,token),post('scrape/start',area,token)])
-const pro=await both.find(r=>r.ok).json()
+const pro=await both.find(r=>r.status===200).json()
 assert(pro.report.includes('Памятка'))
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
 assert.equal(pro.status,'SUCCEEDED',JSON.stringify(pro))
@@ -298,7 +298,7 @@ env.ADMIN_TELEGRAM_ID='778890,778899'
 assert.equal((await admin({...config,enabled:0,daily:100})).status,200)
 assert.equal((await admin({...confirmed,ref:'disabled-sales'})).status,409)
 const parallel=await Promise.all([testRun(810),testRun(810)])
-const first=await parallel.find(r=>r.ok).json()
+const first=await parallel.find(r=>r.status===200).json()
 assert.equal(first.plan,'Тест')
 assert.equal(first.capacity,7)
 const testChat=await tgCall('chat',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({run_id:first.run_id,question:'Есть ли шум рядом?'})})
@@ -317,7 +317,7 @@ env.APIFY_SYNC_WAIT_SEC='55'
 global.fetch=async (target,init)=>{
   const url=String(target)
   if(url.includes('/acts/')){
-    assert(url.includes('maxTotalChargeUsd=1&timeout=120'))
+    assert(url.includes('maxTotalChargeUsd=1&timeout=75'))
     starts++
     return Response.json({data:{id:'slow',status:'RUNNING',defaultDatasetId:'dataset'}})
   }
@@ -329,11 +329,18 @@ global.fetch=async (target,init)=>{
       return Response.json({data:{id:'slow',status:'RUNNING'}})
     }
     Date.now=now
-    return Response.json({data:{id:'slow',status:'TIMED-OUT',usageTotalUsd:0.06}})
+    return Response.json({data:{id:'slow',defaultDatasetId:'dataset',status:'TIMED-OUT',usageTotalUsd:0.06}})
   }
   return beforePartial(target,init)
 }
-const partial=await (await testRun(820)).json()
+const pending=await testRun(820)
+assert.equal(pending.status,202)
+const resume=radius=>tgCall('scrape/start',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},
+ body:JSON.stringify({...area,test:true,resume:true,circle:{...area.circle,radius}})})
+assert.equal((await resume(821)).status,409)
+assert.equal((await testRun(820)).status,202)
+const partial=await (await resume(820)).json()
+assert.equal((await (await resume(820)).json()).run_id,partial.run_id)
 assert.equal(partial.partial,true)
 assert.match(partial.report,/Неполная выборка/)
 assert.equal(partial.data.length,1)
@@ -350,7 +357,35 @@ assert.equal((await admin(adjustment)).status,409)
 global.fetch=async (target,init)=>String(target).includes('/acts/')?Response.json({data:{id:'err',status:'ABORTED',usageTotalUsd:0.04}}):beforePartial(target,init)
 assert.equal((await testRun(840)).status,502)
 global.fetch=beforePartial
-for(const radius of [850,860,870]) assert.equal((await testRun(radius)).status,200)
+const cities={Prague:[50.071,14.424],Dresden:[51.05,13.74]}
+const cityRun=(city,resume=false)=>tgCall('scrape/start',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},
+ body:JSON.stringify({...area,test:true,resume,circle:{lat:cities[city][0],lon:cities[city][1],radius:800}})})
+let cityStarts=0
+global.fetch=async (target,init)=>{
+ const url=String(target)
+ if(url.includes('/acts/')){
+   cityStarts++
+   const input=JSON.parse(init.body)
+   assert(input.maxCrawledPlacesPerSearch*input.searchStringsArray.length<=60)
+   const id=input.customGeolocation.coordinates[0][0][0]>14?'Prague':'Dresden'
+   return Response.json({data:{id,status:'RUNNING'}})
+ }
+ for(const [id,[lat,lng]] of Object.entries(cities)){
+   if(url.includes('/actor-runs/'+id+'?'))return Response.json({data:{id,status:'SUCCEEDED',defaultDatasetId:id}})
+   if(url.includes('/datasets/'+id+'/'))return Response.json([{title:id,location:{lat,lng},placeId:id,categoryName:'Кафе'}])
+ }
+ return beforePartial(target,init)
+}
+for(const city of Object.keys(cities)) assert.equal((await cityRun(city)).status,202)
+for(const city of ['Dresden','Prague']){
+ const result=await (await cityRun(city,true)).json()
+ assert.equal(result.data[0].name,city)
+ assert.equal((await (await cityRun(city)).json()).run_id,result.run_id)
+}
+assert.equal(cityStarts,2)
+console.log('Prague and Dresden resumed in reverse order without mixing results or duplicate charges')
+global.fetch=beforePartial
+assert.equal((await testRun(870)).status,200)
 assert.equal((await testRun(880)).status,409)
 const afterTest=(await (await tgCall('admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}})).json()).days[0]
 assert.equal(afterTest.tests,7)
@@ -360,7 +395,7 @@ assert.equal(afterTest.revenue,totals.revenue)
 console.log('Signed Telegram tests, origin, role revocation, idempotency, spending and revenue OK')
 const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
 const diagnostic=await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()
-assert.deepEqual(diagnostic.apify_policy,{actor_timeout_sec:120,wait_sec:135,max_charge_usd:1,partial_results:true})
+assert.deepEqual(diagnostic.apify_policy,{actor_timeout_sec:75,wait_sec:90,max_charge_usd:1,partial_results:true,max_places:60,resumable:true})
 assert.equal((await health()).d1_schema,true)
 db.exec('ALTER TABLE orders RENAME COLUMN questions TO unavailable')
 assert.equal((await health()).d1_schema,false)
