@@ -2160,3 +2160,11 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 .category-stars>div:not(.score-label) {display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;font-size:12px;border-bottom:1px solid var(--border);padding:7px 0}
 .category-stars span+span {font-size:10px;color:var(--muted-fg)}
 .category-stars b {font-variant-numeric:tabular-nums}
+
+.report-header { flex-wrap:wrap; align-items:center }
+#pdf-style:not([hidden]) { display:flex; align-items:center; gap:8px; margin-left:auto; font-size:12px }
+#pdf-theme { border:1px solid var(--border); color:var(--foreground); background:var(--background); padding:6px; font:inherit }
+@media(max-width:540px) {
+  #pdf-style:not([hidden]) { order:-1; width:100%; justify-content:space-between }
+  .report-header .btn-outline, #pdf-theme { min-height:40px }
+}

@@ -480,7 +480,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     if(!places.length) throw Error('Empty dataset')
     stage='подготовка отчёта'
     const runId = ticket.run
-    const nearby=nearbyReport(env,bbox).catch(()=>'')
+    const nearby=nearbyReport(env,bbox,area).catch(()=>'')
     const ai = await deepReport(env, AI_SYSTEM_RULES+
       '\nСоставь короткую памятку арендатору: доступные услуги и три конкретных вопроса при осмотре. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
       '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(classified)))
@@ -544,6 +544,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
     changes?: SnapshotDiff
     categories?: Record<string, number>
     bbox?: string
+    circle?: string
   }
   const scores = body.scores || {}
   let prompt = `${AI_SYSTEM_RULES}\nТы опытный городской эксперт. Пишешь живо, с конкретикой, без воды. На русском.\n\n`
@@ -556,7 +557,8 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
   const scraped = Array.isArray(body.scraped_data) ? body.scraped_data.filter(Boolean).slice(0,500) : []
   const reviews = reviewReport(scraped as {reviewStats?:ReturnType<typeof countTopics>}[])
   const bbox = parseBbox(body.bbox)
-  const nearby = bbox ? nearbyReport(env,bbox) : Promise.resolve('')
+  const circle=typeof body.circle==='string'?parseArea({shape:'circle',circle:body.circle}):null
+  const nearby = bbox ? nearbyReport(env,bbox,circle??undefined) : Promise.resolve('')
   if (scraped.length) {
     prompt += `\n=== ЗАВЕДЕНИЯ ===\n`
     for (const item of scraped.slice(0, 25)) {

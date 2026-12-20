@@ -2430,6 +2430,7 @@ function displayReport() {
 }
 
 async function generateReport() {
+    document.getElementById("pdf-style").hidden = !currentPaidRun();
     document.getElementById("pdf-btn").style.display = currentPaidRun() ? "inline-flex" : "none";
     const snapshot = state.organizations;
     const area = state.bbox;
@@ -2453,6 +2454,7 @@ async function generateReport() {
                 org_text: state.orgText || "",
                 scores: state.scores || {},
                 bbox: area,
+                circle: state.areaShape==="circle" && state.circle ? [state.circle.lat,state.circle.lon,state.circle.radius].join(",") : undefined,
                 scraped_data: state.scrapedData || [],
                 city: state.areaName || "",
                 categories: state.categories || {},
@@ -2540,12 +2542,12 @@ function hatchTile(row,index) {
     return tile;
 }
 
-function renderCharts() {
+function renderCharts(pdfInk) {
     if (typeof Chart === "undefined") return;
     const s = state.scores || {};
     const rows = reportShares();
 
-    const ink=getComputedStyle(document.getElementById("report-text")).color;
+    const ink=typeof pdfInk==="string" ? pdfInk : getComputedStyle(document.getElementById("report-text")).color;
     if (state.pieChart) { state.pieChart.destroy(); state.pieChart = null; }
     const pieEl = document.getElementById("pieChart");
     if (pieEl && rows.length) {
@@ -2601,9 +2603,9 @@ function renderCharts() {
                 }]
             },
             options: {
-                indexAxis: "y", responsive: true, maintainAspectRatio: false,
+                animation: typeof pdfInk==="string" ? false : undefined, indexAxis: "y", responsive: true, maintainAspectRatio: false,
                 scales: {
-                    x: { max: 100, grid: { color: "rgba(255,255,255,0.06)" }, ticks: { color: "#a9a29a" } },
+                    x: { max: 100, grid: { color: typeof pdfInk==="string" ? ink+"20" : "rgba(128,128,128,0.2)" }, ticks: { color: ink } },
                     y: { grid: { display: false }, ticks: { color: ink, font: { size: 11 } } }
                 },
                 plugins: {
@@ -2638,14 +2640,14 @@ function renderCharts() {
                 }]
             },
             options: {
-                responsive: true, maintainAspectRatio: false,
+                animation: typeof pdfInk==="string" ? false : undefined, responsive: true, maintainAspectRatio: false,
                 scales: {
                     r: {
                         min: 0, max: 100,
-                        grid: { color: "rgba(255,255,255,0.08)" },
-                        angleLines: { color: "rgba(255,255,255,0.08)" },
+                        grid: { color: "rgba(128,128,128,0.32)" },
+                        angleLines: { color: "rgba(128,128,128,0.32)" },
                         pointLabels: { color: ink, font: { size: 10 } },
-                        ticks: { color: "#7d7770", backdropColor: "transparent", stepSize: 25 }
+                        ticks: { color: ink, backdropColor: "transparent", stepSize: 25 }
                     }
                 },
                 plugins: { legend: { display: false } }
@@ -2727,7 +2729,11 @@ function wrapTextLines(ctx, text, maxWidth) {
     return lines;
 }
 
-function buildReportPages() {
+function buildReportPages(theme="classic") {
+    const dark = theme==="dark";
+    const paper = dark ? "#232220" : theme==="white" ? "#ffffff" : "#f6f2ec";
+    const ink = dark ? "#fff7ee" : "#2b2724";
+    const muted = dark ? "#cbc3ba" : "#6b635b";
     const W = PDF_PAGE.w, H = PDF_PAGE.h, M = PDF_PAGE.margin;
     const pages = [];
     const reportText = state.reportCache || "";
@@ -2737,10 +2743,10 @@ function buildReportPages() {
 
     const startPage = (withHeader) => {
         page = pdfCanvasPage(W, H, (ctx) => {
-            ctx.fillStyle = "#f6f2ec";
+            ctx.fillStyle = paper;
             ctx.fillRect(0, 0, W, H);
             if (withHeader) {
-                ctx.fillStyle = "#2b2724";
+                ctx.fillStyle = dark ? "#151413" : "#2b2724";
                 ctx.fillRect(0, 0, W, 64);
                 ctx.fillStyle = "#f6f2ec";
                 ctx.font = "600 13px Helvetica, Arial, sans-serif";
@@ -2749,7 +2755,7 @@ function buildReportPages() {
                 ctx.fillStyle = "#c9bfb4";
                 ctx.fillText(new Date().toLocaleString("ru-RU"), M, 46);
             }
-            ctx.fillStyle = "#2b2724";
+            ctx.fillStyle = ink;
             ctx.font = `${PDF_FONT.body}px Helvetica, Arial, sans-serif`;
         });
         pages.push(page);
@@ -2767,13 +2773,13 @@ function buildReportPages() {
     const s = state.scores || {};
     const ctx0 = page.getContext("2d");
     ctx0.font = `600 ${PDF_FONT.title}px Helvetica, Arial, sans-serif`;
-    ctx0.fillStyle = "#2b2724";
+    ctx0.fillStyle = ink;
     const title = state.areaName || "Анализ района";
     ctx0.fillText(title, M, y + 16);
     y += 34;
 
     ctx0.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
-    ctx0.fillStyle = "#6b635b";
+    ctx0.fillStyle = muted;
     const meta = [
         "Индекс района: " + (s.overall != null ? s.overall + " / 100" : "нет данных"),
         "Мест: " + (s.total_places || 0),
@@ -2785,7 +2791,7 @@ function buildReportPages() {
 
     /* Полосы категорий с цветовой легендой */
     ctx0.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
-    ctx0.fillStyle = "#2b2724";
+    ctx0.fillStyle = ink;
     ctx0.fillText("Метрики по категориям", M, y);
     y += 12;
     REPORT_CATS.forEach((cat) => {
@@ -2794,13 +2800,13 @@ function buildReportPages() {
         const value = Number(s[cat.key] || 0);
         const barW = W - M * 2 - 150;
         ctx.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
-        ctx.fillStyle = "#2b2724";
+        ctx.fillStyle = ink;
         ctx.fillText(cat.label, M, y + 9);
-        ctx.fillStyle = "#e2d9ce";
+        ctx.fillStyle = dark ? "#514c46" : "#e2d9ce";
         ctx.fillRect(M + 78, y + 2, barW, 8);
         ctx.fillStyle = cat.color;
         ctx.fillRect(M + 78, y + 2, Math.max(2, barW * Math.min(100, value) / 100), 8);
-        ctx.fillStyle = "#4a443e";
+        ctx.fillStyle = ink;
         ctx.fillText(String(value), M + 78 + barW + 8, y + 9);
         y += 16;
     });
@@ -2811,7 +2817,7 @@ function buildReportPages() {
         ensure(22);
         const ctx = page.getContext("2d");
         ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
-        ctx.fillStyle = "#2b2724";
+        ctx.fillStyle = ink;
         ctx.fillText("Состав района", M, y);
         y += 14;
         ctx.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
@@ -2823,7 +2829,7 @@ function buildReportPages() {
             const c = page.getContext("2d");
             c.fillStyle = r.color;
             c.fillRect(x, y - 7, 8, 8);
-            c.fillStyle = "#2b2724";
+            c.fillStyle = ink;
             c.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
             c.fillText(label, x + 12, y);
             x += w;
@@ -2834,14 +2840,14 @@ function buildReportPages() {
     /* Текст отчёта, постранично */
     ensure(30);
     let ctx = page.getContext("2d");
-    ctx.fillStyle = "#2b2724";
+    ctx.fillStyle = ink;
     ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
     ctx.fillText("Разбор", M, y);
     y += 16;
 
     const paragraphs = String(reportText).split("\n");
     paragraphs.forEach((raw) => {
-        const line = raw.trim();
+        const line = raw.trim().replace(/\*\*/g,"");
         const isHeading = /^#{1,3}\s/.test(line);
         const text = isHeading ? line.replace(/^#{1,3}\s*/, "") : line;
         const font = isHeading
@@ -2859,8 +2865,10 @@ function buildReportPages() {
                 ctx.font = font;
             }
             if (isHeading && y > M + 40) y += 6;
-            ctx.fillStyle = isHeading ? "#2b2724" : "#3a342f";
+            ctx.fillStyle = isHeading ? ink : dark ? "#e9e5df" : "#3a342f";
             ctx.font = font;
+            const source=w.match(/https:\/\/hoodmaps\.com\/[a-z0-9-]+-neighborhood-map/);
+            if(source) page.hoodLink={url:source[0],y:H-y};
             ctx.fillText(w, M, y);
             y += lineHeight;
         });
@@ -2870,23 +2878,23 @@ function buildReportPages() {
     const chartIds = ["pieChart", "barChart", "radarChart"];
     const charts = chartIds
         .map((id) => document.getElementById(id))
-        .filter((el) => el && el.width > 0);
+        .filter((el) => el && el.width > 0 && el.height > 0 && state[el.id]);
 
     if (charts.length) {
         startPage(true);
         const ctx2 = page.getContext("2d");
         ctx2.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
-        ctx2.fillStyle = "#2b2724";
+        ctx2.fillStyle = ink;
         ctx2.fillText("Графики", M, y + 6);
         y += 24;
         charts.forEach((el) => {
-            const imgW = W - M * 2;
-            const imgH = Math.min(240, imgW * (el.height / el.width));
+            const imgW = Math.min(W - M * 2, 200 * el.width / el.height);
+            const imgH = imgW * el.height / el.width;
             if (y + imgH > H - M) { startPage(false); y += 10; }
             const c = page.getContext("2d");
-            c.drawImage(el, M, y, imgW, imgH);
-            c.strokeStyle = "#d8cfc4";
-            c.strokeRect(M, y, imgW, imgH);
+            c.drawImage(el, (W-imgW)/2, y, imgW, imgH);
+            c.strokeStyle = dark ? "#514c46" : "#d8cfc4";
+            c.strokeRect(M, y, W - M*2, imgH);
             y += imgH + 18;
         });
     }
@@ -2894,7 +2902,7 @@ function buildReportPages() {
     /* Подвал на каждой странице: номер и оговорка о данных */
     pages.forEach((p, i) => {
         const c = p.getContext("2d");
-        c.fillStyle = "#8b837a";
+        c.fillStyle = muted;
         c.font = `8px Helvetica, Arial, sans-serif`;
         c.fillText("Данные собраны скраперами карт и OpenStreetMap, могут устаревать. Проверяйте статус заведений.", M, H - 24);
         c.textAlign = "right";
@@ -2950,10 +2958,12 @@ function pagesToPdf(pages /*, title */) {
         pageIds.push(pageId(i));
 
         /* Страница: ссылки на своё содержимое и свою картинку. */
+        const link=canvas.hoodLink;
+        const annotation=link ? `/Annots [<< /Type /Annot /Subtype /Link /Rect [48 ${link.y-3} 547 ${link.y+11}] /Border [0 0 0] /A << /S /URI /URI (${pdfEscape(link.url)}) >> >>] ` : "";
         offsets[pageId(i)] = offset;
         push(`${pageId(i)} 0 obj\n<< /Type /Page /Parent ${pagesId} 0 R ` +
              `/MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${imageId(i)} 0 R >> >> ` +
-             `/Contents ${contentId(i)} 0 R >>\nendobj\n`);
+             annotation + `/Contents ${contentId(i)} 0 R >>\nendobj\n`);
 
         const content = `q\n${W} 0 0 ${H} 0 0 cm\n/Im0 Do\nQ\n`;
         offsets[contentId(i)] = offset;
@@ -2974,7 +2984,7 @@ function pagesToPdf(pages /*, title */) {
     offsets[catalogId] = offset;
     push(`${catalogId} 0 obj\n<< /Type /Catalog /Pages ${pagesId} 0 R >>\nendobj\n`);
 
-    const total = catalogId + pages.length * 3 + 1;
+    const total = offsets.length;
     const xrefPos = offset;
     let xref = `xref\n0 ${total}\n0000000000 65535 f \n`;
     for (let i = 1; i < total; i++) {
@@ -3030,7 +3040,13 @@ async function exportPDF() {
             addBotMessage("Сначала сформируйте отчёт: кнопка «Полный отчёт».");
             return;
         }
-        const pages = buildReportPages();
+        const theme=document.getElementById("pdf-theme").value;
+        let pages;
+        try {
+            renderCharts(theme==="dark" ? "#fff7ee" : "#2b2724");
+            for (const chart of [state.pieChart,state.barChart,state.radarChart]) chart?.update?.("none");
+            pages=buildReportPages(theme);
+        } finally { renderCharts(); }
         /* Пустые страницы не сохраняем: лучше сказать об этом, чем отдать
            файл из белых листов. */
         const inspected = pages.map(inspectPage);
@@ -3605,7 +3621,7 @@ function atlasEscape(value) {
 }
 function markdownToHtml(t) {
     if (!t) return "";
-    return atlasEscape(t).replace(/^## (.+)$/gm, "<h2>$1</h2>")
+    return atlasEscape(t).replace(/https:\/\/hoodmaps\.com\/[a-z0-9-]+-neighborhood-map/g, url=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">Hoodmaps ↗</a>').replace(/^## (.+)$/gm, "<h2>$1</h2>")
             .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
             .replace(/\*(.*?)\*/g, "<em>$1</em>")
             .replace(/\n/g, "<br>");

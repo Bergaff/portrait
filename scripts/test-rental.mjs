@@ -38,6 +38,14 @@ global.fetch = async (target,init) => {
     assert(!init.body.includes('Private'))
     return Response.json({choices:[{message:{content:'Памятка'}}],usage:{prompt_tokens:160,completion_tokens:65}})
   }
+  if(url.startsWith('https://hoodmaps.com/')) {
+    assert.equal(url,'https://hoodmaps.com/api/warsaw')
+    return Response.json({areas:[
+      {name:'Mokotów',category:'uni',at:[52.201,21],tag:'Private'},
+      {name:'Outside circle',category:'suits',at:[52.206,21.01]},
+      {name:'Private',category:'crime',at:[52.2,21]}
+    ]})
+  }
   if (url.includes('nominatim.openstreetmap.org/reverse')) return Response.json({address:{city:'Warszawa',city_district:'Mokotów',neighbourhood:'Sielce',road:'Private street'}})
   if (url.includes('/auth/v1/user')) return Response.json({id:'owner',email:'owner@example.org'})
   if (url.includes('/interpreter')) {
@@ -202,7 +210,11 @@ console.log('Report with and without AI, nearby areas and privacy OK')
 
 const neutral=await (await post('report',{bbox:area.bbox,scraped_data:[{reviewStats:{count:3,hits:[0,0,0,0,0,0]}}]})).json()
 assert.doesNotMatch(neutral.report,/посетители рядом|выборке не удалось/)
-assert.match(pro.report,/Солнце/)
+assert.match(pro.report,/Солнце.*16 ч.*7 ч.*12 ч/)
+assert.match(pro.report,/Mokotów · 111 м до метки — студенческая жизнь/)
+assert.match(pro.report,/https:\/\/hoodmaps.com\/warsaw-neighborhood-map/)
+assert.doesNotMatch(pro.report,/Outside circle|Private/)
+assert.equal(requests.filter(x=>x.startsWith('https://hoodmaps.com/')).length,1)
 const follow={run_id:pro.run_id,question:'Транспорт?'}
 assert.equal(pro.questions_left,10)
 assert(Math.abs(pro.expires-now()-86400000)<60000)

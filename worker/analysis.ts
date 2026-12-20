@@ -329,7 +329,7 @@ export function buildBrief(
   const level =
     scores.overall >= 70 ? 'сильный' : scores.overall >= 45 ? 'средний' : scores.overall >= 25 ? 'слабый' : 'очень слабый'
   const bullets: string[] = []
-  bullets.push(`Индекс ${scores.overall}/100 — ${level} городской профиль (${scores.total_places} мест на ${scores.area_km2} км²).`)
+  bullets.push(`Индекс ${scores.overall}/100 — ${level} городской профиль (${scores.total_places} мест на ${Number(scores.area_km2.toFixed(2))} км²).`)
   if (top) bullets.push(`Ядро инфраструктуры: ${top}.`)
   if (scores.avg_rating) bullets.push(`Средний рейтинг ★${scores.avg_rating} по картам.`)
   if (diff.available) bullets.push(diff.headline)

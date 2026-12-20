@@ -1,0 +1,47 @@
+import type {Env} from './env'
+import {distanceMeters,pointInShape,type AreaShape} from './area'
+
+// The city endpoint contains subjective area labels, not boundaries or verified demographics.
+const labels=new Map(Object.entries({
+  hipsters:'творческая среда',uni:'студенческая жизнь',suits:'деловой квартал',
+  tourists:'туристические места',normies:'жилой квартал',rich:'дорогое жильё по мнению участников'
+}))
+const aliases=new Map(Object.entries({
+  прага:'prague',praha:'prague',варшава:'warsaw',warszawa:'warsaw',краков:'krakow',
+  берлин:'berlin',дрезден:'dresden',вена:'vienna',wien:'vienna',париж:'paris',лондон:'london',
+  барселона:'barcelona',мадрид:'madrid',лиссабон:'lisbon',lisboa:'lisbon',рим:'rome',roma:'rome',
+  амстердам:'amsterdam',будапешт:'budapest',брно:'brno',рига:'riga',таллин:'tallinn',
+  вильнюс:'vilnius',минск:'minsk',киев:'kyiv',москва:'moscow',тбилиси:'tbilisi',
+  стамбул:'istanbul',мюнхен:'munich',munchen:'munich',гамбург:'hamburg',познань:'poznan',
+  вроцлав:'wroclaw',гданьск:'gdansk',брюссель:'brussels',копенгаген:'copenhagen'
+}))
+const slugify=(name:string)=>name.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ł/g,'l').replace(/\s+/g,'-')
+type Area={name:string;category:string;at:number[]}
+export async function hoodmaps(env:Env,city:string,shape:AreaShape,lat:number,lon:number) {
+  const key=slugify(city)
+  const slug=aliases.get(key)??key
+  if(!/^[a-z][a-z0-9-]{1,60}$/.test(slug)) return ''
+  const cache='hoodmaps:v1:'+slug
+  try {
+    const raw=await env.PORTRAIT_KV?.get(cache).catch(()=>null)
+    let areas:Area[]
+    if(raw) areas=JSON.parse(raw)
+    else {
+      const res=await fetch('https://hoodmaps.com/api/'+slug,{redirect:'error',signal:AbortSignal.timeout(1800)})
+      if(!res.ok && res.status!==404) return ''
+      const data=res.ok?await res.json() as {areas?:Area[]}:{}
+      areas=Array.isArray(data.areas)?data.areas.slice(0,200).filter(a=>a && labels.has(a.category)
+        && typeof a.name==='string' && Array.isArray(a.at) && a.at.length===2 && a.at.every(Number.isFinite)
+        && Math.abs(a.at[0])<=90 && Math.abs(a.at[1])<=180)
+        .map(({name,category,at})=>({name:name.replace(/[^\p{L}\p{M}\p{N} .,/'’-]/gu,'').trim().slice(0,75),category,at})):[]
+      await env.PORTRAIT_KV?.put(cache,JSON.stringify(areas),{expirationTtl:areas.length?86400:3600}).catch(()=>{})
+    }
+    const lines=areas.filter(a=>a.name && pointInShape(shape,a.at[0],a.at[1]))
+      .map(a=>({...a,m:Math.round(distanceMeters(lat,lon,a.at[0],a.at[1]))}))
+      .sort((a,b)=>a.m-b.m).slice(0,4)
+      .map(a=>'- '+a.name+' · '+a.m+' м до метки — '+labels.get(a.category)+'.')
+    if(!lines.length) return ''
+    return '## Характер района по мнению участников Hoodmaps\n'+lines.join('\n')+
+      '\nКарта города — https://hoodmaps.com/'+slug+'-neighborhood-map\n\n'
+  } catch { return '' }
+}
