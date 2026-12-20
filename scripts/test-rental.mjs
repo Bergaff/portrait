@@ -301,8 +301,15 @@ const parallel=await Promise.all([testRun(810),testRun(810)])
 const first=await parallel.find(r=>r.status===200).json()
 assert.equal(first.plan,'Тест')
 assert.equal(first.capacity,7)
-const testChat=await tgCall('chat',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({run_id:first.run_id,question:'Есть ли шум рядом?'})})
-const testReply=await testChat.json(); assert.equal(testReply.answer,'Памятка'); assert.equal(testReply.questions_left,9)
+const people=async question=>(await tgCall('chat',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({run_id:first.run_id,question})})).json()
+const previousAI=global.fetch
+global.fetch=async()=>new Response(null,{status:503})
+const outage=await people('какой здесь контингент')
+assert.match(outage.answer,/не списан/)
+assert.equal(outage.questions_left,10)
+global.fetch=previousAI
+const testChat=await tgCall('chat',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({run_id:first.run_id,question:'какой здесь конитнгент'})})
+const testReply=await testChat.json(); assert.equal(testReply.row,'Жители'); assert.equal(testReply.answer,'Памятка'); assert.equal(testReply.questions_left,9)
 assert.equal((await (await testRun(810)).json()).run_id,first.run_id)
 assert.equal((await (await testRun(810)).json()).questions_left,9)
 env.ADMIN_TELEGRAM_ID='778890'
@@ -372,7 +379,7 @@ global.fetch=async (target,init)=>{
  }
  for(const [id,[lat,lng]] of Object.entries(cities)){
    if(url.includes('/actor-runs/'+id+'?'))return Response.json({data:{id,status:'SUCCEEDED',defaultDatasetId:id}})
-   if(url.includes('/datasets/'+id+'/'))return Response.json([{title:id,location:{lat,lng},placeId:id,categoryName:'Кафе'}])
+   if(url.includes('/datasets/'+id+'/'))return Response.json([4,5,0,1,3].map((totalScore,i)=>({title:id,location:{lat,lng},placeId:id+i,categoryName:i===4?'Аптека':'Кафе',totalScore,permanentlyClosed:i===3})))
  }
  return beforePartial(target,init)
 }
@@ -380,6 +387,8 @@ for(const city of Object.keys(cities)) assert.equal((await cityRun(city)).status
 for(const city of ['Dresden','Prague']){
  const result=await (await cityRun(city,true)).json()
  assert.equal(result.data[0].name,city)
+ assert.deepEqual(result.ratingsByCategory,[{category:'Еда',count:2,average:4.5},{category:'Здоровье',count:1,average:3}])
+ assert.match(result.report,/Еда — ★ 4,5/)
  assert.equal((await (await cityRun(city)).json()).run_id,result.run_id)
 }
 assert.equal(cityStarts,2)

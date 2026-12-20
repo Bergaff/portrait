@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=56">
-    <link rel="stylesheet" href="/css/theme-print.css?v=56">
+    <link rel="stylesheet" href="/css/style.css?v=57">
+    <link rel="stylesheet" href="/css/theme-print.css?v=57">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -354,7 +354,7 @@
 </script>
 <aside id="cp-consent" hidden aria-labelledby="cp-heading">
     <strong id="cp-heading">Данные в этом браузере</strong>
-    <p>Для входа и защиты сервиса нужны cookies и локальное хранилище. С вашего разрешения запомним тему, последние адреса и анализы. <a target="_blank" rel="noopener" href="/cookies.html">Подробнее</a></p>
+    <p>Для входа и защиты сервиса нужны cookies и локальное хранилище. С вашего разрешения запомним тему, положение карты, последние адреса и анализы. <a target="_blank" rel="noopener" href="/cookies.html">Подробнее</a></p>
     <div><button data-choice="no">Только необходимые</button><button data-choice="yes">Принять все</button></div>
     <button data-preferences>Настроить</button>
 </aside>
@@ -362,7 +362,7 @@
     <form method="dialog"><button aria-label="Закрыть настройки">×</button></form>
     <h2 id="cp-options-title">Настройки данных</h2>
     <p>Выбор действует в этом браузере. Вход, безопасность и запоминание выбора работают всегда.</p>
-    <label><input id="cp-theme" type="checkbox">Запоминать тему и положение карты при входе</label>
+    <label><input id="cp-theme" type="checkbox">Запоминать тему, центр и масштаб карты</label>
     <label><input id="cp-history" type="checkbox">Хранить историю поиска и анализов</label>
     <p>Шесть недавних мест видны всем пользователям этого браузера. До 20 анализов хранятся отдельно для каждого аккаунта. При отключении истории прежние записи скрываются. Их можно удалить отдельно.</p>
     <button id="cp-clear">Удалить недавние места и мои анализы из браузера</button>
@@ -370,10 +370,10 @@
     <button id="cp-save">Сохранить выбор</button>
     <a target="_blank" href="/cookies.html" rel="noopener">О cookies</a>
 </dialog>
-<script src="/js/preferences.js?v=56"></script>
-<script src="/js/app.js?v=56"></script>
-<script src="/js/rent.js?v=56"></script>
-<script src="/js/search.js?v=56"></script>
+<script src="/js/preferences.js?v=57"></script>
+<script src="/js/app.js?v=57"></script>
+<script src="/js/rent.js?v=57"></script>
+<script src="/js/search.js?v=57"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

@@ -235,11 +235,11 @@ export async function deepReport(env:Env,prompt:string,chat=false){
       body:JSON.stringify({model:'deepseek-flash',thinking:{type:'disabled'},max_tokens:chat?500:1400,
         messages:[{role:'user',content:new TextDecoder().decode(new TextEncoder().encode(prompt.slice(0,6000)).subarray(0,12000))}]})
     })
-    if(!response.ok) return fallback
+    if(!response.ok) {console.warn('DeepSeek HTTP',response.status,chat?'chat':'report');return fallback}
     const d=await response.json() as {choices?:{message:{content:string}}[];usage?:{prompt_tokens:number;completion_tokens:number}}
     const text=d.choices?.[0]?.message.content.trim()
     return text ? {text,model:'deepseek',input:d.usage?.prompt_tokens||0,output:d.usage?.completion_tokens||0} : fallback
-  } catch {return fallback}
+  } catch (e) {console.warn('DeepSeek request failed',e instanceof Error?e.name:'unknown');return fallback}
 }
 
 // A paid report gives its owner ten short follow-ups within 24 hours.
@@ -252,14 +252,26 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
   if(payload.expires && Date.now()>=payload.expires) return ''
   if(payload.plan==='Тест' && !canTest) return ''
   const facts=JSON.stringify(payload.chatFacts || {places:payload.data?.length, reviews:payload.review_count})
+  // Only successful answers use the customer's allowance. Cap provider calls
+  // separately so an outage cannot cause unlimited charges on one report.
+  await db.prepare('CREATE TABLE IF NOT EXISTS chat_attempts(run TEXT PRIMARY KEY, attempts INTEGER NOT NULL)').run()
   const result=await db.prepare(`UPDATE orders SET questions=questions+1 WHERE run=? AND owner=?
     AND status='done' AND questions<${CHAT_LIMIT}
     AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND (enabled=1 OR (?=1 AND orders.ref LIKE 'test:%'))) RETURNING questions`).bind(run,await digest(owner),+canTest).first<{questions:number}>()
   if(!result) return ''
+  const attempt=await db.prepare(`INSERT INTO chat_attempts(run,attempts) VALUES(?,?)
+    ON CONFLICT(run) DO UPDATE SET attempts=attempts+1 WHERE attempts<15 RETURNING attempts`)
+    .bind(run,result.questions).first<{attempts:number}>()
+  async function refund(text:string) {
+    const row=await db!.prepare('UPDATE orders SET questions=questions-1 WHERE run=? AND questions>0 RETURNING questions')
+      .bind(run).first<{questions:number}>()
+    return {text,left:CHAT_LIMIT-(row?.questions??result!.questions-1),ok:false}
+  }
+  if(!attempt) return refund('Ответы ИИ по этому отчёту приостановлены после повторных сбоев. Обратитесь в поддержку. Вопрос не списан.')
   const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
     .bind(reply.input,reply.output,run).run()
   if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text))
-    return {text:'Не удалось получить ответ ИИ. Попытка учтена. Обратитесь в поддержку.',left:CHAT_LIMIT-result.questions,ok:false}
+    return refund('ИИ временно не смог ответить. Вопрос не списан. Можно повторить позже.')
   return {text:reply.text,left:CHAT_LIMIT-result.questions,ok:true}
 }

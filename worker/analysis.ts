@@ -105,9 +105,10 @@ export const TYPE_TO_CATEGORY: Record<string, UiCategory> = {
 
 export function categoryOf(place: { types?: string[]; category?: string }): UiCategory | 'Другое' {
   for (const t of place.types || []) {
-    const c = TYPE_TO_CATEGORY[t]
+    const c = Object.hasOwn(TYPE_TO_CATEGORY,t) ? TYPE_TO_CATEGORY[t] : undefined
     if (c) return c
   }
+  if (/магазин|супермаркет|шопинг|\bstore\b/i.test(place.category||'')) return 'Шопинг'
   return 'Другое'
 }
 

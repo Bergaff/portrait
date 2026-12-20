@@ -376,10 +376,10 @@ function processOAuthCallback() {
 
 function saveMapPosition() {
     try {
-        if (window.map && typeof window.map.getCenter === 'function') {
+        if (window.cpData.enabled("theme") && window.map && typeof window.map.getCenter === 'function') {
             const c = window.map.getCenter();
             const z = window.map.getZoom();
-            window.cpData.setItem("qp_map_pos", JSON.stringify({ lat: c.lat, lon: c.lng, zoom: z }));
+            window.cpData.setItem("qp_map_pos", JSON.stringify({ lat: c.lat, lon: ((c.lng+180)%360+360)%360-180, zoom: z }));
         }
     } catch (e) {
         console.warn("Map position not saved:", e.message);
@@ -742,10 +742,13 @@ const savedPos = window.cpData.getItem("qp_map_pos");
 if (savedPos) {
     try {
         const p = JSON.parse(savedPos);
-        map.setView([p.lat, p.lon], p.zoom);
-        localStorage.removeItem("qp_map_pos");
+        if ([p.lat,p.lon,p.zoom].every(Number.isFinite) && Math.abs(p.lat)<=90 && Math.abs(p.lon)<=180 && p.zoom>=0 && p.zoom<=22)
+            map.setView([p.lat,p.lon],p.zoom,{animate:false});
     } catch (e) {}
 }
+
+map.on("moveend",saveMapPosition);
+window.addEventListener("pagehide",saveMapPosition);
 
 L.drawLocal.draw.toolbar.buttons.polygon = "Выбрать область многоугольником";
 L.drawLocal.draw.toolbar.buttons.rectangle = "Выбрать область прямоугольником";
@@ -1810,7 +1813,7 @@ document.querySelectorAll(".info-tooltip-trigger").forEach(button => {
 });
 
 // ========== SEARCH ==========
-function processApifyResults(items, fromCache, freshness, changes, alerts) {
+function processApifyResults(items, fromCache, freshness, changes, alerts, ratingsByCategory=[]) {
     const filtered = items.filter(o => o.lat && o.lon && isInsideDrawn(o.lat, o.lon));
     if (filtered.length === 0) {
         addBotMessage("Для этого места пока нет данных.");
@@ -1828,6 +1831,7 @@ function processApifyResults(items, fromCache, freshness, changes, alerts) {
     state.reportCache = null;
     state.scrapedData = filtered;
     state.scores = calculateApifyScores(filtered);
+    state.scores.ratingsByCategory=ratingsByCategory;
     state.categories = countApifyCategories(filtered);
     state.orgText = filtered.slice(0, 30).map(x =>
         "- " + x.name + " [" + (x.category || "?") + "] " + (x.rating || "?")
@@ -1931,7 +1935,7 @@ function calculateApifyScores(items) {
         : boxArea;
     const total = Math.max(aliveItems.length, 1);
     const cats = countApifyCategories(aliveItems);
-    const ratings = items.filter(x => x.rating > 0).map(x => x.rating);
+    const ratings = aliveItems.filter(x => x.rating > 0 && x.rating<=5).map(x => Number(x.rating));
     const avgRating = ratings.length ? Math.round(ratings.reduce((a,b)=>a+b,0)/ratings.length * 10) / 10 : 0;
     const food = Math.min(100, Math.round((cats["Еда"]||0)/total*280));
     const health = Math.min(100, Math.round((cats["Здоровье"]||0)/area/5*100));
@@ -2330,6 +2334,13 @@ function showScores(s) {
         html += '<div class="score-big" style="font-size:24px">' + s.avg_rating + '</div>';
         html += '<div class="score-sub">' + (SOURCE_LABELS[state.dataSource] || "по данным карт") + '</div>';
         html += '</div>';
+    }
+    if (s.ratingsByCategory?.length) {
+        html += '<section class="category-stars"><div class="score-label">Средние оценки по категориям</div>';
+        for(const g of s.ratingsByCategory) {
+            html += '<div><span>'+atlasEscape(g.category)+'</span><span>мест с оценкой · '+Number(g.count)+'</span><b>★ '+Number(g.average).toFixed(1).replace('.',',')+'</b></div>';
+        }
+        html += '</section>';
     }
     if (s.closed_permanently || s.closed_temporarily || s.open_now) {
         html += '<div class="score-card score-status-card">';
@@ -3392,7 +3403,7 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
         if (r.status===402 && !test && !reopen) { showPlans(); return; }
         if (!d.run_id) { addBotMessage(d.error || d.detail || "Не удалось получить данные"); return; }
         if (Array.isArray(d.data)) {
-            processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts);
+            processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts,d.ratingsByCategory);
             if (d.report) {
                 state.reportCache = d.report;
                 state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, left:d.questions_left??10, expires:d.expires, area:state.bbox, report:d.report, user:currentUser.id};
@@ -3521,6 +3532,9 @@ function showDistrictAnswer(d,area) {
             " — "+p.meters+" м"+(Number(p.rating)>0?" · ★ "+Number(p.rating):"");
     }
     const facts=[];
+    if(d.row==="Жители" && d.answer.includes("не списан")) {
+        facts.push("По заведениям нельзя определить состав жильцов. Вот какие места могут привлекать посетителей "+radius+".");
+    }
     if(["Обзор","Жители","Пробелы"].includes(d.row)) {
         const missing=[];
         for(const [key,tags] of Object.entries(needs)) {

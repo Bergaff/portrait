@@ -456,10 +456,25 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     if(res.cached) charged=0
     stage='проверка мест в радиусе'
     const places = res.places.filter(p=>pointInShape(area,p.lat,p.lon))
-    const data = toOrganizations(places).map((item,i)=>{
-      const kind=venueKind(places[i])
-      return {...item, types:kind?[kind,...item.types]:item.types, reviewStats:res.reviewStats[places[i].id]}
+    const classified=places.map(p=>{
+      const kind=venueKind(p)
+      return kind?{...p,types:[kind,...p.types]}:p
     })
+    const data = toOrganizations(classified).map((item,i)=>{
+      return {...item, reviewStats:res.reviewStats[places[i].id]}
+    })
+    const groups=new Map<string,number[]>()
+    for(const p of data){
+      if(p.status==='CLOSED_PERMANENTLY'||!(p.rating>0 && p.rating<=5)) continue
+      const ratings=groups.get(p.category_ui)??[]
+      ratings.push(p.rating)
+      groups.set(p.category_ui,ratings)
+    }
+    const ratingsByCategory=[...groups].map(([category,values])=>({
+      category,count:values.length,average:Math.round(10*values.reduce((sum,v)=>sum+v,0)/values.length)/10
+    })).sort((a,b)=>b.count-a.count)
+    const ratingSection=ratingsByCategory.length?'\n\n## Средние оценки по категориям\n'+ratingsByCategory.map(g=>
+      '- '+g.category+' — ★ '+g.average.toFixed(1).replace('.',',')+' из 5 · мест с оценкой — '+g.count).join('\n')+'\n\n':''
     const summary = reviewReport(data)
     const review_count = data.reduce((n,p)=>n+(p.reviewStats?.count||0),0)
     if(!places.length) throw Error('Empty dataset')
@@ -468,14 +483,14 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     const nearby=nearbyReport(env,bbox).catch(()=>'')
     const ai = await deepReport(env, AI_SYSTEM_RULES+
       '\nСоставь короткую памятку арендатору: доступные услуги, ограничения выборки и три конкретных вопроса при осмотре. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
-      '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(places)))
+      '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(classified)))
     const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
-    const report = warning + summary + await nearby + (ai.text ||
+    const report = warning + summary + ratingSection + await nearby + (ai.text ||
       '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
-      chatFacts:{places:places.length,categories:categoriesForPlaces(places),reviews:summary},
+      ratingsByCategory,chatFacts:{places:places.length,categories:categoriesForPlaces(classified),ratingsByCategory,reviews:summary},
       partial:!!res.partial, summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
@@ -514,7 +529,7 @@ async function handleChat(env: Env, req: Request): Promise<Response> {
   const account=await planStatus(env,req)
   const reply=await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id))
   if(!reply) return respond('Проверьте доступ к отчёту. На один разбор доступны 10 вопросов в течение 24 часов.')
-  return json({answer:reply.text,response:reply.text,row:reply.ok?intent.row:null,questions_left:reply.left})
+  return json({answer:reply.text,response:reply.text,row:reply.ok || intent.row==='Жители'?intent.row:null,questions_left:reply.left})
 }
 
 async function handleReport(env: Env, req: Request): Promise<Response> {

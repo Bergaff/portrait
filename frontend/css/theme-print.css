@@ -2164,3 +2164,7 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 
 .chat-input-box[hidden] { display:none !important; }
 #chat-access { padding:10px 14px; font-size:12px; line-height:1.45; border-top:1px solid var(--border); }
+.category-stars {grid-column:1/-1;padding:12px 0}
+.category-stars>div:not(.score-label) {display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;font-size:12px;border-bottom:1px solid var(--border);padding:7px 0}
+.category-stars span+span {font-size:10px;color:var(--muted-fg)}
+.category-stars b {font-variant-numeric:tabular-nums}
