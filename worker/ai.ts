@@ -38,7 +38,7 @@ export async function askAI(
           'content-type': 'application/json',
           authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
           'HTTP-Referer': 'https://portrait.workers.dev',
-          'X-Title': 'Atlas Quarter Portrait',
+          'X-Title': 'City Portrait',
         },
         body: JSON.stringify({
           model: env.AI_FALLBACK_MODEL || 'meta-llama/llama-3.3-70b-instruct',

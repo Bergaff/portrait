@@ -1,3 +1,8 @@
+import { topicFor } from './chat'
+import {nearbyAreas} from './nearby-areas'
+import {saveSample,syncVenues,venueKind} from './venue-sync'
+import {activeReport,buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
+import { nearbyReport, reviewReport, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
  *   POST /api/analyze        {bbox}                 -> {organizations, scores, categories, org_text, ...}
@@ -27,10 +32,11 @@ import {
   findGaps,
   reportFallbackMarkdown,
 } from './analysis'
-import { bboxAreaKm2, bboxToString, geocodeSearch, parseBbox, reversePlace } from './geo'
+import { geocodeSearch } from "./search"
+import { bboxAreaKm2, bboxToString, parseBbox, reversePlace, localityNames } from './geo'
 import { verifyArea } from './geo-verify'
 import { fetchOsmPlaces } from './osm'
-import { collectPlaces, placesConfigured, type NormalizedPlace } from './places'
+import { placesConfigured, type NormalizedPlace } from './places'
 import {
   diffSnapshots,
   listWatched,
@@ -44,10 +50,10 @@ import {
 import { buildFreshness, fail, json, type Freshness } from './http'
 import { handleSession, handleStatus, handleTrial, planStatus } from './auth'
 import { demoPlaces, nearUbud } from './demo'
-import { apifyConfigured, fetchApifyPlaces } from './apify'
+import { apifyConfigured, fetchApifyPlaces, apifyPolicy } from './apify'
 import { buildDistrictReport } from './districts'
 import { parseArea, pointInShape, shapeAreaKm2, shapeBBox } from './area'
-import { clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
+import { canTestReports, clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
 import type { Provider } from './signin'
 
 const LEGACY_SLUG: Record<string, string> = {
@@ -86,7 +92,7 @@ async function rateLimit(env: Env, req: Request, bucket: string, limit: number, 
     await env.PORTRAIT_KV.put(key, String(count + 1), { expirationTtl: windowSec })
     return true
   } catch {
-    return true
+    return !bucket.startsWith("pro:")
   }
 }
 
@@ -103,8 +109,10 @@ type AnalyzeCore = {
   coverage: string
   lat: number
   lon: number
+  locality: string
   placeName: string
   verify: Awaited<ReturnType<typeof verifyArea>>
+  fallback?: boolean
   freshness: Freshness
 }
 
@@ -115,8 +123,10 @@ async function analyzeCore(
   opts: { refresh?: boolean; radius?: number; maxRequests?: number; warmOnly?: boolean } = {},
 ): Promise<AnalyzeCore> {
   const key = snapshotKey(bbox)
-  const prev = await readSnapshot(env, key)
-  const ttlMin = Number(env.SNAPSHOT_TTL_DAYS || '30') * 24 * 60
+  const middle = { lat: (bbox.south + bbox.north) / 2, lon: (bbox.west + bbox.east) / 2 }
+  const location=reversePlace(env,middle.lat,middle.lon).catch(()=>null)
+  const stored = await readSnapshot(env, key, bbox)
+  const prev = stored?.source === 'osm' || (env as Env & { DEMO_ANALYSIS?: string }).DEMO_ANALYSIS === 'true' ? stored : null
   const fresh = prev && Date.now() - prev.as_of < FRESH_TTL_MIN * 60000 && !opts.refresh
 
   let places: NormalizedPlace[] = []
@@ -126,7 +136,9 @@ async function analyzeCore(
   let truncated = false
   let coverage = ''
 
-  if (fresh && prev) {
+  async function fromSnapshot(prev:NonNullable<typeof stored>,fallback:boolean):Promise<AnalyzeCore> {
+    const place=await location
+    source = prev.source === "osm" ? "osm" : "apify"
     places = prev.places.map((p) => ({
       id: p.id,
       name: p.name || 'Без названия',
@@ -143,10 +155,11 @@ async function analyzeCore(
       source: (prev.source as NormalizedPlace['source']) || 'apify',
       fetched_at: prev.as_of,
     }))
-    coverage = 'Данные из недавнего слепка (< 20 мин) — без нового запуска скрапера.'
+    coverage = fallback ? 'Сохранённые данные за последние сутки.' : 'Сохранённые данные за последние 20 минут.'
     return {
       places,
       snapshot: prev,
+      fallback,
       diff: diffSnapshots(prev, places),
       source,
       requests: 0,
@@ -154,56 +167,17 @@ async function analyzeCore(
       coverage,
       lat: (bbox.south + bbox.north) / 2,
       lon: (bbox.west + bbox.east) / 2,
+      locality: localityNames(place),
       placeName: prev.city,
-      verify: await verifyArea(env, bbox, places.length),
+      verify: await verifyArea(env, bbox, places.length, {place}),
       freshness: buildFreshness({ asOf: prev.as_of, source, cached: true, ttlMin: FRESH_TTL_MIN, changes: 0 }),
     }
   }
 
+  if(fresh && prev) return fromSnapshot(prev,false)
+
   let apifyInfo: AnalyzeCore['apify'] = undefined
-  let apifyError = ''
-
-  // 1) Apify — основной путь: скрапер карт, те же данные, что видит человек
-  if (apifyConfigured(env)) {
-    try {
-      const res = await fetchApifyPlaces(env, bbox, categories, { refresh: opts.refresh })
-      places = res.places
-      requests = 1
-      source = 'apify'
-      apifyInfo = {
-        run_id: res.run_id,
-        items_raw: res.items_raw,
-        items_used: res.items_used,
-        duration_ms: res.duration_ms,
-        cached: res.cached,
-      }
-      const dup = res.items_rejected ? `, отброшено ${res.items_rejected} вне зоны/без координат` : ''
-      coverage = res.cached
-        ? `Apify (актор ${res.actor_id}), результат из кеша последних 20 минут. Мест: ${res.items_used}.`
-        : `Apify (актор ${res.actor_id}), запуск ${res.run_id}: ${res.items_raw} строк → ${res.items_used} мест${dup}, ${Math.round(res.duration_ms / 1000)} с.`
-    } catch (e) {
-      apifyError = String((e as Error)?.message || e)
-      console.warn('apify failed:', apifyError)
-    }
-  }
-
-  // 2) Google Places — только если явно включён и Apify не дал данных
-  if (!places.length && placesConfigured(env)) {
-    try {
-      const res = await collectPlaces(env, bbox, categories, {
-        radius: opts.radius,
-        maxRequests: opts.maxRequests,
-      })
-      places = res.places
-      requests = res.requests
-      truncated = res.truncated
-      source = 'google'
-      coverage = res.coverage_note
-    } catch (e) {
-      console.warn('places failed:', String(e))
-    }
-  }
-
+  // Public previews and scheduled updates must never start paid actors.
   // 3) Демо-фикстура — только локально
   if (
     !places.length &&
@@ -219,16 +193,22 @@ async function analyzeCore(
   }
   if (!places.length) {
     source = 'osm'
-    places = await fetchOsmPlaces(bbox)
+    try {
+      places = await fetchOsmPlaces(bbox, 1500, env.OVERPASS_URL)
+    } catch (error) {
+      // Never renew stale data or use it for scheduled refreshes.
+      if (!opts.warmOnly && prev?.source==='osm' && prev.places.length && Date.now()-prev.as_of<86400000)
+        return fromSnapshot(prev,true)
+      throw error
+    }
     coverage = `OpenStreetMap (бесплатно). ${places.length} объектов; рейтинги и статусы недоступны — для них нужен ключ Google Places.`
   }
 
-  const middle = { lat: (bbox.south + bbox.north) / 2, lon: (bbox.west + bbox.east) / 2 }
-  const place = await reversePlace(env, middle.lat, middle.lon)
+  const place=await location
   const placeName = place?.name || prev?.city || (demo ? 'Убуд, Бали (демо)' : '')
   const snapKey = key
   const diff = diffSnapshots(prev, places)
-  const verify = await verifyArea(env, bbox, places.length)
+  const verify = await verifyArea(env, bbox, places.length, {place})
 
   const snapshot: Snapshot = {
     version: 2,
@@ -243,10 +223,6 @@ async function analyzeCore(
   }
   if (!opts.warmOnly) await writeSnapshot(env, snapshot)
 
-  if (apifyError && !places.length) {
-    coverage = `Apify не ответил (${apifyError}). Показаны данные OpenStreetMap.`
-  }
-
   return {
     places,
     snapshot: prev,
@@ -259,6 +235,7 @@ async function analyzeCore(
     lat: middle.lat,
     lon: middle.lon,
     placeName,
+    locality: localityNames(place),
     verify,
     freshness: buildFreshness({
       asOf: snapshot.as_of,
@@ -275,6 +252,7 @@ function toOrganizations(places: NormalizedPlace[]) {
     const ui = categoryOf(p)
     return {
       name: p.name,
+      types: p.types,
       amenity: LEGACY_SLUG[ui] || 'другое',
       category: p.category,
       category_ui: ui,
@@ -348,15 +326,21 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
     /* Для круга засчитываем только точки внутри круга: скрапер ищет по
        описанному прямоугольнику, и его углы выходят за пределы выделения.
        Без этого отсечения в круге оказались бы места из-за его края. */
-    const kept = shape.kind === 'circle'
+    const inside = shape.kind === 'circle'
       ? core.places.filter((p) => pointInShape(shape, p.lat, p.lon))
       : core.places
-    const scores = calculateScores(kept, bbox, core.source === 'google')
+    const {places:kept,synced} = core.source==='osm' ? await syncVenues(env,shape,inside) : {places:inside,synced:false}
+    // A provider change does not constitute a real opening or closure.
+    if(synced) {
+      core.diff=diffSnapshots(null,kept)
+      core.coverage='Для сверенных типов заведений показана выборка Google Maps. Остальные объекты взяты из OpenStreetMap.'
+    }
+    const scores = calculateScores(kept, bbox, core.source === 'google',areaKm2)
     const cats = categoriesForPlaces(kept)
     const alerts = buildAlerts(kept, core.diff)
     const gaps = findGaps(cats, scores)
     const brief = buildBrief(core.placeName, scores, cats, core.diff)
-    if (shape.kind === 'circle' && kept.length !== core.places.length) {
+    if (!synced && shape.kind === 'circle' && kept.length !== core.places.length) {
       core.coverage = (core.coverage ? core.coverage + ' ' : '') +
         `Внутри круга ${kept.length} мест из ${core.places.length} найденных по рамке.`
     }
@@ -364,12 +348,14 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
     return json({
       // ---- контракт старого фронта ----
       organizations: toOrganizations(kept),
+      synced, fallback:!!core.fallback,
       scores,
       categories: cats,
       org_text: toOrgText(kept),
       // ---- новые данные ----
       area: {
         name: core.placeName,
+        locality: core.locality,
         lat: core.lat,
         lon: core.lon,
         bbox: bboxToString(bbox),
@@ -384,6 +370,7 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
       gaps,
       brief,
       source: core.source,
+      demo: core.source === "apify" && !core.apify,
       coverage: core.coverage,
       apify: core.apify || null,
       limits: {
@@ -395,97 +382,154 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
         fresh_ttl_min: FRESH_TTL_MIN,
       },
     })
-  } catch (e) {
-    return fail(500, `Анализ не удался: ${String((e as Error)?.message || e)}`)
+  } catch {
+    const center=await reversePlace(env,(bbox.north+bbox.south)/2,(bbox.west+bbox.east)/2)
+    return json({error:'Не удалось загрузить обзор. Попробуйте ещё раз.',locality:localityNames(center)},{status:503})
   }
 }
 
 async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   const status = await planStatus(env, req)
-  const body = (await req.json().catch(() => ({}))) as {
-    bbox?: string
-    categories?: string[]
-    max_results?: number
-    enrich_data?: boolean
+  if (!env.SUPABASE_SERVICE_KEY || !status.user_id)
+    return fail(402, 'Сначала войдите в аккаунт.')
+  if (!env.PORTRAIT_KV) return fail(503, "Для глубокого анализа требуется KV")
+  if (!apifyConfigured(env)) return fail(503, 'Сбор Google Maps пока не подключён')
+  if (!req.headers.get('content-type')?.includes('application/json')) return fail(415, 'Ожидается JSON')
+  const body = await req.json().catch(() => null) as {
+    test?: boolean; resume?:boolean; reopen?:boolean; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
+  } | null
+  if (!body || typeof body.bbox !== 'string') return fail(400, 'Укажите область')
+  const c = body.circle
+  const area = parseArea({bbox: body.bbox, shape: c ? 'circle' : 'bbox',
+    circle: c ? [c.lat,c.lon,c.radius].join(',') : null})
+  if (!area || (area.kind==='circle' && area.radius>1200)) return fail(400,'Выберите радиус до 1200 м')
+  const bbox = shapeBBox(area)
+  const width=(bbox.east-bbox.west)*111.32*Math.max(0.2,Math.cos((bbox.south+bbox.north)*Math.PI/360))
+  if (width>2.41 || (bbox.north-bbox.south)*111.32>2.41 || bbox.west < -180 || bbox.east>180 ||
+      bbox.north>90 || bbox.south < -90 || (area.kind==='bbox' && bboxAreaKm2(bbox)>4.53))
+    return fail(400,'Слишком большая область. Выберите один адрес или уменьшите выделение до 4,53 км² и 2,4 км по каждой стороне.')
+  if(!env.LEDGER) return fail(503,'Учёт расходов не подключён. Платный сбор заблокирован.')
+  const categories = Array.isArray(body.categories) && body.categories.length
+    ? DEFAULT_CATEGORIES.concat(['Авто','Финансы','Услуги','Госучреждения']).filter(k=>body.categories!.includes(k))
+    : DEFAULT_CATEGORIES
+  if (!categories.length) return fail(400,'Выберите категорию')
+  const selection=JSON.stringify([area,categories,body.enrich_data===true])
+  if(req.headers.has('cookie') && req.headers.get('origin')!==new URL(req.url).origin)
+    return fail(403,'Недопустимый источник запроса.')
+  const test=body.test===true
+  if(test && (req.headers.get('origin')!==new URL(req.url).origin || !await canTestReports(env,req,status.user_id)))
+    return fail(403,'Тестовый разбор недоступен для этого аккаунта.')
+  const active=await activeReport(env,status.user_id,selection,test)
+  const polling=!!active || body.resume===true
+  if(!await rateLimit(env,req,(polling?'poll:':'pro:')+status.user_id,polling?360:14,3600))
+    return fail(429,'Лимит запросов исчерпан. Попробуйте позже.')
+  const pending=(run:string,elapsed:number)=>json({status:'RUNNING',run_id:run,elapsed},{status:202,headers:{'cache-control':'no-store'}})
+  if(active && !(active.stage?.startsWith('apify:') && active.stage.length>6)){
+    if(active.elapsed<150) return pending(active.run,active.elapsed)
+    return fail(409,'Предыдущий разбор прервался. Новый сбор не запущен. Обратитесь в поддержку.')
   }
-  const bbox = parseBbox(body.bbox)
-  if (!bbox) return fail(400, 'Bad bbox')
-
-  // Совместимость: старый фронт не присылает токен. Когда начнём продавать —
-  // поставьте PRO_REQUIRE_AUTH=true в wrangler.toml.
-  const requireAuth = (env as Env & { PRO_REQUIRE_AUTH?: string }).PRO_REQUIRE_AUTH === 'true'
-  if (requireAuth && !status.is_pro) return fail(402, 'PRO-анализ доступен после входа и активации тарифа')
-
-  const categories = Array.isArray(body.categories) && body.categories.length ? body.categories : DEFAULT_CATEGORIES
-  const runId = `cf_${hash(bboxToString(bbox) + categories.join(',') + Date.now())}`
-  try {
-    const core = await analyzeCore(env, bbox, categories, { refresh: true, radius: 1200, maxRequests: 12 })
-    const scores = calculateScores(core.places, bbox, core.source === 'google')
-    const cats = categoriesForPlaces(core.places)
-    const payload = {
-      run_id: runId,
-      status: 'SUCCEEDED',
-      detected_city: core.placeName,
-      from_cache: false,
-      counts: { total: core.places.length, categories: cats },
-      data: toOrganizations(core.places),
-      scores,
-      freshness: core.freshness,
-      changes: core.diff,
-      source: core.source,
+  if(body.resume===true && !active){
+    if(test){
+      const previous=await claimTest(env,status.user_id,selection,true)
+      return previous && 'replay' in previous && previous.replay?handleScrapeStatus(env,req,previous.run):fail(409,'Сбор прерван. Повторного запуска не было.')
     }
-    // Старый фронт поллит статус отдельным запросом — отдаём результат из KV
-    await env.PORTRAIT_KV.put(`run:${runId}`, JSON.stringify(payload), { expirationTtl: 3600 }).catch(() => {})
-    return json({ run_id: runId, status: 'SUCCEEDED', detected_city: core.placeName, from_cache: false })
-  } catch (e) {
-    return fail(500, `Парсинг не удался: ${String((e as Error)?.message || e)}`)
+  }
+  const ticket=active ?? (test ? await claimTest(env,status.user_id,selection) : await claim(env,status.user_id,selection,body.reopen===true || body.resume===true))
+  if(ticket && 'error' in ticket) return fail('empty' in ticket ? 402 : 409,ticket.error!)
+  if(!ticket) return fail(409,'Разбор уже запущен или выдача временно недоступна. Новый разбор не списан.')
+  if(ticket.replay) return handleScrapeStatus(env,req,ticket.run)
+  let locked=false
+  let charged:number|null=null
+  let stage='сбор данных Apify'
+  try {
+    const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true,onUsage:usd=>{charged=usd},
+      resume:active?.stage?.slice(6),elapsed:active?.elapsed})
+    if('pending' in res){
+      if(!active) await env.LEDGER.prepare("UPDATE orders SET ai=? WHERE digest=? AND status='running' AND ai IS NULL")
+        .bind('apify:'+res.pending,ticket.key).run()
+      return pending(ticket.run,active?.elapsed??0)
+    }
+    const lock=await env.LEDGER.prepare("UPDATE orders SET ai='building',actor_usd=? WHERE digest=? AND status='running' AND ai IS ?")
+      .bind(res.cached?0:charged,ticket.key,active?.stage??null).run()
+    if(!lock.meta.changes) return pending(ticket.run,active?.elapsed??0)
+    locked=true
+    if(res.cached) charged=0
+    stage='проверка мест в радиусе'
+    const places = res.places.filter(p=>pointInShape(area,p.lat,p.lon))
+    const classified=places.map(p=>{
+      const kind=venueKind(p)
+      return kind?{...p,types:[kind,...p.types]}:p
+    })
+    const data = toOrganizations(classified).map((item,i)=>{
+      return {...item, reviewStats:res.reviewStats[places[i].id]}
+    })
+    const groups=new Map<string,number[]>()
+    for(const p of data){
+      if(p.status==='CLOSED_PERMANENTLY'||!(p.rating>0 && p.rating<=5)) continue
+      const ratings=groups.get(p.category_ui)??[]
+      ratings.push(p.rating)
+      groups.set(p.category_ui,ratings)
+    }
+    const ratingsByCategory=[...groups].map(([category,values])=>({
+      category,count:values.length,average:Math.round(10*values.reduce((sum,v)=>sum+v,0)/values.length)/10
+    })).sort((a,b)=>b.count-a.count)
+    const ratingSection=ratingsByCategory.length?'\n\n## Средние оценки по категориям\n'+ratingsByCategory.map(g=>
+      '- '+g.category+' — ★ '+g.average.toFixed(1).replace('.',',')+' из 5 · мест с оценкой — '+g.count).join('\n')+'\n\n':''
+    const summary = reviewReport(data)
+    const review_count = data.reduce((n,p)=>n+(p.reviewStats?.count||0),0)
+    if(!places.length) throw Error('Empty dataset')
+    stage='подготовка отчёта'
+    const runId = ticket.run
+    const nearby=nearbyReport(env,bbox).catch(()=>'')
+    const ai = await deepReport(env, AI_SYSTEM_RULES+
+      '\nСоставь короткую памятку арендатору: доступные услуги, ограничения выборки и три конкретных вопроса при осмотре. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
+      '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(classified)))
+    const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
+    const report = warning + summary + ratingSection + await nearby + (ai.text ||
+      '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
+      '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
+    const payload = {
+      expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
+      ratingsByCategory,chatFacts:{places:places.length,categories:categoriesForPlaces(classified),ratingsByCategory,reviews:summary},
+      partial:!!res.partial, summary, review_count, source:'apify',
+      freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
+    }
+    stage='сохранение отчёта'
+    await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:CHAT_SECONDS})
+    await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=?,tokens_in=?,tokens_out=? WHERE digest=?")
+      .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ai.input,ai.output,ticket.key).run()
+    if(!res.partial) await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
+    return json(payload)
+  } catch {
+    await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=?,ai=NULL WHERE digest=? AND status='running' AND ai IS ?").bind(charged,ticket.key,locked?'building':active?.stage??null).run()
+    console.warn('Report failed',ticket.run,stage)
+    const problem=stage==='проверка мест в радиусе'?'В выбранном радиусе не получено подходящих мест.':'Не удалось завершить этап «'+stage+'».'
+    return fail(502,problem+(test?' Проверьте запуск в админке.':' Обратитесь в поддержку.')+' Автоматического перезапуска не было.')
   }
 }
 
-async function handleScrapeStatus(env: Env, runId: string): Promise<Response> {
-  const raw = await env.PORTRAIT_KV.get(`run:${runId}`).catch(() => null)
-  if (!raw) return json({ status: 'FAILED', detail: 'run not found or expired' }, { status: 404 })
-  return new Response(raw, { headers: { 'content-type': 'application/json; charset=utf-8' } })
+async function handleScrapeStatus(env: Env, req: Request, runId: string): Promise<Response> {
+  const status = await planStatus(env,req)
+  if (!env.SUPABASE_SERVICE_KEY || !status.user_id) return fail(403,'PRO')
+  const raw = await env.PORTRAIT_KV.get('run:'+status.user_id+':'+runId)
+  if (!raw) return json({ status: 'FAILED', detail: 'Срок хранения отчёта истёк или результат ещё недоступен.' }, { status: 404 })
+  const usage=await env.LEDGER?.prepare('SELECT questions FROM orders WHERE run=?').bind(runId).first<{questions:number}>()
+  return json({...JSON.parse(raw),questions_left:Math.max(0,CHAT_LIMIT-(usage?.questions??CHAT_LIMIT))}, {headers:{'cache-control':'no-store'}})
 }
 
 async function handleChat(env: Env, req: Request): Promise<Response> {
-  const body = (await req.json().catch(() => ({}))) as {
-    question?: string
-    message?: string
-    org_text?: string
-    scores?: Record<string, unknown>
-    history?: { role: string; content: string }[]
-    context_data?: Record<string, unknown>
-    city?: string
-  }
-  const question = String(body.question || body.message || '').slice(0, 600).trim()
-  if (!question) return json({ answer: 'Задайте вопрос.', response: 'Задайте вопрос.' })
-
-  if (!(await rateLimit(env, req, 'chat', 60, 3600))) {
-    const m = 'Слишком много вопросов подряд. Подождите минуту.'
-    return json({ answer: m, response: m }, { status: 429 })
-  }
-
-  const history = (body.history || []).slice(-6)
-  const historyText = history
-    .map((m) => `${m.role === 'user' ? 'Пользователь' : 'Ассистент'}: ${String(m.content || '').slice(0, 500)}`)
-    .join('\n')
-
-  let prompt = `${AI_SYSTEM_RULES}\n\n`
-  if (body.city) prompt += `Город/место: ${body.city}\n`
-  if (body.scores) prompt += `Оценка района: ${JSON.stringify(body.scores).slice(0, 800)}\n`
-  if (body.context_data) prompt += `Контекст: ${JSON.stringify(body.context_data).slice(0, 600)}\n`
-  if (body.org_text) prompt += `Организации:\n${String(body.org_text).slice(0, 2500)}\n`
-  if (historyText) prompt += `История:\n${historyText}\n`
-  prompt += `Вопрос: ${question}\nОтвет (до 180 слов, 3-6 предложений или короткий список):`
-
-  const { text, ok } = await askAI(env, prompt, { maxTokens: 700 })
-  if (ok) return json({ answer: text, response: text, model: 'workers-ai' })
-
-  const answer =
-    'AI сейчас недоступен (лимит или ключ не задан). Данные анализа при этом актуальны — ' +
-    'смотрите метрики, «что изменилось» и идеи для бизнеса в отчёте.'
-  return json({ answer, response: answer, model: 'none' })
+  const body = await req.json().catch(()=>null) as {run_id?:string,question?:string,message?:string}|null
+  if(typeof body?.run_id!=='string' || !/^[a-f0-9-]{36}$/.test(body.run_id))
+    return fail(402,'Чат доступен после платного разбора.')
+  const question=body?.question ?? body?.message
+  const respond=(answer:string)=>json({answer,response:answer})
+  if(!await rateLimit(env,req,'chat',120,3600)) return respond('Лимит вопросов исчерпан. Попробуйте позже.')
+  const intent=typeof question==='string' && topicFor(question.trim())
+  if(!intent) return respond('Обсуждаю только выбранный район. Спросите про шум, транспорт, магазины, парки, школы или просмотр квартиры.')
+  const account=await planStatus(env,req)
+  const reply=await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id))
+  if(!reply) return respond('Проверьте доступ к отчёту. На один разбор доступны 10 вопросов в течение 24 часов.')
+  return json({answer:reply.text,response:reply.text,row:reply.ok || intent.row==='Жители'?intent.row:null,questions_left:reply.left})
 }
 
 async function handleReport(env: Env, req: Request): Promise<Response> {
@@ -506,7 +550,10 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
   if (scores.closed_permanently) prompt += `Закрыто навсегда: ${scores.closed_permanently}\n`
   if (body.changes?.available) prompt += `Изменения: ${body.changes.headline}\n`
 
-  const scraped = body.scraped_data || []
+  const scraped = Array.isArray(body.scraped_data) ? body.scraped_data.filter(Boolean).slice(0,500) : []
+  const reviews = reviewReport(scraped as {reviewStats?:ReturnType<typeof countTopics>}[])
+  const bbox = parseBbox(body.bbox)
+  const nearby = bbox ? nearbyReport(env,bbox) : Promise.resolve('')
   if (scraped.length) {
     prompt += `\n=== ЗАВЕДЕНИЯ ===\n`
     for (const item of scraped.slice(0, 25)) {
@@ -525,12 +572,11 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
     prompt += `\n=== ОРГАНИЗАЦИИ ===\n${String(body.org_text).slice(0, 1800)}\n`
   }
 
-  prompt += `\nНапиши КРАТКО (3-4 предложения на раздел):\n## Характер квартала\n## Куда стоит сходить\n## Куда лучше не ходить\n## Плюсы\n## Минусы\n## О чём говорят жители\n## Идеи для бизнеса\n## Что изменилось\n`
+  prompt += `\nНе выдумывай отзывы, имена людей и названия районов. Напиши КРАТКО (3-4 предложения на раздел):\n## Характер квартала\n## Что есть рядом\n## Что проверить перед арендой\nПропускай разделы без фактов. Не делай выводов по отсутствующим рейтингам.\n`
 
-  const { text, ok } = await askAI(env, prompt, { maxTokens: 1400 })
-  if (ok) return json({ report: text, model: 'workers-ai' })
-
-  const bbox = parseBbox(body.bbox)
+  const { text, ok } = env.DEEPSEEK_API_KEY || env.PUBLIC_AI !== 'true' ? {text:'',ok:false} : await askAI(env, prompt, { maxTokens: 1400 })
+  const context = reviews + await nearby
+  if (ok) return json({ report: context + text, model: 'workers-ai' })
   const fallback = reportFallbackMarkdown(
     String(body.city || 'Район'),
     {
@@ -556,7 +602,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
     scraped as unknown as NormalizedPlace[],
     body.changes || { available: false } as SnapshotDiff,
   )
-  return json({ report: fallback, model: 'template', note: 'AI недоступен — отчёт собран по данным анализа' })
+  return json({ report: context + fallback, model: 'template', note: 'AI недоступен — отчёт собран по данным анализа' })
 }
 
 async function handleDigest(env: Env, url: URL): Promise<Response> {
@@ -610,7 +656,20 @@ export async function handleApi(
 
   // --- health ---
   if (path === '/api/health') {
+    // Check both migrations with a read-only query. Never return records or SQL errors.
+    let schema = false
+    if (env.LEDGER) {
+      try {
+        schema = !!(await env.LEDGER.prepare(
+          'SELECT 1 AS ok FROM limits_config WHERE id=1 AND ' +
+          '(SELECT questions FROM orders LIMIT 0) IS NULL AND (SELECT previews FROM traffic LIMIT 0) IS NULL'
+        ).first())
+      } catch { /* missing migration or unavailable D1 */ }
+    }
     const checks: Record<string, boolean> = {
+      d1: Boolean(env.LEDGER),
+      d1_schema: schema,
+      deepseek: Boolean(env.DEEPSEEK_API_KEY),
       assets: Boolean(env.ASSETS),
       kv: Boolean(env.PORTRAIT_KV),
       apify: apifyConfigured(env),
@@ -618,6 +677,9 @@ export async function handleApi(
       ai: Boolean(env.AI),
     }
     const problems: string[] = []
+    if (!checks.d1) problems.push('Подключите базу D1 под именем LEDGER')
+    else if (!schema) problems.push('Проверьте доступность D1 и обе миграции LEDGER')
+    if (!checks.deepseek) problems.push('DEEPSEEK_API_KEY не задан')
     if (!checks.assets) problems.push('ASSETS не привязан: в дашборде, скорее всего, остался Hello world — задеплойте из папки проекта (npm run cf:deploy)')
     if (!checks.kv) problems.push('PORTRAIT_KV не привязан: вставьте id namespace в wrangler.toml')
     if (!checks.apify) problems.push('APIFY_TOKEN не задан: данные будут без рейтингов и статусов')
@@ -631,7 +693,8 @@ export async function handleApi(
       checks,
       problems,
       apify_configured: checks.apify,
-      apify_actor: env.APIFY_ACTOR_ID || 'fRSgBvgbsRB4o7t30',
+      apify_policy: apifyPolicy(env),
+      apify_actor: env.APIFY_ACTOR_ID || 'nwua9Gu5YrADL7ZDj',
       google_places_configured: placesConfigured(env),
       ai_configured: checks.ai,
       kv: checks.kv,
@@ -677,8 +740,16 @@ export async function handleApi(
       ok: verdict.ok,
       kind: verdict.kind,
       message: verdict.message,
-      snapshot: !!(await readSnapshot(env, snapshotKey(bbox))),
+      snapshot: !!(await readSnapshot(env, snapshotKey(bbox),bbox)),
     })
+  }
+
+  if (path === '/api/areas' && method === 'GET') {
+    const lat=Number(url.searchParams.get('lat')||NaN),lon=Number(url.searchParams.get('lon')||NaN)
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>85||Math.abs(lon)>180)
+      return fail(400,'Проверьте координаты')
+    if(!await rateLimit(env,req,'outlines',60,3600)) return fail(429,'Слишком много запросов')
+    return json({items:await nearbyAreas(env,lat,lon)})
   }
 
   // --- кварталы внутри области ---
@@ -700,8 +771,9 @@ export async function handleApi(
   // --- geocoding ---
   if (path === '/api/search' || path === '/api/geocode/search') {
     const q = (url.searchParams.get('q') || '').trim()
-    if (q.length < 2) return json({ results: [] })
-    const res = await geocodeSearch(env, q)
+    if (q.length < 3 || q.length > 160) return json({ results: [] })
+    if (!await rateLimit(env,req,"search",90,60)) return fail(429,"Подождите минуту")
+    const res = await geocodeSearch(env, q, url)
     return json(res)
   }
   if (path === '/api/geocode/resolve') {
@@ -718,20 +790,33 @@ export async function handleApi(
   }
 
   // --- analysis ---
-  if (path === '/api/analyze' && method === 'POST') return handleAnalyze(env, req, url)
-  if (path === '/api/scrape/start' && method === 'POST') return handleScrapeStart(env, req)
-  if (path.startsWith('/api/scrape/status/')) return handleScrapeStatus(env, path.split('/').pop() || '')
+  if (path === '/api/analyze' && method === 'POST') {
+    const response=await handleAnalyze(env, req, url)
+    if(response.ok) await metric(env,'previews')
+    return response
+  }
+  if (path === '/api/scrape/start' && method === 'POST') {
+    const response=await handleScrapeStart(env,req)
+    if(response.status>=400 && response.status<500) await metric(env,'blocked')
+    return response
+  }
+  if (path.startsWith('/api/scrape/status/')) return handleScrapeStatus(env, req, path.split('/').pop() || '')
 
   // --- AI ---
   if (path === '/api/chat' && method === 'POST') return handleChat(env, req)
-  if (path === '/api/report' && method === 'POST') return handleReport(env, req)
+  if (path === '/api/report' && method === 'POST') {
+    const response=await handleReport(env, req)
+    if(response.ok) await metric(env,'reports')
+    return response
+  }
 
   // --- auth / plans ---
+  if (path === '/api/buyer' && method === 'POST') return buyerReference(env,(await planStatus(env,req)).user_id)
   if (path === '/api/auth/status') return handleStatus(env, req)
   if (path === '/api/auth/session' && method === 'POST') return handleSession(env, req)
   if (path === '/api/auth/trial' && method === 'POST') return handleTrial(env, req)
 
-  // --- вход через Telegram, Яндекс и Mail.ru ---
+  // --- вход через Telegram и Mail.ru ---
   /* Адреса возврата от провайдеров должны существовать, поэтому они отдаются
      здесь, а не уходят в статику: у SPA-фолбэка они вернули бы index.html. */
   if (path === '/api/auth/config') return signinConfig(env, url.origin)
@@ -742,11 +827,9 @@ export async function handleApi(
       headers: { 'set-cookie': clearSessionCookie(), 'cache-control': 'no-store' },
     })
   }
-  if (path === '/api/auth/yandex/start') return startOAuth(env, 'yandex', url.origin)
   if (path === '/api/auth/mailru/start') return startOAuth(env, 'mailru', url.origin)
-  if (path === '/api/auth/yandex/callback') return oauthCallback(env, 'yandex', url)
   if (path === '/api/auth/mailru/callback') return oauthCallback(env, 'mailru', url)
-  if (path === '/api/auth/telegram/callback') return telegramCallback(env, url)
+  if (path === '/api/auth/telegram/callback') return telegramCallback(env, url, req)
 
   // --- watchlist / digest ---
   if (path === '/api/watchlist') return handleWatchlist(env)
@@ -844,7 +927,7 @@ export async function runCron(env: Env): Promise<{ zones: number; errors: number
 /** Опциональная рассылка дайджеста (Resend). Ошибки не ломают крон. */
 function ctxFreeDigestEmail(env: Env, entries: unknown[]): void {
   const apiKey = env.RESEND_API_KEY
-  if (!apiKey) return
+  if (!apiKey || !env.DIGEST_FROM || !env.DIGEST_TO) return
   const text = entries
     .map((e) => {
       const row = e as { city: string; headline: string }
@@ -855,9 +938,9 @@ function ctxFreeDigestEmail(env: Env, entries: unknown[]): void {
     method: 'POST',
     headers: { authorization: `Bearer ${apiKey}`, 'content-type': 'application/json' },
     body: JSON.stringify({
-      from: 'Atlas <digest@portrait.dev>',
-      to: ['tech@tim2030.by'],
-      subject: 'Atlas: что изменилось в наблюдаемых зонах',
+      from: env.DIGEST_FROM,
+      to: [env.DIGEST_TO],
+      subject: 'City Portrait: что изменилось в наблюдаемых зонах',
       text,
     }),
   }).catch(() => {})

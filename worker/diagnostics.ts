@@ -88,7 +88,7 @@ export async function diagnosticsPage(env: Env, url: URL): Promise<Response> {
     title: 'Apify (данные о заведениях)',
     status: apifyOk ? 'ok' : 'warn',
     detail: apifyOk
-      ? `Ключ задан, актор ${esc(env.APIFY_ACTOR_ID || 'fRSgBvgbsRB4o7t30')}.`
+      ? `Ключ задан, актор ${esc(env.APIFY_ACTOR_ID || 'nwua9Gu5YrADL7ZDj')}.`
       : 'Ключ не задан: рейтингов, отзывов и статусов «закрыто навсегда» не будет — останется OpenStreetMap.',
     fix: apifyOk
       ? undefined
@@ -170,7 +170,7 @@ export async function diagnosticsPage(env: Env, url: URL): Promise<Response> {
   const html = `<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Atlas · самодиагностика</title>
+<title>City Portrait · самодиагностика</title>
 <style>
   :root{color-scheme:dark}
   body{margin:0;min-height:100vh;background:#0b0b12;color:#e8e6f0;
@@ -199,7 +199,7 @@ export async function diagnosticsPage(env: Env, url: URL): Promise<Response> {
         background:#191725;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:8px 10px;
         word-break:break-all;margin-top:6px}
 </style></head><body><div class="wrap">
-  <div class="head"><div class="logo">A</div><h1>Atlas · самодиагностика</h1></div>
+  <div class="head"><div class="logo">CP</div><h1>City Portrait · самодиагностика</h1></div>
   <p class="sub">Адрес: ${esc(url.origin)} · версия ${esc(env.APP_VERSION || 'dev')} · ${new Date().toLocaleString('ru-RU')}</p>
   <div class="verdict">${esc(title)}</div>
   ${rows}

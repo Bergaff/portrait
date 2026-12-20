@@ -43,18 +43,9 @@ not_found_handling = "single-page-application"
 enabled = true
 
 # --- Хранилище: снапшоты, история изменений, подписки ---------------------
-# --- KV: раскомментируйте и вставьте НАСТОЯЩИЙ id ---------------
-# Где взять id: дашборд → Workers & Pages → KV → ваш namespace → «ID».
-# Вставить можно прямо на GitHub: откройте этот файл → карандаш (Edit) →
-# замените строку ниже → Commit changes.
-#
-# Пока блок закомментирован, воркер работает, но без снапшотов и «что
-# изменилось» (/diag покажет «KV — ✗»). Деплой при этом не падает — это
-# специально, чтобы заглушка в id не ломала сборку.
-#
-# [[kv_namespaces]]
-# binding = "PORTRAIT_KV"
-# id = "вставьте-id-сюда"
+[[kv_namespaces]]
+binding = "PORTRAIT_KV"
+id = "73aebe967af245819ebad74fa667539c"
 
 # --- Workers AI (бесплатный тир для чата и отчётов) -----------------------
 [ai]
@@ -71,7 +62,7 @@ MAILRU_CLIENT_ID = "019e459104e27d97893914d68e0920e4"
 # CORS: * по умолчанию; в проде лучше список доменов через запятую
 ALLOWED_ORIGINS = "*"
 # true = /api/scrape/start требует PRO (включать вместе с релизом платного тарифа)
-PRO_REQUIRE_AUTH = "false"
+PRO_REQUIRE_AUTH = "true"
 # Сколько дней держим «слепок» местности. 30 дней = политика кеширования Google
 SNAPSHOT_TTL_DAYS = "30"
 # Хранить названия в снапшотах (false = только place_id + статус, строгий ToS)
@@ -81,15 +72,18 @@ AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
 # Необязательный внешний LLM (OpenAI-совместимый), если Workers AI не хватает
 AI_FALLBACK_MODEL = "meta-llama/llama-3.3-70b-instruct"
 
-# --- Apify: основной источник данных (скраперы карт) ----------------------
-# Актор по умолчанию — Yandex Maps Scraper v4 (тот же, что был в проекте).
-# Можно подставить любой другой: APIFY_ACTOR_ID = "compass/google-maps-scraper"
-APIFY_ACTOR_ID = "fRSgBvgbsRB4o7t30"
+# Google Maps Scraper (Compass), only for verified PRO/VIP sessions.
+APIFY_ACTOR_ID = "nwua9Gu5YrADL7ZDj"
 # Сколько мест просить у актора на один анализ (влияет на стоимость запуска)
 APIFY_MAX_PLACES = "120"
 # Сколько секунд максимум ждём синхронно, потом отдаём что есть / кеш
-APIFY_SYNC_WAIT_SEC = "55"
+APIFY_SYNC_WAIT_SEC = "135"
 
 # --- Ночное обновление «наблюдаемых» зон (раз в неделю, вс 22:00 UTC) -----
 [triggers]
 crons = ["0 22 * * SUN"]
+
+[[d1_databases]]
+binding = "LEDGER"
+database_name = "atlas-ledger"
+database_id = "d11edb61-3f45-467d-a4b8-ee31d998a97f"

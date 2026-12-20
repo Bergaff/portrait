@@ -30,6 +30,7 @@ const env = {
 }
 const ctx = { waitUntil() {}, passThroughOnException() {} }
 const base = 'https://atlas.test'
+global.fetch = async () => new Response(null, {status:400})
 const call = (path, init) => worker.fetch(new Request(base + path, init), env, ctx)
 
 const report = []
@@ -39,18 +40,21 @@ const check = (n, ok, x = '') => report.push(`${ok ? 'ok  ' : 'FAIL'} ${n}${x ? 
 let r = await call('/api/auth/config')
 let cfg = await r.json()
 check('конфиг отвечает 200', r.status === 200)
-check('все три провайдера готовы', cfg.telegram.ready && cfg.yandex.ready && cfg.mailru.ready, JSON.stringify(cfg.telegram))
+check('конфигурация без Яндекса', cfg.telegram.ready && !cfg.yandex && cfg.mailru.ready, JSON.stringify(cfg.telegram))
+check('Telegram publishes only bot ID',cfg.telegram.botId==='123456' && !JSON.stringify(cfg).includes(env.TELEGRAM_BOT_TOKEN))
 check('адрес возврата Telegram абсолютный', cfg.telegram.callback === base + '/api/auth/telegram/callback')
 
 // 2) старт OAuth: 302 на провайдера и state в KV
-r = await call('/api/auth/yandex/start')
-const loc = r.headers.get('location') || ''
-check('яндекс: редирект на oauth.yandex.ru', r.status === 302 && loc.startsWith('https://oauth.yandex.ru/authorize?'))
-const state = new URL(loc).searchParams.get('state')
-check('яндекс: state выдан', Boolean(state) && kv.has('oauth:' + state))
+for (const provider of ['vk','yandex']) {
+  for (const action of ['start','callback']) {
+    const disabled = await call('/api/auth/'+provider+'/'+action)
+    check(provider+' '+action+' отключён', disabled.status===404)
+  }
+}
 r = await call('/api/auth/mailru/start')
 check('mail.ru: редирект на oauth.mail.ru', r.status === 302 && (r.headers.get('location') || '').startsWith('https://oauth.mail.ru/login?'))
 
+const state = new URL(r.headers.get("location")).searchParams.get("state")
 // 3) подпись Telegram: собираем как это делает виджет
 const botToken = env.TELEGRAM_BOT_TOKEN
 const fields = { id: '778899', first_name: 'Олексей', username: 'olekksiy', auth_date: String(Math.floor(Date.now() / 1000)) }
@@ -68,7 +72,7 @@ check('аккаунт сохранён в KV', kv.has('acct:telegram_778899'))
 // 4) /api/auth/me узнаёт человека по cookie
 r = await call('/api/auth/me', { headers: { cookie: 'qp_session=' + sessionValue } })
 const me = await r.json()
-check('профиль по cookie', me.signed_in === true && me.name === 'Олексей' && me.provider === 'telegram', JSON.stringify(me).slice(0, 90))
+check('профиль по cookie', me.signed_in === true && me.name === 'Олексей' && me.provider === 'telegram' && me.id === 'telegram_778899', JSON.stringify(me).slice(0, 90))
 
 // 5) статус тарифа читает нашу cookie
 r = await call('/api/auth/status', { method: 'POST', headers: { cookie: 'qp_session=' + sessionValue, 'content-type': 'application/json' }, body: '{}' })
@@ -89,11 +93,11 @@ check('старые данные отклонены', (r.headers.get('location')
 
 // 8) state одноразовый: после первого возврата ключ исчезает, повтор отклоняется
 const before = kv.has('oauth:' + state)
-r = await call('/api/auth/yandex/callback?state=' + state + '&code=abc')
+r = await call('/api/auth/mailru/callback?state=' + state + '&code=abc')
 const after = kv.has('oauth:' + state)
 check('state был выдан и после возврата удалён', before === true && after === false)
 check('повтор с тем же state не пускает', r.status === 302 && (r.headers.get('location') || '').includes('auth_error='), (r.headers.get('location') || String(r.status)))
-const r2 = await call('/api/auth/yandex/callback?state=' + state + '&code=abc')
+const r2 = await call('/api/auth/mailru/callback?state=' + state + '&code=abc')
 check('второй повтор отклонён без 500', r2.status === 302 && (r2.headers.get('location') || '').includes('auth_error='), String(r2.status))
 
 // 9) выход снимает cookie

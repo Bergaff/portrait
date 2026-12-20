@@ -31,6 +31,9 @@ export type UiCategory = (typeof UI_CATEGORIES)[number]
  * Один и тот же справочник — чтобы маркеры и метрики совпадали.
  */
 export const TYPE_TO_CATEGORY: Record<string, UiCategory> = {
+  convenience: 'Шопинг', clothes:'Шопинг', clinic:'Здоровье', fitness_centre:'Спорт',
+  beauty:'Красота', hairdresser:'Красота', kindergarten:'Образование', cinema:'Досуг',
+  nightclub:'Досуг', pub:'Еда', fast_food:'Еда',
   // Еда
   cafe: 'Еда',
   coffee_shop: 'Еда',
@@ -102,9 +105,10 @@ export const TYPE_TO_CATEGORY: Record<string, UiCategory> = {
 
 export function categoryOf(place: { types?: string[]; category?: string }): UiCategory | 'Другое' {
   for (const t of place.types || []) {
-    const c = TYPE_TO_CATEGORY[t]
+    const c = Object.hasOwn(TYPE_TO_CATEGORY,t) ? TYPE_TO_CATEGORY[t] : undefined
     if (c) return c
   }
+  if (/магазин|супермаркет|шопинг|\bstore\b/i.test(place.category||'')) return 'Шопинг'
   return 'Другое'
 }
 
@@ -145,8 +149,8 @@ export function countCategories(places: NormalizedPlace[]): Record<string, numbe
  * Считаем только по «живым» точкам: закрытые навсегда не должны раздувать
  * плотность района.
  */
-export function calculateScores(places: NormalizedPlace[], bbox: BBox, withRatingBonus = true): Scores {
-  const area = Math.max(bboxAreaKm2(bbox), 0.01)
+export function calculateScores(places: NormalizedPlace[], bbox: BBox, withRatingBonus = true, areaKm2 = bboxAreaKm2(bbox)): Scores {
+  const area = Math.max(areaKm2, 0.01)
   const alive = places.filter((p) => p.status !== 'CLOSED_PERMANENTLY')
   const total = Math.max(alive.length, 1)
   const cats = countCategories(alive)
@@ -288,7 +292,7 @@ export function findGaps(cats: Record<string, number>, scores: Scores): Gap[] {
       gaps.push({
         category: e.cat,
         count,
-        verdict: count === 0 ? `нет ни одного объекта — ${e.hint}` : `мало (${count}) — ${e.hint}`,
+        verdict: count === 0 ? `в выборке не найдено — ${e.hint}` : `мало (${count}) — ${e.hint}`,
       })
     }
   }
@@ -333,13 +337,12 @@ export function buildBrief(
   const watchouts: string[] = []
   if (scores.closed_permanently) watchouts.push(`${scores.closed_permanently} точек закрыто навсегда — уже не в счёт.`)
   if (scores.closed_temporarily) watchouts.push(`${scores.closed_temporarily} временно не работают.`)
-  if (scores.density < 15) watchouts.push('Низкая плотность: пешком мало что доступно, нужен транспорт.')
-  if (!city || city === 'area') watchouts.push('Точное название места не определилось — проверьте границы зоны.')
+  if (scores.density < 15) watchouts.push('На карте отмечено мало мест. Проверьте пеший путь до магазина и остановки.')
 
   const gaps = findGaps(cats, scores)
   const recommendation = gaps.length
-    ? `Не хватает: ${gaps.slice(0, 3).map((g) => g.category.toLowerCase()).join(', ')}.`
-    : 'Набор сервисов сбалансирован — ниша ищется в качестве, а не в количестве.'
+    ? `Мало мест в выборке: ${gaps.slice(0, 3).map((g) => g.category.toLowerCase()).join(', ')}.`
+    : 'Проверьте пеший маршрут от дома до нужных мест.'
 
   const diffLine = diff.available ? ` ${diff.headline}` : ''
   return {
@@ -363,25 +366,20 @@ export function reportFallbackMarkdown(
     .filter((p) => p.status === 'OPERATIONAL' && p.rating > 0)
     .sort((a, b) => b.rating - a.rating || b.reviews_count - a.reviews_count)
     .slice(0, 6)
-  const closed = places.filter((p) => p.status !== 'OPERATIONAL' && p.status !== 'UNKNOWN').slice(0, 6)
+  const closed = places.filter((p) => p.status === 'CLOSED_PERMANENTLY' || p.status === 'CLOSED_TEMPORARILY').slice(0, 6)
   const gaps = findGaps(cats, scores)
 
-  let md = `## Характер квартала\n${brief.headline} ${brief.bullets.join(' ')}\n\n`
-  md += `## Что внутри\n`
-  for (const [k, v] of Object.entries(cats).slice(0, 8)) md += `- ${k}: ${v}\n`
-  md += `\n## Куда стоит сходить\n`
-  if (topRated.length) for (const p of topRated) md += `- **${p.name}** ★${p.rating || '—'} (${p.reviews_count} отзывов)\n`
-  else md += '- Пока нет мест с рейтингом в этой зоне\n'
-  md += `\n## Куда лучше не ходить\n`
-  if (closed.length) for (const p of closed) md += `- ${p.name} — ${p.status === 'CLOSED_PERMANENTLY' ? 'закрыто навсегда' : 'временно закрыто'}\n`
-  else md += '- Явных проблемных точек не найдено\n'
-  md += `\n## Плюсы\n`
-  for (const b of brief.bullets.slice(0, 2)) md += `- ${b}\n`
-  md += `\n## Минусы\n`
-  for (const w of brief.watchouts.length ? brief.watchouts : ['Существенных минусов не выявлено']) md += `- ${w}\n`
-  md += `\n## Идеи для бизнеса\n`
-  for (const g of gaps.length ? gaps : [{ category: 'Качество', verdict: 'ставка на качество и специализацию, а не на новую точку' }])
-    md += `- ${g.category}: ${g.verdict}\n`
-  md += `\n## Что изменилось\n${brief.bullets.find((b) => b.includes('слеп')) || 'Первый слепок зоны — дальше покажем динамику'}\n`
+  let md = `## ${city || 'Район'}\n${brief.bullets[0]}\n`
+  if (Object.keys(cats).length) md += '\n## Что есть рядом\n'
+  for (const [k,v] of Object.entries(cats).slice(0,8)) md += `- ${k} — ${v}\n`
+  if (topRated.length) md += '\n## Места с рейтингом\n'
+  for (const p of topRated) md += `- **${p.name}** ★${p.rating} (${p.reviews_count} отзывов)\n`
+  if (closed.length) md += '\n## Закрытые места\n'
+  for (const p of closed) md += `- ${p.name} — ${p.status === 'CLOSED_PERMANENTLY' ? 'закрыто навсегда' : 'временно закрыто'}\n`
+  if (brief.watchouts.length) md += '\n## На что обратить внимание\n'
+  for (const w of brief.watchouts) md += `- ${w}\n`
+  if (gaps.length) md += '\n## Чего может не хватать рядом\n'
+  for (const g of gaps) md += `- ${g.category}: ${g.verdict}\n`
+  if (diff.available && diff.headline) md += `\n## Что изменилось\n${diff.headline}\n`
   return md
 }
