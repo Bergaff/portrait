@@ -63,7 +63,7 @@ global.fetch = async (target,init) => {
       {id:3,type:'node',lat:52.202,lon:21,tags:{name:'Apotheke',amenity:'pharmacy'}},
       {id:4,type:'node',lat:52.209,lon:21,tags:{name:'Outside',amenity:'cafe'}}]})
   }
-  if (url.includes('/acts/nwua9Gu5YrADL7ZDj/runs?maxTotalChargeUsd=1')) {
+  if (url.includes('/acts/nwua9Gu5YrADL7ZDj/runs?maxTotalChargeUsd=')) {
     const input = JSON.parse(init.body)
     assert.equal(input.maxReviews,3)
     assert.equal(input.customGeolocation.type,'Polygon')
@@ -72,7 +72,7 @@ global.fetch = async (target,init) => {
   }
   if (url.includes('/datasets/dataset/items')) return Response.json([21,21.011].map(lng=>({
     location:{lat:52.205,lng},title:'Cafe',categoryName:'Кафе',placeId:String(lng),
-    totalScore:4.7,reviews:[{text:'Шум, шум. PrivateText',name:'Private',reviewerPhotoUrl:'private.jpg'}]
+    totalScore:4.7,reviews:[{text:'Trudno zaparkować. Шум, шум. PrivateText',name:'Private',reviewerPhotoUrl:'private.jpg'}]
   })))
   return new Response(null,{status:404})
 }
@@ -147,12 +147,23 @@ assert.equal((await post('scrape/start',{...area,circle:null,bbox:'55.3,36.8,56.
 assert.equal((await post('scrape/start',{...area,circle:{lat:55.75,lon:37.62,radius:1201}},token)).status,400)
 assert.equal((await post('scrape/start',{...area,reopen:true},token)).status,409)
 assert.equal(await balance(),1)
+assert.equal((await admin({...config,apifyCents:79})).status,200)
+assert.equal((await post('scrape/start',{...area,maxTotalChargeUsd:0.1},token)).status,429)
+assert.equal(requests.filter(x=>x.includes('/acts/')).length,0)
+assert.equal(await balance(),1)
+assert.equal((await admin({...config,apifyCents:null})).status,200)
 const both=await Promise.all([post('scrape/start',area,token),post('scrape/start',area,token)])
 const pro=await both.find(r=>r.status===200).json()
 assert(pro.report.includes('Памятка'))
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
 assert.equal(pro.status,'SUCCEEDED',JSON.stringify(pro))
 assert.equal(pro.data.length,1)
+assert(pro.infrastructure.some(p=>p.types.includes('bus_stop')))
+assert.equal(pro.scores.total_places,pro.data.length+pro.infrastructure.length)
+assert.equal(pro.scores.avg_rating,4.7)
+assert.equal(pro.scores.area_km2,2.011)
+assert.doesNotMatch(pro.report,/мест с оценкой|В выборке для проверки рейтингов/)
+assert(!pro.infrastructure.some(p=>p.name==='Outside'))
 assert.equal(pro.data[0].rating,4.7)
 assert.equal(pro.review_count,1)
 assert(pro.summary && !JSON.stringify(pro).includes('Private'))
@@ -167,6 +178,8 @@ const stats=await (await worker.fetch(new Request('https://atlas.test/api/admin'
 assert.equal(stats.days[0].done,1)
 assert.equal(stats.days[0].sales,2)
 assert.equal(stats.days[0].tin,160)
+assert.equal(stats.spend.reserved,80)
+assert.equal(stats.recent.find(r=>r.status==='done').reserved,80)
 assert(!JSON.stringify(stats).includes(buyer))
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
@@ -198,6 +211,8 @@ for(const ai of [env.AI,undefined]){
   env.AI=ai
   const report = await (await post('report',{bbox:area.bbox,scraped_data:pro.data,scores:{overall:60}})).json()
   assert.match(report.report,/Шум и музыка/)
+  assert.match(report.report,/трудно найти свободное место/)
+  assert.doesNotMatch(report.report,/Trudno zaparkować/)
   assert.match(report.report,/Солнце.*восточные окна.*равноденствия.*зимнего/)
   assert.doesNotMatch(report.report,/Отзывов с текстом|ключевым словам|До трёх/)
   assert.match(report.report,/Районы — Mokotów/)
@@ -329,6 +344,8 @@ global.fetch=async()=>new Response(null,{status:503})
 const outage=await people('какой здесь контингент')
 assert.match(outage.answer,/не списан/)
 assert.equal(outage.questions_left,10)
+const statusAI=await (await tgCall('admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}})).json()
+assert.equal(statusAI.aiStatus.find(x=>x.channel==='chat').code,'503')
 global.fetch=previousAI
 const testChat=await tgCall('chat',{method:'POST',headers:{origin,cookie,'content-type':'application/json'},body:JSON.stringify({run_id:first.run_id,question:'какой здесь конитнгент'})})
 const testReply=await testChat.json(); assert.equal(testReply.row,'Жители'); assert.equal(testReply.answer,'Памятка'); assert.equal(testReply.questions_left,9)
@@ -346,7 +363,7 @@ env.APIFY_SYNC_WAIT_SEC='55'
 global.fetch=async (target,init)=>{
   const url=String(target)
   if(url.includes('/acts/')){
-    assert(url.includes('maxTotalChargeUsd=1&timeout=75'))
+    assert(url.includes('maxTotalChargeUsd=1&timeout=135&restartOnError=false'))
     starts++
     return Response.json({data:{id:'slow',status:'RUNNING',defaultDatasetId:'dataset'}})
   }
@@ -395,7 +412,7 @@ global.fetch=async (target,init)=>{
  if(url.includes('/acts/')){
    cityStarts++
    const input=JSON.parse(init.body)
-   assert(input.maxCrawledPlacesPerSearch*input.searchStringsArray.length<=60)
+   assert(input.maxCrawledPlacesPerSearch*input.searchStringsArray.length<=90)
    const id=input.customGeolocation.coordinates[0][0][0]>14?'Prague':'Dresden'
    return Response.json({data:{id,status:'RUNNING'}})
  }
@@ -426,7 +443,41 @@ assert.equal(afterTest.revenue,totals.revenue)
 console.log('Signed Telegram tests, origin, role revocation, idempotency, spending and revenue OK')
 const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
 const diagnostic=await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()
-assert.deepEqual(diagnostic.apify_policy,{actor_timeout_sec:75,wait_sec:90,max_charge_usd:1,partial_results:true,max_places:60,resumable:true})
+assert.deepEqual(diagnostic.apify_policy.limits.map(p=>[p.radius_m,p.max_places,p.max_charge_usd,p.actor_timeout_sec,p.wait_sec]),
+ [[400,50,0.5,75,90],[800,90,0.8,105,120],[1200,120,1,135,150]])
+assert.equal((await admin({...config,daily:100,apifyCents:50})).status,200)
+db.exec("UPDATE orders SET started=datetime('now','-2 days') WHERE started IS NOT NULL; UPDATE apify_holds SET day=date('now','-2 days')")
+for(const k of store.keys()) if(k.startsWith('rl:pro:')) store.delete(k)
+const attempts=[]
+global.fetch=async (target,init)=>{
+ const url=String(target)
+ if(url.includes('/acts/')){
+   attempts.push([new URL(url).searchParams,JSON.parse(init.body)])
+   return Response.json({data:{id:'budget',status:'RUNNING'}})
+ }
+ return beforePartial(target,init)
+}
+const race=await Promise.all([testRun(400),testRun(390)])
+assert.deepEqual(race.map(r=>r.status).sort(),[202,429])
+assert.equal(attempts.length,1)
+assert.equal(db.prepare("SELECT sum(cents) n FROM apify_holds WHERE day=date('now')").get().n,50)
+assert.equal((await admin({...config,daily:100,apifyCents:230})).status,200)
+assert.equal((await testRun(795)).status,202)
+assert.equal((await testRun(1200)).status,202)
+for(const [i,[cost,seconds,places]] of [[0.5,75,50],[0.8,105,90],[1,135,120]].entries()){
+  const [q,input]=attempts[i]
+  assert.equal(+q.get('maxTotalChargeUsd'),cost)
+  assert.equal(+q.get('timeout'),seconds)
+  assert.equal(q.get('restartOnError'),'false')
+  assert.equal(input.maxCrawledPlacesPerSearch,Math.floor(places/input.searchStringsArray.length))
+  assert.equal(input.maxReviews,3)
+}
+assert.equal((await testRun(399)).status,429)
+assert.equal((await admin({...config,daily:100,apifyCents:300})).status,200)
+db.exec("UPDATE orders SET actor_usd=1.05 WHERE run IN (SELECT run FROM apify_holds WHERE day=date('now'))")
+assert.equal((await testRun(399)).status,429)
+assert.equal(attempts.length,3)
+console.log('Radius caps, lost-response holds, daily budget race and overrun stop OK')
 assert.equal((await health()).d1_schema,true)
 db.exec('ALTER TABLE orders RENAME COLUMN questions TO unavailable')
 assert.equal((await health()).d1_schema,false)

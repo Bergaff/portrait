@@ -6,18 +6,20 @@ import {mapFeatures} from './osm'
 
 // Mentions are not complaints. A positive or negated mention counts equally.
 const topics = [
-  ['Шум и музыка', /шум|громк|музык|noise|noisy|loud|music|hałas|głośn|lärm|bruit|ruido|gürültü|шулы/iu, 'Послушайте улицу вечером с открытым окном.'],
-  ['Парковка', /парков|стоянк|parking|parkplatz|aparcamiento|otopark/iu, 'Проверьте свободные места и тарифы после 19 часов.'],
-  ['Транспорт', /трамва|автобус|метро|остановк|tram|metro|bus stop|subway|przystan|haltestelle|otobüs/iu, 'Пройдите до остановки и уточните время последнего рейса.'],
-  ['Запахи', /запах|пахнет|воня|smell|odou?r|zapach|geruch|odeur|koku/iu, 'Посмотрите, где расположены вытяжки и окна спальни.'],
-  ['Стройка и ремонт', /стройк|строительств|ремонт|construction|renovation|budow|baustelle|inşaat/iu, 'Спросите о сроках и графике работ поблизости.'],
-  ['Зелёные зоны', /сквер|зелени|зелёный|greenery|zieleni|\bpark\b|\bgarden\b/iu, 'Проверьте путь к ближайшему месту для прогулок.'],
+  ['Шум и музыка', /шум|громк|музык|noise|noisy|loud|music|hałas|głośn|lärm|bruit|ruido|gürültü|шулы/iu, 'На просмотре попросите минуту тишины и откройте окно в спальне. Если рядом есть бары, вернитесь к дому в пятницу после десяти, когда гости выходят на улицу.'],
+  ['Парковка', /парков|стоянк|parking|parkplatz|aparcamiento|otopark|zaparkowa/iu, 'Если вы за рулём, попробуйте припарковаться у подъезда в то время, когда обычно возвращаетесь с работы. Спросите у хозяина, входит ли место во дворе в аренду и нужен ли пропуск.'],
+  ['Транспорт', /трамва|автобус|метро|остановк|tram|metro|bus stop|subway|przystan|haltestelle|otobüs/iu, 'По дороге на просмотр засеките, сколько займёт путь от остановки до подъезда с учётом светофоров. Если часто возвращаетесь поздно, посмотрите, когда уходит последний рейс.'],
+  ['Запахи', /запах|пахнет|воня|smell|odou?r|zapach|geruch|odeur|koku/iu, 'Загляните во двор со стороны спальни. Если под окнами вытяжка кафе, лучше открыть окно во время обеда, когда кухня работает в полную силу.'],
+  ['Стройка и ремонт', /стройк|строительств|ремонт|construction|renovation|budow|baustelle|inşaat/iu, 'Если вы работаете из дома, зайдите в квартиру ещё и в будний день до обеда. Так будет проще понять, слышны ли работы за закрытыми окнами.'],
+  ['Зелёные зоны', /сквер|зелени|зелёный|greenery|zieleni|\bpark\b|\bgarden\b/iu, 'Попробуйте дойти до зелёной зоны от подъезда. Вход в парк может оказаться на другой стороне квартала.'],
 ] as const
 
 export function countTopics(reviews:unknown[]) {
   const texts = reviews.slice(0,3).map(r=>(r as {text?:unknown})?.text)
     .filter((t):t is string=>typeof t==='string' && !!t.trim())
-  return {count:texts.length, hits:topics.map(([,pattern])=>texts.filter(t=>pattern.test(t)).length)}
+  // Keep only the signal, never the text or the reviewer's identity.
+  const parkingTrouble=texts.some(t=>/(?:^|[.!?]\s*)(?:trudno (?:tu )?zaparkować|brak miejsc parkingowych|ciężko (?:tu )?zaparkować|schwer einen parkplatz zu finden|hard to (?:find )?park(?:ing)?|no parking spaces|трудно (?:найти парковку|припарковаться)|негде (?:припарковаться|поставить машину)|нет мест на парковке)(?=[\s.,!]|$)/iu.test(t.trim()))
+  return {count:texts.length,parkingTrouble, hits:topics.map(([,pattern])=>texts.filter(t=>pattern.test(t)).length)}
 }
 type Counts = ReturnType<typeof countTopics>
 export function reviewReport(items: {reviewStats?:Counts}[]) {
@@ -28,8 +30,12 @@ export function reviewReport(items: {reviewStats?:Counts}[]) {
     label,tip,sites:rows.filter(r=>r.hits[i]>0).length,count:rows.reduce((a,r)=>a+r.hits[i],0)
   })).filter(t=>t.count).sort((a,b)=>b.count-a.count).slice(0,3)
   if (!findings.length) return ''
-  return '## Что отмечают посетители рядом\n'+findings.map(t=>
-    '- **'+t.label+'.** '+(t.sites>1?'Эта тема встречается в отзывах о нескольких местах. ':t.count>1?'Тему несколько раз упомянули в отзывах об одном месте. ':'')+t.tip).join('\n')+'\n\n'
+  return '## Что отмечают посетители рядом\n'+findings.map(t=>{
+    if(t.label==='Парковка' && rows.some(r=>r.parkingTrouble===true))
+      return '- **Парковка.** В отзывах о заведениях рядом есть жалобы на то, что трудно найти свободное место. Уточните, есть ли у жильцов свой въезд во двор и закреплено ли за квартирой место.'
+    const repeated=t.sites>1?'Об этом пишут посетители разных заведений поблизости. ':t.count>1?'В отзывах об одном из соседних заведений эту тему поднимают не раз. ':''
+    return '- **'+t.label+'.** '+repeated+t.tip
+  }).join('\n')+'\n\n'
 }
 
 // Approximate local solar noon at solstices and equinoxes, independent of clock time.
@@ -45,12 +51,12 @@ export function sunParagraph(b:BBox) {
     const minutes=Math.round(1440*Math.acos(Math.max(-1,Math.min(1,cosine)))/Math.PI)
     return Math.floor(minutes/60)+' ч'+(minutes%60?' '+minutes%60+' мин':'')
   }
-  const duration=' От восхода до заката в день летнего солнцестояния проходит около '+day(23.44)+', зимой в самый короткий день — '+day(-23.44)+', в дни равноденствия — '+day(0)+'.'
+  const summer=day(23.44), winter=day(-23.44)
   const seasons=lat>=66.56
-    ? 'Вблизи летнего солнцестояния возможен полярный день, а зимой солнце может не подняться над горизонтом. В полдень в дни равноденствия его высота около '+mid+'°.'
-    : 'В полдень вблизи летнего солнцестояния солнце поднимается примерно на '+peak+'° над горизонтом, весной и осенью в дни равноденствия — на '+mid+'°, вблизи зимнего солнцестояния — на '+low+'°.'
-  const daylight=lat>=66.56?'В дни равноденствия утренний свет приходит с востока, вечерний — с запада.':'Утром прямой свет чаще попадает в восточные окна, вечером — в западные.'
-  return '**Солнце.** '+daylight+' '+seasons+duration+' На просмотре проверьте, не закрывают ли свет соседние дома и деревья.\n\n'
+    ? 'В день летнего солнцестояния светло около '+summer+', а в день зимнего — '+winter+'. В равноденствие день длится около '+day(0)+', высота солнца в полдень — '+mid+'°.'
+    : 'В самый длинный день года здесь светло около '+summer+', в самый короткий — '+winter+', а в дни равноденствия весной и осенью — '+day(0)+'. В полдень у летнего солнцестояния солнце поднимается на '+peak+'°, в равноденствие — на '+mid+'°, у зимнего солнцестояния — всего на '+low+'°.'
+  const tip=lat>30?' Если напротив стоит другой дом, зимой он может закрывать свет даже в середине дня.':' Обратите внимание, затеняют ли окна соседние дома и деревья.'
+  return '**Солнце.** Для утреннего света выбирайте восточные окна, для вечернего — западные. '+seasons+tip+'\n\n'
 }
 
 type Feature = {lat?:number;lon?:number;center?:{lat:number;lon:number};tags?:Record<string,string>}
@@ -60,7 +66,9 @@ export async function nearbyReport(env:Env,b:BBox,shape:AreaShape={kind:'bbox',b
   const [place,nearby,character]=await Promise.all([location,nearbyNames(env,lat,lon),
     location.then(p=>p?.name?hoodmaps(env,p.name,shape,lat,lon):'')])
   const locality=localityNames(place)
-  const here=locality ? 'У выбранного дома — '+locality+' (по ближайшему адресу).\n' : ''
+  const here=place?.district && place?.quarter
+    ? 'Ближайший адрес относится к району '+place.district+'. На карте эта часть района обозначена как '+place.quarter+'.\n'
+    : locality?'Ближайший к дому адрес находится в районе '+locality+'.\n':''
   if(!here && !nearby) return character
   return '## Районы и жилые комплексы рядом\n'+here+nearby+'\n'+character
 }

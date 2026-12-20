@@ -16,6 +16,7 @@
 <p id="detail"></p>
 <section><h2>DeepSeek · 30 дней</h2>
 <div id="usage"></div>
+<div id="ai-status"></div>
 <small>Токены отчёта и чата по дате запуска разбора, включая тесты. Учитываются данные usage от DeepSeek, в том числе для пустых ответов. Оценка по ставкам Flash за миллион токенов — $0,30 за вход и $1,20 за выход. Фактическая сумма зависит от кеша и тарифа.</small>
 </section>
 <div class="split">
@@ -23,6 +24,10 @@
 <form id="settings">
 <label>Режим запуска <select id="enabled"><option value="0">Продажи выключены · доступ администратора</option><option value="2">Только тесты Telegram</option><option value="1">Продажи и тесты</option></select></label>
 <label>Общий лимит в сутки (включая до 7 разборов администратора UTC) <input id="daily" type="number" min="1" max="100" required></label>
+<label>Бюджет Apify в сутки, $ <input id="apify-cap" type="number" min="0" max="100" step="0.01" placeholder="Авто"></label>
+<small>Пустое поле — $1 на каждый разрешённый запуск. Ноль останавливает новые платные запросы к Apify, включая тестовые. До 00:00 UTC резервируем весь лимит запуска даже при сбое.</small>
+<p id="apify-today"></p>
+<small>400 м · до 50 мест · $0,50 · 75 с<br>800 м · до 90 мест · $0,80 · 105 с<br>1200 м · до 120 мест · $1,00 · 135 с</small>
 <label>Комиссия за оплату, $ <input id="fee" type="number" step=".01" min="0" required></label>
 <label>Прочие расходы на один анализ, $ <input id="other" type="number" step=".01" min="0" required></label>
 <p>Комиссия учитывается один раз за пакет. На каждый анализ резерв на Apify $1 и DeepSeek $0,10. В прочие расходы включите привлечение, налоги, бесплатные проверки, хостинг и возвраты.</p>
@@ -103,7 +108,8 @@ function calculate(){
  el('margin').textContent=usd(left)+' · '+(100*left/plan.price).toFixed(1)+'% остатка'
  el('margin').style.color=left<plan.target?'#ff9b88':''
  el('save').disabled=cents('fee')+cents('other')>stats.maxCosts
- el('limit').textContent='Минимум '+usd(plan.target)+'. Дневной резерв API до '+usd(el('daily').value*(stats.actor+stats.ai))+'.'
+ const apify=Math.min(el('daily').value*stats.actor,el('apify-cap').value===''?Infinity:cents('apify-cap'))
+ el('limit').textContent='Минимум '+usd(plan.target)+'. Дневной резерв API до '+usd(apify+el('daily').value*stats.ai)+'.'
  el('budget').replaceChildren(...parts.concat(left).map((v,i)=>{
   const bar=document.createElement('i');bar.style.flex=Math.max(0,v);bar.style.backgroundColor=['#ce865e','#e9c398','#a58c77','#716258','#a6c89e'][i];return bar
  }))
@@ -123,16 +129,25 @@ async function refresh(){
  el('detail').textContent='Покупок — '+sum('sales')+'. Тестовых запусков — '+sum('tests')+'. Резерв API по продажам — '+usd(reserve)+'. Это расчёт, не списание. Известные расходы Apify на тесты — $'+sum('test_usd').toFixed(4)+'. Запусков без суммы — '+sum('unknown_costs')+'. Сегодня использовано '+(days[0].attempts||0)+' из '+c.daily+'.'
  el('health').textContent=(c.enabled===2?'Только тесты Telegram':c.enabled?'Выдача включена':'Продажи выключены · администратор Telegram сохраняет доступ')+' · '+(stats.ready?'Ключи сбора заданы':'Проверьте привязки')+' · '+(stats.deepseek?'Ключ DeepSeek задан':'Шаблон без DeepSeek')
  el('issue').disabled=c.enabled!==1||!stats.ready
+ const spend=stats.spend
+ el('apify-cap').value=spend?.configured==null?'':(spend.configured/100).toFixed(2)
+ el('apify-today').textContent=spend?'Сегодня зарезервировано '+usd(spend.reserved)+' из '+usd(spend.cap)+'. '+(spend.stopped?'Лимит запуска превышен. Новые сборы заблокированы.':'Доступно '+usd(Math.max(0,spend.cap-spend.reserved))+'.'):''
  el('daily').value=c.daily;el('enabled').value=c.enabled
  for(const k of ['fee','other']) el(k).value=(c[k]/100).toFixed(2)
  calculate()
+ const reasons={ok:'Ответ получен',missing:'Не задан ключ',401:'Проверьте ключ DeepSeek',402:'Недостаточно средств на балансе DeepSeek',403:'Доступ запрещён',400:'Ошибка параметров запроса',422:'Проверьте модель и параметры',429:'Превышен лимит запросов',503:'Сервис перегружен',timeout:'Нет ответа за 25 секунд',filtered:'Ответ отклонён фильтром',empty:'Пустой ответ',network:'Ошибка сети или формата ответа'}
+ el('ai-status').replaceChildren(...(stats.aiStatus||[]).map(row=>{
+   const line=document.createElement('p')
+   line.textContent=(row.channel==='chat'?'Чат':'Отчёт')+' · '+row.updated+' UTC · '+(reasons[row.code]||'Ошибка сервиса')+(/^\d+$/.test(row.code)?' (HTTP '+row.code+')':'')
+   return line
+ }))
  const usageHead=['Вход','Выход','Всего токенов','DeepSeek $ ≈']
  const usage=({tin=0,tout=0})=>[tin,tout,tin+tout,tin+tout?((tin*0.30+tout*1.20)/1e6).toFixed(6):'—']
  table('usage',usageHead,[usage({tin:sum('tin'),tout:sum('tout')})])
  table('days',['Дата','Обзоры','Базовые отчёты','Покупки','Запуски','Готово','Сбои','Блокировки','Кеш','Места','Отзывы','ИИ-отчёты','Вопросы',...usageHead,'Apify $','Известно сумм'],
  days.map(d=>[d.day,d.previews,d.reports,d.sales,d.attempts,d.done,d.failed,d.blocked,d.hits,d.places,d.reviews,d.ai,d.questions,...usage(d),d.known?d.actual.toFixed(4):'—',d.known]))
  const labels={ready:'Выдан',running:'Начат',failed:'Сбой',done:'Готов'}
- table('recent',['Операция','Выдан','Запуск','Статус','Места','Отзывы','Apify $',...usageHead,'Текст'],recent.map(r=>[r.ref,r.issued,r.started||'—',labels[r.status],r.places,r.reviews,r.cached?'Кеш':actorCost(r),...usage(r),r.ai||'—']))
+ table('recent',['Операция','Выдан','Запуск','Статус','Места','Отзывы','Резерв $','Apify $',...usageHead,'Текст'],recent.map(r=>[r.ref,r.issued,r.started||'—',labels[r.status],r.places,r.reviews,r.reserved?usd(r.reserved):'—',r.cached?'Кеш':actorCost(r),...usage(r),r.ai||'—']))
  el('login').hidden=true;el('panel').hidden=false
 }
 function bind(id,event,fn){
@@ -151,7 +166,7 @@ refresh().catch(err=>{if(err.message!=='Войдите в админку') el('n
 el('settings').oninput=calculate
 el('plan').onchange=()=>{el('paid').checked=false;calculate()}
 bind('settings','submit',async()=>{
- await request({action:'config',enabled:+el('enabled').value,daily:+el('daily').value,fee:cents('fee'),other:cents('other')})
+ await request({action:'config',apifyCents:el('apify-cap').value===''?null:cents('apify-cap'),enabled:+el('enabled').value,daily:+el('daily').value,fee:cents('fee'),other:cents('other')})
  await refresh();el('notice').textContent='Лимиты сохранены'
 })
 el('buyer').oninput=()=>{el('verified').textContent='';el('paid').checked=false}

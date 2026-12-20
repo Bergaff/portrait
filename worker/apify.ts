@@ -1,14 +1,19 @@
-import { APIFY_CENTS } from "./budget"
+import {APIFY_CENTS} from './budget'
+import {type AreaShape,shapeBBox} from './area'
 import { countTopics } from './rental-report'
 // Google Maps Scraper via Apify. Public previews never call this module.
 import type { Env } from './env'
-import { type BBox, bboxAreaKm2 } from './geo'
+import { type BBox } from './geo'
 import type { NormalizedPlace } from './places'
 
 const DEFAULT_ACTOR = 'nwua9Gu5YrADL7ZDj'
 const RUN_TTL_SEC = 900 // результат запуска живёт 15 минут
 
-const ACTOR_TIMEOUT = 75
+const tiers=[
+  {radius:400,places:50,cents:50,seconds:75},
+  {radius:800,places:90,cents:80,seconds:105},
+  {radius:1200,places:120,cents:100,seconds:135},
+] as const
 
 /** Карта наших категорий в поисковые запросы актора. */
 export const CATEGORY_QUERIES: Record<string, string[]> = {
@@ -33,24 +38,21 @@ function actorId(env: Env): string {
   return (env.APIFY_ACTOR_ID || DEFAULT_ACTOR).trim()
 }
 
-function syncWaitSec(env: Env): number {
-  // The legacy 55s setting must never kill a run before its own deadline.
-  const n = Number(env.APIFY_SYNC_WAIT_SEC)
-  return Math.min(150,Math.max(ACTOR_TIMEOUT+15,Number.isFinite(n)?n:0))
+function policy(env:Env,radius:number) {
+  const tier=tiers.find(t=>radius<=t.radius)??tiers[2]
+  const n=Number(env.APIFY_MAX_PLACES || 120)
+  const wait=Number(env.APIFY_SYNC_WAIT_SEC)
+  return {...tier,places:Math.min(tier.places,Number.isInteger(n)&&n>0?n:50),
+    cents:Math.min(APIFY_CENTS,tier.cents),
+    wait:Math.min(150,Math.max(tier.seconds+15,Number.isFinite(wait)?wait:0))}
 }
-
+type Policy=ReturnType<typeof policy>
 export function apifyPolicy(env:Env) {
-  return {
-    actor_timeout_sec:ACTOR_TIMEOUT,
-    wait_sec:syncWaitSec(env),
-    max_charge_usd:APIFY_CENTS/100,
-    partial_results:true, max_places:maxPlaces(env), resumable:true,
-  }
-}
-
-function maxPlaces(env: Env): number {
-  const n = Number(env.APIFY_MAX_PLACES || '60')
-  return Math.min(Math.max(Number.isFinite(n) ? n : 60, 10), 60)
+  const limits=tiers.map(t=>{
+    const p=policy(env,t.radius)
+    return {radius_m:p.radius,actor_timeout_sec:p.seconds,wait_sec:p.wait,max_charge_usd:p.cents/100,max_places:p.places}
+  })
+  return {...limits[2],partial_results:true,resumable:true,limits}
 }
 
 /** Ключ-хеш для дедупликации одновременных запросов по одной зоне. */
@@ -67,7 +69,7 @@ function runKey(bbox: BBox, categories: string[]): string {
 async function apifyFetch(env: Env, path: string, init: RequestInit = {}): Promise<Response> {
   const url = `https://api.apify.com/v2${path}`
   return fetch(url, {
-    ...init,
+    ...init,redirect:"error",
     headers: { authorization: `Bearer ${env.APIFY_TOKEN}`, accept: 'application/json', ...(init.headers as Record<string, string> | undefined) },
     signal: AbortSignal.timeout(20_000),
   })
@@ -88,19 +90,20 @@ async function startRun(
   bbox: BBox,
   categories: string[],
   reviews: boolean,
+  limit: Policy,
 ): Promise<{ run: ApifyRun; input: Record<string, unknown>; queries: string[] }> {
-  const queries = categories.map(k => CATEGORY_QUERIES[k]?.[0]).filter(Boolean)
+  const queries = categories.map(k => CATEGORY_QUERIES[k]?.[0]).filter(Boolean).slice(0,limit.places)
   if (!queries.length) throw new Error('Empty search')
   const {west:w,east:e,north:n,south:s} = bbox
   const input = {
     searchStringsArray:queries,
     customGeolocation:{type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]},
-    maxCrawledPlacesPerSearch:Math.max(1,Math.floor(maxPlaces(env)/queries.length)),
+    maxCrawledPlacesPerSearch:Math.max(1,Math.floor(limit.places/queries.length)),
     language:'ru', maxReviews:reviews ? 3 : 0, scrapeReviewsPersonalData:false,
     maxImages:0, scrapeContacts:false
   }
 
-  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=${APIFY_CENTS/100}&timeout=${ACTOR_TIMEOUT}`, {
+  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=${limit.cents/100}&timeout=${limit.seconds}&restartOnError=false`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
@@ -128,8 +131,8 @@ async function readRun(env:Env,id:string):Promise<ApifyRun|null>{
   } catch {return null}
 }
 
-async function fetchItems(env: Env, datasetId: string): Promise<unknown[]> {
-  const r = await apifyFetch(env, `/datasets/${datasetId}/items?clean=true&format=json&limit=1000`)
+async function fetchItems(env: Env, datasetId: string, limit:number): Promise<unknown[]> {
+  const r = await apifyFetch(env, `/datasets/${datasetId}/items?clean=true&format=json&limit=${limit}`)
   if (!r.ok) throw new Error(`Apify dataset ${r.status}`)
   const data = (await r.json()) as unknown
   return Array.isArray(data) ? data : []
@@ -282,11 +285,15 @@ type CachedApify = { at: number; result: ApifyResult }
 
 export async function fetchApifyPlaces(
   env: Env,
-  bbox: BBox,
+  shape: AreaShape,
   categories: string[],
-  opts: { resume?:string; elapsed?:number; refresh?: boolean; reviews?:boolean; onUsage?:(usd:number)=>void } = {},
-): Promise<ApifyResult|{pending:string}> {
-  const key = `google-counts-v2:${!!opts.reviews}:${maxPlaces(env)}:${runKey(bbox, categories)}`
+  opts: { authorize:(cents:number)=>Promise<boolean>; resume?:string; elapsed?:number; refresh?: boolean; reviews?:boolean; onUsage?:(usd:number)=>void },
+): Promise<ApifyResult|{pending:string}|{blocked:true}> {
+  const bbox=shapeBBox(shape)
+  const radius=shape.kind==='circle'?shape.radius:Math.max(bbox.north-bbox.south,
+    (bbox.east-bbox.west)*Math.cos((bbox.north+bbox.south)*Math.PI/360))*55660
+  const limit=policy(env,radius)
+  const key = `google-counts-v3:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
 
   // Кеш на 15 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
   if (!opts.refresh && !opts.resume) {
@@ -305,9 +312,10 @@ export async function fetchApifyPlaces(
 
   const started = Date.now()
   const queries=categories.map(k=>CATEGORY_QUERIES[k]?.[0]).filter(Boolean)
-  const done=opts.resume ? await readRun(env,opts.resume) : (await startRun(env,bbox,categories,!!opts.reviews)).run
+  if(!opts.resume && !await opts.authorize(limit.cents)) return {blocked:true}
+  const done=opts.resume ? await readRun(env,opts.resume) : (await startRun(env,bbox,categories,!!opts.reviews,limit)).run
   if(!done || !terminal(done)){
-    if((opts.elapsed??0)<syncWaitSec(env)) return {pending:done?.id || opts.resume!}
+    if((opts.elapsed??0)<limit.wait) return {pending:done?.id || opts.resume!}
     if(!done?.defaultDatasetId) throw Error('Apify status unavailable')
   }
   const partial=done.status!=='SUCCEEDED'
@@ -315,7 +323,7 @@ export async function fetchApifyPlaces(
   if(cost!==undefined) opts.onUsage?.(cost)
   if(!done.defaultDatasetId) throw new Error('Apify dataset missing')
 
-  const items = (await fetchItems(env, done.defaultDatasetId)).slice(0,maxPlaces(env))
+  const items = (await fetchItems(env,done.defaultDatasetId,limit.places)).slice(0,limit.places)
   const normalized = items.map(normalizeApifyItem).filter((x): x is NormalizedPlace => x !== null)
   const places: NormalizedPlace[] = []
   const seen = new Set<string>()
@@ -355,16 +363,3 @@ export async function fetchApifyPlaces(
 
   return result
 }
-
-/** Площадь и подсказка «на сколько запросов это тянет» — для логов и health. */
-export function apifyBudget(env: Env, bbox: BBox) {
-  const area = bboxAreaKm2(bbox)
-  return {
-    area_km2: Math.round(area * 1000) / 1000,
-    max_places: maxPlaces(env),
-    sync_wait_sec: syncWaitSec(env),
-    actor_id: actorId(env),
-  }
-}
-
-export { syncWaitSec }

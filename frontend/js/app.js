@@ -1813,33 +1813,25 @@ document.querySelectorAll(".info-tooltip-trigger").forEach(button => {
 });
 
 // ========== SEARCH ==========
-function processApifyResults(items, fromCache, freshness, changes, alerts, ratingsByCategory=[]) {
-    const filtered = items.filter(o => o.lat && o.lon && isInsideDrawn(o.lat, o.lon));
+function processApifyResults(items, fromCache, freshness, changes, alerts, ratingsByCategory=[], report={}) {
+    const filtered = items.filter(o => Number.isFinite(o.lat) && Number.isFinite(o.lon) && isInsideDrawn(o.lat, o.lon));
     if (filtered.length === 0) {
         addBotMessage("Для этого места пока нет данных.");
         return;
     }
-    state.organizations = filtered.map(x => ({
-        name: x.name,
-        amenity: mapApifyCategory(x.category),
-        category_raw: x.category,
-        rating: x.rating,
-        reviews_count: x.reviews_count,
-        lat: x.lat,
-        lon: x.lon
-    }));
+    state.organizations = filtered.concat(report.infrastructure||[]);
     state.reportCache = null;
     state.scrapedData = filtered;
-    state.scores = calculateApifyScores(filtered);
+    state.scores = report.scores || calculateApifyScores(filtered);
     state.scores.ratingsByCategory=ratingsByCategory;
-    state.categories = countApifyCategories(filtered);
+    state.categories = report.categories || countApifyCategories(filtered);
     state.orgText = filtered.slice(0, 30).map(x =>
         "- " + x.name + " [" + (x.category || "?") + "] " + (x.rating || "?")
     ).join("\n");
     state.activeFilter = null;
     applyFreshness({ freshness: freshness || null, changes: changes || null, alerts: alerts || [], source: (freshness && freshness.source) || "apify" });
     if (state.heatLayer) map.removeLayer(state.heatLayer);
-    state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
+    state.heatLayer = L.heatLayer(state.organizations.map(o => [o.lat, o.lon, 1]), {
         radius: 22, blur: 18,
         gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
     }).addTo(map);
@@ -1849,7 +1841,7 @@ function processApifyResults(items, fromCache, freshness, changes, alerts, ratin
         .filter(x => x.rating >= 4.5 && x.reviews_count >= 10 && x.status !== "CLOSED_PERMANENTLY")
         .sort((a, b) => (b.reviews_count || 0) - (a.reviews_count || 0))
         .slice(0, 3);
-    let msg = (fromCache ? "Из кеша. " : "") + "Готово. " + (SOURCE_LABELS[state.dataSource] || "карты") + "\nИндекс: " + state.scores.overall + "/100\nЗаведений: " + filtered.length;
+    let msg = (fromCache ? "Из кеша. " : "") + "Готово. " + (SOURCE_LABELS[state.dataSource] || "карты") + "\nИндекс: " + state.scores.overall + "/100\nВ выборке для рейтингов: " + filtered.length;
     if (state.scores.avg_rating) msg += "\nСредний рейтинг: " + state.scores.avg_rating;
     if (topPlaces.length > 0) {
         msg += "\n\nТоп мест:";
@@ -2086,7 +2078,7 @@ function isInsideDrawn(lat, lon) {
 
 // ========== АКТУАЛЬНОСТЬ ДАННЫХ ==========
 const SOURCE_LABELS = {
-    apify: "Скрапер карт",
+    apify: "Разбор района",
     ya: "Яндекс.Карты",
     google: "Google Places",
     google_places: "Google Places",
@@ -2338,7 +2330,7 @@ function showScores(s) {
     if (s.ratingsByCategory?.length) {
         html += '<section class="category-stars"><div class="score-label">Средние оценки по категориям</div>';
         for(const g of s.ratingsByCategory) {
-            html += '<div><span>'+atlasEscape(g.category)+'</span><span>мест с оценкой · '+Number(g.count)+'</span><b>★ '+Number(g.average).toFixed(1).replace('.',',')+'</b></div>';
+            html += '<div><span>'+atlasEscape(g.category)+'</span><b>★ '+Number(g.average).toFixed(1).replace('.',',')+'</b></div>';
         }
         html += '</section>';
     }
@@ -2544,14 +2536,18 @@ function hatchTile(row,index) {
 
 function renderCharts(pdfInk) {
     if (typeof Chart === "undefined") return;
+    const printing=typeof pdfInk==="string";
+    const target=printing ? {} : state;
+    const surface=id=>printing ? Object.assign(document.createElement("canvas"),{width:499,height:200}) : document.getElementById(id);
+    const layout=printing ? {devicePixelRatio:3,responsive:false,animation:false} : {responsive:true};
     const s = state.scores || {};
     const rows = reportShares();
 
     const ink=typeof pdfInk==="string" ? pdfInk : getComputedStyle(document.getElementById("report-text")).color;
-    if (state.pieChart) { state.pieChart.destroy(); state.pieChart = null; }
-    const pieEl = document.getElementById("pieChart");
+    if (target.pieChart) { target.pieChart.destroy(); target.pieChart = null; }
+    const pieEl = surface("pieChart");
     if (pieEl && rows.length) {
-        state.pieChart = new Chart(pieEl, {
+        target.pieChart = new Chart(pieEl, {
             type: "doughnut",
             data: {
                 labels: rows.map((r) => r.name + " · " + r.value),
@@ -2563,7 +2559,7 @@ function renderCharts(pdfInk) {
                 }]
             },
             options: {
-                animation:false, responsive: true, maintainAspectRatio: false, cutout: "54%",
+                animation:false, ...layout, maintainAspectRatio: false, cutout: "54%",
                 plugins: {
                     legend: {
                         position: "right",
@@ -2583,15 +2579,15 @@ function renderCharts(pdfInk) {
     }
 
     /* Горизонтальные полосы: цвет тот же, что у сектора и подписи. */
-    if (state.barChart) { state.barChart.destroy(); state.barChart = null; }
-    const barEl = document.getElementById("barChart");
+    if (target.barChart) { target.barChart.destroy(); target.barChart = null; }
+    const barEl = surface("barChart");
     if (barEl) {
         const bars = REPORT_CATS.map((c) => ({
             label: c.label,
             value: Number(s[c.key] || 0),
             color: c.color
         }));
-        state.barChart = new Chart(barEl, {
+        target.barChart = new Chart(barEl, {
             type: "bar",
             data: {
                 labels: bars.map((b) => b.label),
@@ -2603,7 +2599,7 @@ function renderCharts(pdfInk) {
                 }]
             },
             options: {
-                animation: typeof pdfInk==="string" ? false : undefined, indexAxis: "y", responsive: true, maintainAspectRatio: false,
+                indexAxis: "y", ...layout, maintainAspectRatio: false,
                 scales: {
                     x: { max: 100, grid: { color: typeof pdfInk==="string" ? ink+"20" : "rgba(128,128,128,0.2)" }, ticks: { color: ink } },
                     y: { grid: { display: false }, ticks: { color: ink, font: { size: 11 } } }
@@ -2621,10 +2617,10 @@ function renderCharts(pdfInk) {
     }
 
     /* Радар оставляем как второй взгляд на те же метрики, но в тех же цветах. */
-    if (state.radarChart) { state.radarChart.destroy(); state.radarChart = null; }
-    const radarEl = document.getElementById("radarChart");
+    if (target.radarChart) { target.radarChart.destroy(); target.radarChart = null; }
+    const radarEl = surface("radarChart");
     if (radarEl) {
-        state.radarChart = new Chart(radarEl, {
+        target.radarChart = new Chart(radarEl, {
             type: "radar",
             data: {
                 labels: REPORT_CATS.map((c) => c.label),
@@ -2640,7 +2636,7 @@ function renderCharts(pdfInk) {
                 }]
             },
             options: {
-                animation: typeof pdfInk==="string" ? false : undefined, responsive: true, maintainAspectRatio: false,
+                ...layout, maintainAspectRatio: false,
                 scales: {
                     r: {
                         min: 0, max: 100,
@@ -2654,6 +2650,7 @@ function renderCharts(pdfInk) {
             }
         });
     }
+    return target;
 }
 
 /* Подписи под графиками: без цвета значение категории не прочитать */
@@ -2701,7 +2698,7 @@ function pdfEscape(text) {
    Так кириллица и графики выглядят ровно так же, как на экране. */
 function pdfCanvasPage(width, height, draw) {
     const canvas = document.createElement("canvas");
-    const scale = 2;  // плотность для печати
+    const scale = 3;  // 216 dpi
     canvas.width = width * scale;
     canvas.height = height * scale;
     const ctx = canvas.getContext("2d");
@@ -2729,7 +2726,7 @@ function wrapTextLines(ctx, text, maxWidth) {
     return lines;
 }
 
-function buildReportPages(theme="classic") {
+function buildReportPages(theme="classic",printCharts=null) {
     const dark = theme==="dark";
     const paper = dark ? "#232220" : theme==="white" ? "#ffffff" : "#f6f2ec";
     const ink = dark ? "#fff7ee" : "#2b2724";
@@ -2874,9 +2871,9 @@ function buildReportPages(theme="classic") {
         });
     });
 
-    /* Графики, если они нарисованы на экране */
+    /* Export at a fixed print resolution independent of viewport and device pixel ratio. */
     const chartIds = ["pieChart", "barChart", "radarChart"];
-    const charts = chartIds
+    const charts = printCharts ? chartIds.map(id=>printCharts[id]?.canvas).filter(Boolean) : chartIds
         .map((id) => document.getElementById(id))
         .filter((el) => el && el.width > 0 && el.height > 0 && state[el.id]);
 
@@ -2969,7 +2966,7 @@ function pagesToPdf(pages /*, title */) {
         offsets[contentId(i)] = offset;
         push(`${contentId(i)} 0 obj\n<< /Length ${encoder.encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);
 
-        const imgData = canvas.toDataURL("image/jpeg", 0.92).split(",")[1];
+        const imgData = canvas.toDataURL("image/jpeg", 0.98).split(",")[1];
         const imgBytes = Uint8Array.from(atob(imgData), (ch) => ch.charCodeAt(0));
         offsets[imageId(i)] = offset;
         push(`${imageId(i)} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${canvas.width} /Height ${canvas.height} ` +
@@ -3041,12 +3038,13 @@ async function exportPDF() {
             return;
         }
         const theme=document.getElementById("pdf-theme").value;
+        const printCharts=renderCharts(theme==="dark" ? "#fff7ee" : "#2b2724");
         let pages;
         try {
-            renderCharts(theme==="dark" ? "#fff7ee" : "#2b2724");
-            for (const chart of [state.pieChart,state.barChart,state.radarChart]) chart?.update?.("none");
-            pages=buildReportPages(theme);
-        } finally { renderCharts(); }
+            pages=buildReportPages(theme,printCharts);
+        } finally {
+            for (const chart of Object.values(printCharts||{})) chart.destroy();
+        }
         /* Пустые страницы не сохраняем: лучше сказать об этом, чем отдать
            файл из белых листов. */
         const inspected = pages.map(inspectPage);
@@ -3386,7 +3384,8 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
-    const msg = (enrichData ? "Собираю рейтинги и отзывы." : "Собираю сведения о местах.")+" Обычно сбор занимает до 75 секунд, затем готовим отчёт. При повторном открытии выберите те же параметры.";
+    const seconds=state.circle?.radius<=400?75:state.circle?.radius<=800?105:135;
+    const msg = (enrichData ? "Собираю рейтинги и отзывы." : "Собираю сведения о местах.")+" На сбор отведено до "+seconds+" с, затем готовим отчёт. При повторном открытии выберите те же параметры.";
     addBotMessage(msg);
     try {
         const selection=Object.assign(areaBody(),{categories,test,reopen,enrich_data:enrichData});
@@ -3407,7 +3406,7 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
             // Even after a lost response, subsequent requests can only resume.
             selection.resume=true;
             const elapsed=Math.round((Date.now()-started)/1000);
-            if(elapsed>180) {addBotMessage("Откройте тот же разбор повторно, чтобы проверить готовность.");return;}
+            if(elapsed>210) {addBotMessage("Откройте тот же разбор повторно, чтобы проверить готовность.");return;}
             btn.textContent="Собираю · "+Math.max(elapsed,d?.elapsed||0)+" с";
             await new Promise(resolve=>setTimeout(resolve,2000));
         }
@@ -3416,19 +3415,20 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
         if (r.status===402 && !test && !reopen) { showPlans(); return; }
         if (!d.run_id) { addBotMessage(d.error || d.detail || "Не удалось получить данные"); return; }
         if (Array.isArray(d.data)) {
-            processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts,d.ratingsByCategory);
+            processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts,d.ratingsByCategory,d);
             if (d.report) {
                 state.reportCache = d.report;
                 state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, left:d.questions_left??10, expires:d.expires, area:state.bbox, report:d.report, user:currentUser.id};
                 updateChatInputState();
                 if (rental?.bbox === state.bbox) {
-                    showRental(d.data.concat(rental.infrastructure || []), d);
+                    showRental(d.data.concat(d.infrastructure ?? rental.infrastructure ?? []), d);
                     rental.rows["Рейтинг мест"] = state.scores?.avg_rating || "—";
-                    rental.rows["Мест в разборе"] = d.data.length;
+                    rental.rows["Всего объектов"] = state.scores.total_places;
+                    rental.rows["Мест в выборке рейтингов"] = d.data.length;
                     document.getElementById("rent-save").disabled = false;
                     document.getElementById("rent-save").hidden = !(d.capacity > 1);
                 }
-                addBotMessage(state.paidReport.plan + (d.partial ? " · Сбор завершён частично. В отчёте только полученные места." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
+                addBotMessage(state.paidReport.plan + (d.partial ? " · Отчёт готов. За отведённое время удалось проверить часть мест." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
                     (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
             }
             if (enrichData && d.summary) addBotMessage("Выводы по отзывам добавлены в полный отчёт.");
@@ -3545,10 +3545,24 @@ function showDistrictAnswer(d,area) {
             " — "+p.meters+" м"+(Number(p.rating)>0?" · ★ "+Number(p.rating):"");
     }
     const facts=[];
-    if(d.row==="Жители" && d.answer.includes("не списан")) {
-        facts.push("По заведениям нельзя определить состав жильцов. Вот какие места могут привлекать посетителей "+radius+".");
+    if(d.row==="Жители") {
+        if(!answer.includes("не списан")) return addBotMessage(answer);
+        const cues=[
+            [["bar","pub","nightclub"],"По вечерам сюда могут приходить гости баров и клубов"],
+            [["university","college"],"В учебные дни рядом могут быть студенты"],
+            [["school","kindergarten"],"Утром и после занятий здесь могут встречаться родители с детьми"],
+            [["restaurant","cafe","fast_food"],"В обед здесь могут собираться посетители кафе и ресторанов"],
+            [["supermarket","convenience","pharmacy"],"Часть прохожих днём, вероятно, приходит за покупками"]
+        ];
+        for(const [tags,phrase] of cues) {
+            const p=places(tags)[0];
+            if(p) facts.push(phrase+". Рядом — "+label(p)+".");
+            if(facts.length===2) break;
+        }
+        return addBotMessage(["**По данным карты**",...facts,
+          "Кто живёт в самом доме, по заведениям определить нельзя. Загляните во двор в будний вечер, когда соседи возвращаются домой.",answer].join("\n\n"));
     }
-    if(["Обзор","Жители","Пробелы"].includes(d.row)) {
+    if(["Обзор","Пробелы"].includes(d.row)) {
         const missing=[];
         for(const [key,tags] of Object.entries(needs)) {
             const found=places(tags);

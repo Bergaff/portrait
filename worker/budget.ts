@@ -1,3 +1,4 @@
+import {prepareSpend,spendStatus} from './apify-budget'
 import type {Env} from './env'
 import {json, fail} from './http'
 
@@ -77,6 +78,7 @@ export async function admin(req:Request,env:Env) {
     if(action!=='session'||!key||!await db.prepare('SELECT 1 FROM admin_sessions WHERE id=? AND expires>unixepoch()').bind(key).first())
       return fail(401,'Войдите в админку')
   } else if(auth!=='Bearer '+token) return fail(401,'Нет доступа')
+  await prepareSpend(db)
   const config=await db.prepare('SELECT * FROM limits_config WHERE id=1').first<Settings>()
   if(!config) return fail(503,'Не найдены настройки бюджета')
   if(req.method==='GET'){
@@ -95,8 +97,10 @@ export async function admin(req:Request,env:Env) {
       FROM orders WHERE started IS NOT NULL GROUP BY 1)
       SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
       WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all()
-    const recent=await db.prepare("SELECT ref,issued,started,status,cached,places,reviews,actor_usd,tokens_in tin,tokens_out tout,CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN 'Подготовка' ELSE ai END ai FROM orders ORDER BY rowid DESC LIMIT 25").all()
-    return json({config,days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
+    const recent=await db.prepare("SELECT ref,issued,started,status,cached,places,reviews,actor_usd,(SELECT cents FROM apify_holds WHERE run=orders.run) reserved,tokens_in tin,tokens_out tout,CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN 'Подготовка' ELSE ai END ai FROM orders ORDER BY rowid DESC LIMIT 25").all()
+    await ensureDiagnostics(db)
+    const aiStatus=(await db.prepare('SELECT channel,code,updated FROM ai_status').all()).results
+    return json({config,aiStatus,spend:await spendStatus(db),days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
   }
   if(req.method!=='POST') return fail(405,'Метод недоступен')
@@ -109,9 +113,13 @@ export async function admin(req:Request,env:Env) {
     return result.meta.changes===1?json({ok:true}):fail(409,'Расход уже указан или операция недоступна.')
   }
   if(b?.action==='config'){
+    const limit=(b as {apifyCents?:number|null}).apifyCents
+    if(limit!=null && (!Number.isInteger(limit)||limit<0||limit>10000)) return fail(400,'Лимит Apify должен быть от $0 до $100.')
     if(![0,1,2].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
        b.daily<1||b.daily>100||b.fee<0||b.other<0||b.fee+b.other>remaining)
       return fail(400,'Проверьте лимиты. Комиссия и прочие расходы вместе не должны превышать $1,95.')
+    if(limit===null) await db.prepare('DELETE FROM apify_cap WHERE id=1').run()
+    else if(limit!==undefined) await db.prepare('INSERT OR REPLACE INTO apify_cap VALUES(1,?)').bind(limit).run()
     await db.prepare('UPDATE limits_config SET enabled=?,daily=?,fee=?,other=? WHERE id=1')
       .bind(b.enabled,b.daily,b.fee,b.other).run()
     return json({ok:true})
@@ -225,22 +233,37 @@ export async function claim(env:Env,user:string,selection:string,reopen=false) {
   return {run,key:credit.digest,replay:false,plan:plan.name,capacity:plan.count} as const
 }
 
+// One status per channel. Never store the provider response, prompt, or token.
+async function ensureDiagnostics(db:Ledger) {
+  await db.prepare('CREATE TABLE IF NOT EXISTS ai_status(channel TEXT PRIMARY KEY, code TEXT NOT NULL, updated TEXT NOT NULL)').run()
+}
+async function recordAI(env:Env,chat:boolean,code:string) {
+  if(!env.LEDGER) return
+  try {
+    await ensureDiagnostics(env.LEDGER)
+    await env.LEDGER.prepare('INSERT OR REPLACE INTO ai_status VALUES(?,?,CURRENT_TIMESTAMP)')
+      .bind(chat?'chat':'report',code).run()
+  } catch {console.warn('AI diagnostics unavailable')}
+}
+
 export async function deepReport(env:Env,prompt:string,chat=false){
   const fallback={text:'',model:'template',input:0,output:0}
-  if(!env.DEEPSEEK_API_KEY) return fallback
+  const key=env.DEEPSEEK_API_KEY?.trim().replace(/^Bearer\s+/i,'')
+  if(!key) {await recordAI(env,chat,'missing');return fallback}
   try {
     const response=await fetch('https://api.deepseek.com/chat/completions',{
       method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
-      headers:{authorization:'Bearer '+env.DEEPSEEK_API_KEY,'content-type':'application/json'},
+      headers:{authorization:'Bearer '+key,'content-type':'application/json'},
       body:JSON.stringify({model:'deepseek-flash',thinking:{type:'disabled'},max_tokens:chat?500:1400,
         messages:[{role:'user',content:new TextDecoder().decode(new TextEncoder().encode(prompt.slice(0,6000)).subarray(0,12000))}]})
     })
-    if(!response.ok) {console.warn('DeepSeek HTTP',response.status,chat?'chat':'report');return fallback}
+    if(!response.ok) {await recordAI(env,chat,String(response.status));return fallback}
     const d=await response.json() as {choices?:{message:{content:string}}[];usage?:{prompt_tokens:number;completion_tokens:number}}
     const text=d.choices?.[0]?.message?.content?.trim() || ''
     const tokens=(n?:number)=>n && Number.isSafeInteger(n) && n>0 ? n : 0
+    await recordAI(env,chat,text?'ok':'empty')
     return {text,model:text?'deepseek':'template',input:tokens(d.usage?.prompt_tokens),output:tokens(d.usage?.completion_tokens)}
-  } catch (e) {console.warn('DeepSeek request failed',e instanceof Error?e.name:'unknown');return fallback}
+  } catch (e) {await recordAI(env,chat,e instanceof Error && e.name==='TimeoutError'?'timeout':'network');return fallback}
 }
 
 // A paid report gives its owner ten short follow-ups within 24 hours.
@@ -272,7 +295,9 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
   const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
     .bind(reply.input,reply.output,run).run()
-  if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text))
-    return refund('ИИ временно не смог ответить. Вопрос не списан. Можно повторить позже.')
+  if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text)) {
+    if(reply.text) await recordAI(env,true,'filtered')
+    return refund('ИИ временно недоступен. Вопрос не списан.')
+  }
   return {text:reply.text,left:CHAT_LIMIT-result.questions,ok:true}
 }

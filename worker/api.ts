@@ -1,3 +1,4 @@
+import {prepareSpend,reserveActor,releaseUnstarted} from './apify-budget'
 import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
@@ -52,7 +53,7 @@ import { handleSession, handleStatus, handleTrial, planStatus } from './auth'
 import { demoPlaces, nearUbud } from './demo'
 import { apifyConfigured, fetchApifyPlaces, apifyPolicy } from './apify'
 import { buildDistrictReport } from './districts'
-import { parseArea, pointInShape, shapeAreaKm2, shapeBBox } from './area'
+import { distanceMeters, parseArea, pointInShape, shapeAreaKm2, shapeBBox } from './area'
 import { canTestReports, clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
 import type { Provider } from './signin'
 
@@ -425,7 +426,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     return fail(429,'Лимит запросов исчерпан. Попробуйте позже.')
   const pending=(run:string,elapsed:number)=>json({status:'RUNNING',run_id:run,elapsed},{status:202,headers:{'cache-control':'no-store'}})
   if(active && !(active.stage?.startsWith('apify:') && active.stage.length>6)){
-    if(active.elapsed<150) return pending(active.run,active.elapsed)
+    if(active.elapsed<210) return pending(active.run,active.elapsed)
     return fail(409,'Предыдущий разбор прервался. Новый сбор не запущен. Обратитесь в поддержку.')
   }
   if(body.resume===true && !active){
@@ -434,6 +435,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       return previous && 'replay' in previous && previous.replay?handleScrapeStatus(env,req,previous.run):fail(409,'Сбор прерван. Повторного запуска не было.')
     }
   }
+  if(!active) await prepareSpend(env.LEDGER)
   const ticket=active ?? (test ? await claimTest(env,status.user_id,selection) : await claim(env,status.user_id,selection,body.reopen===true || body.resume===true))
   if(ticket && 'error' in ticket) return fail('empty' in ticket ? 402 : 409,ticket.error!)
   if(!ticket) return fail(409,'Разбор уже запущен или выдача временно недоступна. Новый разбор не списан.')
@@ -442,8 +444,14 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   let charged:number|null=null
   let stage='сбор данных Apify'
   try {
-    const res = await fetchApifyPlaces(env,bbox,categories,{reviews:body.enrich_data===true,onUsage:usd=>{charged=usd},
+    const res = await fetchApifyPlaces(env,area,categories,{
+      authorize:cents=>reserveActor(env.LEDGER!,ticket.run,cents),
+      reviews:body.enrich_data===true,onUsage:usd=>{charged=usd},
       resume:active?.stage?.slice(6),elapsed:active?.elapsed})
+    if('blocked' in res){
+      await releaseUnstarted(env.LEDGER,ticket.run,test)
+      return fail(429,'Суточный бюджет сбора исчерпан или запуск приостановлен. Разбор не списан. Лимит обновится в 00:00 UTC.')
+    }
     if('pending' in res){
       if(!active) await env.LEDGER.prepare("UPDATE orders SET ai=? WHERE digest=? AND status='running' AND ai IS NULL")
         .bind('apify:'+res.pending,ticket.key).run()
@@ -474,26 +482,66 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       category,count:values.length,average:Math.round(10*values.reduce((sum,v)=>sum+v,0)/values.length)/10
     })).sort((a,b)=>b.count-a.count)
     const ratingSection=ratingsByCategory.length?'\n\n## Средние оценки по категориям\n'+ratingsByCategory.map(g=>
-      '- '+g.category+' — ★ '+g.average.toFixed(1).replace('.',',')+' из 5 · мест с оценкой — '+g.count).join('\n')+'\n\n':''
+      '- '+g.category+' — ★ '+g.average.toFixed(1).replace('.',',')+' из 5').join('\n')+'\n\n':''
     const summary = reviewReport(data)
     const review_count = data.reduce((n,p)=>n+(p.reviewStats?.count||0),0)
     if(!places.length) throw Error('Empty dataset')
     stage='подготовка отчёта'
     const runId = ticket.run
+    // The capped sample supplies ratings. Infrastructure also includes the
+    // wider OSM inventory, even if the customer skipped the free overview.
+    const infrastructure=analyzeCore(env,bbox,DEFAULT_CATEGORIES).then(core=>{
+      if(core.source!=='osm') return []
+      const norm=(s:string)=>s.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')
+      const names=new Map<string,NormalizedPlace[]>()
+      for(const p of classified) {
+        const key=norm(p.name)
+        if(key) names.set(key,[...(names.get(key)||[]),p])
+      }
+      return core.places.filter(p=>pointInShape(area,p.lat,p.lon) &&
+        !names.get(norm(p.name))?.some(q=>distanceMeters(p.lat,p.lon,q.lat,q.lon)<60))
+    }).catch(()=>[])
     const nearby=nearbyReport(env,bbox,area).catch(()=>'')
+    const extra=await infrastructure
+    const inventory=[...classified.filter(p=>p.status!=='CLOSED_PERMANENTLY'),...extra]
+    const categoriesAll=categoriesForPlaces(inventory)
+    const scores=calculateScores(inventory,bbox,false,shapeAreaKm2(area,bboxAreaKm2))
+    scores.closed_permanently=classified.filter(p=>p.status==='CLOSED_PERMANENTLY').length
+    const overview=extra.length?'## Что есть вокруг дома\nНа карте отмечено '+inventory.length+' объектов. Плотность — '+scores.poi_density+' на км².\n\n':''
+    const center=[(bbox.south+bbox.north)/2,(bbox.west+bbox.east)/2]
+    const nearbyTypes=[
+      ['остановки',['bus_stop','tram_stop','subway_entrance','station']],
+      ['продуктового магазина',['supermarket','convenience','grocery']],
+      ['аптеки',['pharmacy']],
+      ['бара или клуба',['bar','nightclub','pub']],
+      ['школы',['school']],
+      ['кафе или ресторана',['restaurant','cafe','fast_food']]
+    ] as const
+    const routes=nearbyTypes.flatMap(([label,kinds])=>{
+      let nearest=Infinity
+      for(const p of inventory) if(p.types.some(tag=>kinds.some(k=>k===tag)))
+        nearest=Math.min(nearest,distanceMeters(center[0],center[1],p.lat,p.lon))
+      return Number.isFinite(nearest)?[{label,meters:Math.round(nearest)}]:[]
+    })
+    const trip=routes.find(r=>r.meters>=15)
+    const viewing='## Что проверить перед арендой\n'+(trip?
+      'От дома до '+trip.label+' около '+trip.meters+' м по прямой. Пройдите этот путь пешком, чтобы понять, сколько времени займут переходы и обходы дворов. ':
+      'Назначьте просмотр на время, когда вы обычно возвращаетесь с работы. По пути от остановки посмотрите, хорошо ли освещены переходы и двор. ')+
+      'В спальне откройте окно на минуту, а затем закройте. Так вы услышите, насколько окна приглушают уличный шум.\n'
+    const routeFacts=routes.map(({label,meters})=>'до '+label+' — '+meters+' м').join(', ')
     const ai = await deepReport(env, AI_SYSTEM_RULES+
-      '\nСоставь короткую памятку арендатору: доступные услуги и три конкретных вопроса при осмотре. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
-      '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(classified)))
+      '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
+      '\nКоличество мест по категориям: '+JSON.stringify(categoriesAll))
     // Keep billed usage even if the subsequent report storage fails.
     await env.LEDGER.prepare("UPDATE orders SET tokens_in=?, tokens_out=? WHERE digest=?")
       .bind(ai.input,ai.output,ticket.key).run()
     const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
-    const report = warning + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text ||
-      '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
+    const report = warning + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
-      ratingsByCategory,chatFacts:{places:places.length,categories:categoriesForPlaces(classified),ratingsByCategory,reviews:summary},
+      infrastructure:toOrganizations(extra),scores,categories:categoriesAll,
+      ratingsByCategory,chatFacts:{places:inventory.length,categories:categoriesAll,routes,ratingsByCategory,reviews:summary},
       partial:!!res.partial, summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
