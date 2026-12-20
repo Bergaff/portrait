@@ -2,7 +2,7 @@ import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
 import {activeReport,buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
-import { nearbyReport, reviewReport, type countTopics } from './rental-report'
+import { nearbyReport, reviewReport, sunParagraph, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
  *   POST /api/analyze        {bbox}                 -> {organizations, scores, categories, org_text, ...}
@@ -482,10 +482,13 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     const runId = ticket.run
     const nearby=nearbyReport(env,bbox).catch(()=>'')
     const ai = await deepReport(env, AI_SYSTEM_RULES+
-      '\nСоставь короткую памятку арендатору: доступные услуги, ограничения выборки и три конкретных вопроса при осмотре. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
+      '\nСоставь короткую памятку арендатору: доступные услуги и три конкретных вопроса при осмотре. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей.\n'+summary+
       '\nКоличество мест по категориям: '+JSON.stringify(categoriesForPlaces(classified)))
+    // Keep billed usage even if the subsequent report storage fails.
+    await env.LEDGER.prepare("UPDATE orders SET tokens_in=?, tokens_out=? WHERE digest=?")
+      .bind(ai.input,ai.output,ticket.key).run()
     const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
-    const report = warning + summary + ratingSection + await nearby + (ai.text ||
+    const report = warning + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text ||
       '## Что проверить перед арендой\nПройдите до остановки и магазина. Проверьте шум вечером и уточните расположение окон.\n') +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
@@ -496,8 +499,8 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     }
     stage='сохранение отчёта'
     await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:CHAT_SECONDS})
-    await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=?,tokens_in=?,tokens_out=? WHERE digest=?")
-      .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ai.input,ai.output,ticket.key).run()
+    await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=? WHERE digest=?")
+      .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ticket.key).run()
     if(!res.partial) await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
     return json(payload)
   } catch {
@@ -575,7 +578,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
   prompt += `\nНе выдумывай отзывы, имена людей и названия районов. Напиши КРАТКО (3-4 предложения на раздел):\n## Характер квартала\n## Что есть рядом\n## Что проверить перед арендой\nПропускай разделы без фактов. Не делай выводов по отсутствующим рейтингам.\n`
 
   const { text, ok } = env.DEEPSEEK_API_KEY || env.PUBLIC_AI !== 'true' ? {text:'',ok:false} : await askAI(env, prompt, { maxTokens: 1400 })
-  const context = reviews + await nearby
+  const context = reviews + (bbox ? sunParagraph(bbox) : '') + await nearby
   if (ok) return json({ report: context + text, model: 'workers-ai' })
   const fallback = reportFallbackMarkdown(
     String(body.city || 'Район'),

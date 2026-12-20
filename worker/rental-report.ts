@@ -22,18 +22,25 @@ export function reviewReport(items: {reviewStats?:Counts}[]) {
   const rows = items.map(i=>i.reviewStats).filter((r):r is Counts=>!!r &&
     Number.isInteger(r.count) && r.count>=0 && r.count<=3 && Array.isArray(r.hits) &&
     r.hits.length===topics.length && r.hits.every(n=>Number.isInteger(n) && n>=0 && n<=r.count))
-  if (!rows.length) return ''
-  const total = rows.reduce((a,r)=>a+r.count,0)
-  const heading = '## О чём пишут посетители мест рядом\n'
-  if (!total) return heading+'В выборке нет текстовых отзывов. Сделать выводы по ним нельзя.\n\n'
-  const lines = topics.map(([label,,tip],i)=>({
-    label,tip,count:rows.reduce((a,r)=>a+r.hits[i],0), sites:rows.filter(r=>r.hits[i]).length
-  })).filter(t=>t.count).sort((a,b)=>b.count-a.count)
-  return heading+'Google Maps · Отзывов с текстом — '+total+', мест — '+rows.filter(r=>r.count).length+
-    '. До трёх отзывов на место.\n'+
-    (lines.map(t=>t.label+' — '+t.count+' из '+total+' (мест — '+t.sites+'). '+t.tip).join('\n') ||
-    'В этой выборке не удалось распознать темы для проверки.')+
-    '\nТемы определены по ключевым словам. Упоминание не обязательно означает жалобу. Отзывы относятся к заведениям и не описывают условия в квартире.\n\n'
+  const findings = topics.map(([label,,tip],i)=>({
+    label,tip,sites:rows.filter(r=>r.hits[i]>0).length,count:rows.reduce((a,r)=>a+r.hits[i],0)
+  })).filter(t=>t.count).sort((a,b)=>b.count-a.count).slice(0,3)
+  if (!findings.length) return ''
+  return '## Что отмечают посетители рядом\n'+findings.map(t=>
+    '- **'+t.label+'.** '+(t.sites>1?'Эта тема встречается в отзывах о нескольких местах. ':t.count>1?'Тему несколько раз упомянули в отзывах об одном месте. ':'')+t.tip).join('\n')+'\n\n'
+}
+
+// Approximate local solar noon at solstices and equinoxes, independent of clock time.
+export function sunParagraph(b:BBox) {
+  const lat=Math.abs((b.south+b.north)/2)
+  if(!Number.isFinite(lat) || lat>90) return ''
+  const altitude=(declination:number)=>Math.round(90-Math.abs(lat-declination))
+  const peak=altitude(23.44), mid=altitude(0), low=altitude(-23.44)
+  const seasons=lat>=66.56
+    ? 'Вблизи летнего солнцестояния возможен полярный день, а зимой солнце может не подняться над горизонтом. В полдень в дни равноденствия его высота около '+mid+'°.'
+    : 'В полдень вблизи летнего солнцестояния солнце поднимается примерно на '+peak+'° над горизонтом, весной и осенью в дни равноденствия — на '+mid+'°, вблизи зимнего солнцестояния — на '+low+'°.'
+  const daylight=lat>=66.56?'В дни равноденствия утренний свет приходит с востока, вечерний — с запада.':'Утром прямой свет чаще попадает в восточные окна, вечером — в западные.'
+  return '**Солнце.** '+daylight+' '+seasons+' На просмотре проверьте, не закрывают ли свет соседние дома и деревья.\n\n'
 }
 
 type Feature = {lat?:number;lon?:number;center?:{lat:number;lon:number};tags?:Record<string,string>}

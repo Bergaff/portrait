@@ -95,7 +95,7 @@ export async function admin(req:Request,env:Env) {
       FROM orders WHERE started IS NOT NULL GROUP BY 1)
       SELECT * FROM dates LEFT JOIN traffic USING(day) LEFT JOIN sales USING(day) LEFT JOIN work USING(day)
       WHERE dates.day>=date('now','-29 days') ORDER BY dates.day DESC`).all()
-    const recent=await db.prepare("SELECT ref,issued,started,status,cached,places,reviews,actor_usd,CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN 'Подготовка' ELSE ai END ai FROM orders ORDER BY rowid DESC LIMIT 25").all()
+    const recent=await db.prepare("SELECT ref,issued,started,status,cached,places,reviews,actor_usd,tokens_in tin,tokens_out tout,CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN 'Подготовка' ELSE ai END ai FROM orders ORDER BY rowid DESC LIMIT 25").all()
     return json({config,days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
   }
@@ -237,8 +237,9 @@ export async function deepReport(env:Env,prompt:string,chat=false){
     })
     if(!response.ok) {console.warn('DeepSeek HTTP',response.status,chat?'chat':'report');return fallback}
     const d=await response.json() as {choices?:{message:{content:string}}[];usage?:{prompt_tokens:number;completion_tokens:number}}
-    const text=d.choices?.[0]?.message.content.trim()
-    return text ? {text,model:'deepseek',input:d.usage?.prompt_tokens||0,output:d.usage?.completion_tokens||0} : fallback
+    const text=d.choices?.[0]?.message?.content?.trim() || ''
+    const tokens=(n?:number)=>n && Number.isSafeInteger(n) && n>0 ? n : 0
+    return {text,model:text?'deepseek':'template',input:tokens(d.usage?.prompt_tokens),output:tokens(d.usage?.completion_tokens)}
   } catch (e) {console.warn('DeepSeek request failed',e instanceof Error?e.name:'unknown');return fallback}
 }
 

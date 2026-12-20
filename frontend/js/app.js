@@ -2425,9 +2425,6 @@ document.addEventListener("click", (e) => {
 function displayReport() {
     document.getElementById("report-modal").style.display = "flex";
     document.getElementById("report-export-area").scrollTop = 0;
-    const sun = document.getElementById("sun");
-    sun.hidden = typeof rental === "undefined" || !rental || rental.bbox !== state.bbox;
-    sun.open = false;
     renderCharts();
     renderChartLegend();
 }
@@ -3418,7 +3415,7 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
                 addBotMessage(state.paidReport.plan + (d.partial ? " · Сбор завершён частично. В отчёте только полученные места." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
                     (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
             }
-            if (enrichData) addBotMessage(d.review_count ? "Обзор отзывов добавлен в полный отчёт." : "Недостаточно данных для обзора отзывов.");
+            if (enrichData && d.summary) addBotMessage("Выводы по отзывам добавлены в полный отчёт.");
             if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
             return;
         }

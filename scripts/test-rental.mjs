@@ -189,7 +189,9 @@ console.log('Rental preview, access control, Google actor, review summary, circl
 for(const ai of [env.AI,undefined]){
   env.AI=ai
   const report = await (await post('report',{bbox:area.bbox,scraped_data:pro.data,scores:{overall:60}})).json()
-  assert.match(report.report,/Шум и музыка — 1 из 1/)
+  assert.match(report.report,/Шум и музыка/)
+  assert.match(report.report,/Солнце.*восточные окна.*равноденствия.*зимнего/)
+  assert.doesNotMatch(report.report,/Отзывов с текстом|ключевым словам|До трёх/)
   assert.match(report.report,/Районы — Mokotów/)
   assert.match(report.report,/Микрорайоны и кварталы — Sielce/)
   assert.match(report.report,/ЖК — ЖК Тест/)
@@ -198,6 +200,9 @@ for(const ai of [env.AI,undefined]){
 assert.doesNotMatch(JSON.stringify([...store.values()]),/Private|private.jpg/)
 console.log('Report with and without AI, nearby areas and privacy OK')
 
+const neutral=await (await post('report',{bbox:area.bbox,scraped_data:[{reviewStats:{count:3,hits:[0,0,0,0,0,0]}}]})).json()
+assert.doesNotMatch(neutral.report,/посетители рядом|выборке не удалось/)
+assert.match(pro.report,/Солнце/)
 const follow={run_id:pro.run_id,question:'Транспорт?'}
 assert.equal(pro.questions_left,10)
 assert(Math.abs(pro.expires-now()-86400000)<60000)
@@ -216,6 +221,11 @@ assert.equal((await post('chat',{question:'Транспорт?'},token)).status,
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,11)
 assert.equal(db.prepare('SELECT questions FROM orders WHERE run=?').get(pro.run_id).questions,10)
 Date.now=now
+const usageStats=await (await worker.fetch(new Request('https://atlas.test/api/admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}}),env,{})).json()
+const operation=usageStats.recent.find(r=>r.status==='done')
+assert.equal(operation.tin,11*160)
+assert.equal(operation.tout,11*65)
+assert.equal(usageStats.days[0].tout,operation.tout)
 console.log('Ten paid questions only, no DeepSeek calls from free endpoints')
 assert.equal((await admin({...config,daily:30})).status,200)
 assert.equal((await admin({...confirmed,ref:'bad',plan:'Free'})).status,400)

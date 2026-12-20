@@ -38,7 +38,6 @@ function resetAnalysis() {
     rentEl("rail-districts").classList.remove("nav-ready");
     rentEl("search-input").value = rentEl("chat-input").value = "";
     updateChatInputState();
-    rentEl("sun").hidden = true;
     renderChangesBlock();
     ensureChatIntro();
 }
@@ -78,7 +77,6 @@ function selectRental(lat,lon,name) {
     rentEl("rent-save").hidden = true;
     updateChatInputState();
     rentEl("actions-panel").style.display = "flex";
-    rentEl("sun").open = false;
     if (isMobile()) { showAnalyzeToolbar(); openMobileChat(); }
     else rentEl("sidebar").scrollTop = 0;
     rentEl("rent-note").textContent = "Выберите радиус и нажмите «Обзор района» или «Разбор района».";
@@ -251,37 +249,6 @@ map.on("click",e=>{
     choosePoint(lat,lng,lat.toFixed(5)+" / "+lng.toFixed(5));
 });
 rentEl("mobile-handle").onkeydown = e=>{ if (e.key==="Enter") openMobileChat(); };
-
-// NOAA fractional-year approximation. UTC prevents the browser's timezone
-// from being mistaken for the property's timezone.
-function updateSun() {
-    rentEl("sun-result").textContent = "";
-    const date = rentEl("sun-date").valueAsDate;
-    if (!rental || !date || !rentEl("sun").open) return;
-    const hour = +rentEl("sun-hour").value;
-    const D = Math.PI/180, {sin,cos} = Math;
-    const year = date.getUTCFullYear(), start = Date.UTC(year,0,1);
-    const g = 2*Math.PI*(date-start+(hour-12)*3600000)/(Date.UTC(year+1,0,1)-start);
-    const eq = 229.18*(.000075+.001868*cos(g)-.032077*sin(g)-.014615*cos(2*g)-.040849*sin(2*g));
-    const dec = .006918-.399912*cos(g)+.070257*sin(g)-.006758*cos(2*g)+.000907*sin(2*g)-.002697*cos(3*g)+.00148*sin(3*g);
-    const h = (hour*15+eq/4+rental.lon-180)*D, lat = rental.lat*D;
-    const elevation = Math.asin(sin(lat)*sin(dec)+cos(lat)*cos(dec)*cos(h))/D;
-    const az = Math.atan2(-sin(h),Math.tan(dec)*cos(lat)-sin(lat)*cos(h));
-    const degrees = Math.round((az/D+360)%360)%360;
-    const direction = ["север","северо-восток","восток","юго-восток","юг","юго-запад","запад","северо-запад"][Math.round(degrees/45)%8];
-    const result = rentEl("sun-result");
-    result.textContent = hour+":00 UTC · "+(elevation<=0 ? "Солнце за горизонтом" :
-        direction+", азимут "+degrees+"°, высота "+Math.round(elevation)+"°");
-    if (elevation>0) {
-        const arrow=document.createElement("span");
-        arrow.setAttribute("aria-hidden","true");
-        arrow.textContent="↑";
-        arrow.style.transform="rotate("+degrees+"deg)";
-        result.prepend(arrow);
-    }
-}
-rentEl("sun-date").valueAsDate = new Date();
-rentEl("sun").ontoggle = rentEl("sun-hour").oninput = rentEl("sun-date").oninput = updateSun;
 
 // Outlines are independent of both report types. Changing radius reuses
 // the same 1.2 km inventory and never starts a paid or free analysis.
