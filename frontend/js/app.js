@@ -518,8 +518,21 @@ function openProfile() {
     if (history.length === 0) {
         const empty = document.createElement("div");
         empty.className = "history-empty";
-        empty.textContent = "Пока нет сохранённых анализов";
+        const allowed = window.cpData.enabled("history");
+        empty.textContent = allowed ? "Пока нет сохранённых анализов" : "История выключена в настройках данных, поэтому анализы не сохраняются.";
         container.appendChild(empty);
+        if (!allowed) {
+            const allow = document.createElement("button");
+            allow.className = "btn-primary";
+            allow.textContent = "Включить историю";
+            allow.onclick = () => {
+                window.cpData.allowHistory();
+                if (state.bbox && state.scores) saveToHistory(currentPaidRun() ? "pro+ai" : "free",state.organizations.length,state.scores.overall);
+                saveComparisons();
+                openProfile();
+            };
+            container.appendChild(allow);
+        }
     } else {
         const list = document.createElement("div");
         list.className = "history-list";
@@ -630,10 +643,18 @@ function saveToHistory(mode, placesCount, score) {
         scrapedData: state.scrapedData.slice(0, 100),
         orgText: state.orgText.substring(0, 5000),
         categories: state.categories,
+        report: currentPaidRun() ? state.reportCache : null,
+        paid: currentPaidRun() ? {...state.paidReport,report:undefined} : null,
         date: new Date().toISOString()
     });
     history = history.slice(0, 20);
-    try { window.cpData.setItem(key, JSON.stringify(history)); } catch { addBotMessage("В браузере нет места для сохранения истории."); }
+    try {
+        // The browser keeps about 5 MB. Drop the oldest entries instead of losing the new one.
+        for (;;) {
+            try { window.cpData.setItem(key, JSON.stringify(history)); break; }
+            catch (e) { if (history.length < 2) throw e; history.pop(); }
+        }
+    } catch { addBotMessage("В браузере нет места для сохранения истории."); }
 }
 
 function loadFromHistory(idx) {
@@ -659,11 +680,13 @@ function loadFromHistory(idx) {
     state.scrapedData = h.scrapedData || [];
     state.orgText = h.orgText || "";
     state.categories = h.categories || {};
-    state.reportCache = null;
+    state.reportCache = h.report || null;
+    state.paidReport = h.paid && h.report ? {...h.paid,area:h.bbox,report:h.report} : null;
     let shape = null;
     if (rental) {
         rental.bbox=state.bbox;
         showRental(state.organizations,{});
+        if (rental.rows && h.paid) rental.rows["Рейтинг мест"] = state.scores.avg_rating || "—";
         if (h.places>state.organizations.length) rentEl("rent-note").append(" В истории сохранены только первые 100 мест.");
     } else if (h.shape && h.shape.points && h.shape.points.length >= 2) {
         const latlngs = h.shape.points.map(p => [p.lat, p.lng]);
@@ -2369,11 +2392,12 @@ function showScores(s) {
         }
         html += '</section>';
     }
-    if (s.closed_permanently || s.closed_temporarily || s.open_now) {
+    if (s.closed_permanently || s.closed_temporarily || s.open_now || s.working) {
         html += '<div class="score-card score-status-card">';
-        html += '<div class="score-label">Статус заведений</div>';
+        html += '<div class="score-label">Статус мест, проверенных в Google Maps</div>';
         html += '<div class="status-row">' +
-            '<span class="status-chip open">Открыто: ' + (s.open_now || 0) + '</span>' +
+            (s.working ? '<span class="status-chip open">Работают: ' + s.working + '</span>' :
+                s.open_now ? '<span class="status-chip open">Открыто: ' + s.open_now + '</span>' : '') +
             '<span class="status-chip temp">⏸ Временно: ' + (s.closed_temporarily || 0) + '</span>' +
             '<span class="status-chip closed">Закрыто навсегда: ' + (s.closed_permanently || 0) + '</span></div>';
         html += '</div>';
@@ -3710,7 +3734,7 @@ function moveChatToMobile() {
 
     if (!mobileBody || !chat) return;
 
-    mobileBody.prepend(document.getElementById("rent"), document.getElementById("scores-panel"), document.getElementById("actions-panel"));
+    mobileBody.prepend(document.getElementById("reset-dock"), document.getElementById("rent"), document.getElementById("scores-panel"), document.getElementById("actions-panel"));
 
     if (quick) {
         quick.style.display = quick.style.display === "none" ? "none" : "grid";
@@ -3727,7 +3751,7 @@ function moveChatBackToSidebar() {
 
     if (!sidebarEl || !chat) return;
 
-    sidebarEl.prepend(document.getElementById("rent"), document.getElementById("scores-panel"));
+    sidebarEl.prepend(document.getElementById("reset-dock"), document.getElementById("rent"), document.getElementById("scores-panel"));
     document.getElementById("scores-panel").after(document.getElementById("actions-panel"));
     if (quick && mobileBody && mobileBody.contains(quick)) {
         sidebarEl.appendChild(quick);

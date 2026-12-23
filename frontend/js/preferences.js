@@ -17,6 +17,7 @@
     window.cpData = {
         enabled,
         getItem(k) { return enabled(group(k)) ? localStorage.getItem(k) : null; },
+        allowHistory() { save(enabled("theme"),true); },
         setItem(k,v) { if (enabled(group(k))) localStorage.setItem(k,v); }
     };
     function sync() {

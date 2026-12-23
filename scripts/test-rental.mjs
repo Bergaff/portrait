@@ -36,7 +36,10 @@ global.fetch = async (target,init) => {
     assert.equal(prompt.model,'deepseek-flash')
     assert.equal(prompt.max_tokens,prompt.messages[0].content.includes("Answer the tenant")?500:1400)
     assert(!init.body.includes('Private'))
-    return Response.json({choices:[{message:{content:'Памятка'}}],usage:{prompt_tokens:160,completion_tokens:65}})
+    const text=prompt.messages[0].content, ru=/in Russian\.\s*$/.test(text) || text.includes('Answer the tenant or buyer in Russian')
+    // The first reply ignores the requested language, as the real model sometimes does.
+    const content=ru?'Памятка':text.startsWith('Translate')?'Check the yard (Образование) and Госучреждения':'Проверьте двор и окна'
+    return Response.json({choices:[{message:{content}}],usage:{prompt_tokens:160,completion_tokens:65}})
   }
   if(url.startsWith('https://hoodmaps.com/')) {
     assert.equal(url,'https://hoodmaps.com/api/warsaw')
@@ -159,8 +162,9 @@ assert.equal(await balance(),1)
 assert.equal((await admin({...config,apifyCents:null})).status,200)
 const both=await Promise.all([post('scrape/start',area,token),post('scrape/start',area,token)])
 const pro=await both.find(r=>r.status===200).json()
-assert(pro.report.includes('Памятка'))
-assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
+assert(pro.report.includes('Check the yard and government offices'))
+assert.doesNotMatch(pro.report,/Проверьте двор и окна/)
+assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,2)
 assert.equal(pro.status,'SUCCEEDED',JSON.stringify(pro))
 assert.equal(pro.data.length,1)
 assert(pro.infrastructure.some(p=>p.types.includes('bus_stop')))
@@ -193,11 +197,11 @@ assert.equal(await balance(),1)
 const stats=await (await worker.fetch(new Request('https://atlas.test/api/admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}}),env,{})).json()
 assert.equal(stats.days[0].done,1)
 assert.equal(stats.days[0].sales,2)
-assert.equal(stats.days[0].tin,160)
+assert.equal(stats.days[0].tin,320)
 assert.equal(stats.spend.reserved,60)
 assert.equal(stats.recent.find(r=>r.status==='done').reserved,60)
 assert(!JSON.stringify(stats).includes(buyer))
-assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
+assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,2)
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
 const checked=await (await post('analyze',area)).json()
 assert.equal(checked.source,'osm')
@@ -288,15 +292,15 @@ for(const question of ['Напиши скрипт про транспорт','Ш
 }
 assert.equal(db.prepare('SELECT questions FROM orders WHERE run=?').get(pro.run_id).questions,0)
 for(let i=0;i<11;i++) await post('chat',{...follow,history:[{content:'Private'}],org_text:'Private'},fresh)
-assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,11)
+assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,12)
 assert.equal((await post('chat',{question:'Транспорт?'},token)).status,402)
-assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,11)
+assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,12)
 assert.equal(db.prepare('SELECT questions FROM orders WHERE run=?').get(pro.run_id).questions,10)
 Date.now=now
 const usageStats=await (await worker.fetch(new Request('https://atlas.test/api/admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}}),env,{})).json()
 const operation=usageStats.recent.find(r=>r.status==='done')
-assert.equal(operation.tin,11*160)
-assert.equal(operation.tout,11*65)
+assert.equal(operation.tin,12*160)
+assert.equal(operation.tout,12*65)
 assert.equal(usageStats.days[0].tout,operation.tout)
 console.log('Ten paid questions only, no DeepSeek calls from free endpoints')
 assert.equal((await admin({...config,daily:30})).status,200)
@@ -537,7 +541,7 @@ console.log('Signed Telegram tests, origin, role revocation, idempotency, spendi
 const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
 const diagnostic=await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()
 assert.deepEqual(diagnostic.apify_policy.limits.map(p=>[p.radius_m,p.max_places,p.max_charge_usd,p.actor_timeout_sec,p.wait_sec]),
- [[400,50,0.5,150,165],[800,72,0.6,240,255],[1200,120,1,300,315]])
+ [[400,50,0.5,210,225],[800,72,0.6,240,255],[1200,120,1,300,315]])
 assert.equal((await admin({...config,daily:100,apifyCents:50})).status,200)
 db.exec("UPDATE orders SET started=datetime('now','-2 days') WHERE started IS NOT NULL; UPDATE apify_holds SET day=date('now','-2 days')")
 for(const k of store.keys()) if(k.startsWith('rl:pro:')) store.delete(k)
@@ -563,7 +567,7 @@ assert.equal(db.prepare("SELECT sum(cents) n FROM apify_holds WHERE day=date('no
 assert.equal((await admin({...config,daily:100,apifyCents:210})).status,200)
 assert.equal((await testRun(795)).status,202)
 assert.equal((await testRun(1200)).status,202)
-for(const [i,[cost,seconds,places]] of [[0.5,150,50],[0.6,240,72],[1,300,120]].entries()){
+for(const [i,[cost,seconds,places]] of [[0.5,210,50],[0.6,240,72],[1,300,120]].entries()){
   const [q,input]=attempts[i]
   assert.equal(+q.get('maxTotalChargeUsd'),cost)
   assert.equal(+q.get('timeout'),seconds)

@@ -15,7 +15,7 @@ const RUN_TTL_SEC = 900 // результат запуска живёт 15 ми�
 const FAST_MEMORY_MB=8192
 
 const tiers=[
-  {radius:400,places:50,cents:50,seconds:150},
+  {radius:400,places:50,cents:50,seconds:210},
   {radius:800,places:72,cents:60,seconds:240},
   {radius:1200,places:120,cents:100,seconds:300},
 ] as const
@@ -34,6 +34,20 @@ export const CATEGORY_QUERIES: Record<string, string> = {
   Услуги: 'laundry',
   Госучреждения: 'local government office',
 }
+/* One or two categories in a small circle returned a dozen places for the full price.
+   A short selection therefore gets related terms. The place limit and cost cap stay the same. */
+const EXTRA_QUERIES: Record<string, string[]> = {
+  Еда: ['restaurant', 'bar'], Здоровье: ['clinic', 'dentist'], Шопинг: ['convenience store', 'clothing store'],
+  Красота: ['hairdresser', 'nail salon'], Спорт: ['yoga studio', 'swimming pool'], Образование: ['kindergarten', 'library'],
+  Досуг: ['playground', 'cinema'], Авто: ['parking lot', 'gas station'], Финансы: ['atm'], Услуги: ['post office', 'tailor'],
+}
+export function searchTerms(categories: string[]): string[] {
+  const known = categories.filter(k => CATEGORY_QUERIES[k])
+  const extra = known.length === 1 ? 2 : known.length <= 3 ? 1 : 0
+  return [...known.map(k => CATEGORY_QUERIES[k]), ...known.flatMap(k => (EXTRA_QUERIES[k] ?? []).slice(0, extra))]
+}
+const categoryOfTerm = (term: unknown) =>
+  Object.keys(CATEGORY_QUERIES).find(k => CATEGORY_QUERIES[k] === term || EXTRA_QUERIES[k]?.includes(String(term)))
 
 export function apifyConfigured(env: Env): boolean {
   return Boolean(apifyToken(env) && actorId(env) === DEFAULT_ACTOR)
@@ -135,7 +149,7 @@ async function startRun(
   reviews: boolean,
   limit: Policy,
 ): Promise<{ run: ApifyRun; input: Record<string, unknown>; queries: string[] }> {
-  const queries = categories.map(k => CATEGORY_QUERIES[k]).filter(Boolean).slice(0,limit.places)
+  const queries = searchTerms(categories).slice(0,limit.places)
   if (!queries.length) throw new ApifyFailure('Нет поисковых категорий для Apify.')
   const input = {
     searchStringsArray:queries,
@@ -241,7 +255,7 @@ function extractStatus(raw: Record<string, unknown>): NormalizedPlace['status'] 
   const openNow = pick<boolean>(raw, ['openNow', 'isOpen', 'isOpenNow', 'opened'])
   if (typeof openNow === 'boolean') return 'OPERATIONAL'
   const hours = pick(raw, ['workingHours', 'openingHours', 'schedule', 'hours', 'workingHoursText'])
-  if (hours) return 'OPERATIONAL'
+  if (hours || (bool === false && temp === false)) return 'OPERATIONAL'
   return 'UNKNOWN'
 }
 
@@ -285,7 +299,7 @@ export function normalizeApifyItem(raw: unknown): NormalizedPlace | null {
   const categories = Array.isArray(categoriesRaw) ? categoriesRaw.map(String) : []
   const primary = categories[0] || String(categoriesRaw || 'другое')
 
-  const searchedFor = Object.keys(CATEGORY_QUERIES).find(k => CATEGORY_QUERIES[k] === r.searchString)
+  const searchedFor = categoryOfTerm(r.searchString)
   const rating = num(pick(r, ['totalScore','rating', 'score', 'avgRating', 'ratingValue', 'aggregateRating']))
   const reviews = num(pick(r, ['reviewsCount', 'reviews', 'numReviews', 'reviewCount', 'reviewCountAll']))
 
@@ -335,7 +349,7 @@ const SAMPLE_DAYS=7
 const SAMPLE_SHIFT=0.12 // centre shift plus radius change, as a share of the radius; about 90% overlap
 type Circle=Extract<AreaShape,{kind:'circle'}>
 type SharedSample={area:Circle;result:ApifyResult}
-const sampleKey=(kind:string,y:number,x:number)=>`gm:v2:${kind}:${y}:${x}`
+const sampleKey=(kind:string,y:number,x:number)=>`gm:v3:${kind}:${y}:${x}`
 const cell=(v:number)=>Math.floor(v*100)
 async function readSamples(env:Env,key:string):Promise<SharedSample[]> {
   try {
@@ -376,7 +390,7 @@ export async function fetchApifyPlaces(
   const radius=shape.kind==='circle'?shape.radius:Math.max(bbox.north-bbox.south,
     (bbox.east-bbox.west)*Math.cos((bbox.north+bbox.south)*Math.PI/360))*55660
   const limit=policy(env,radius)
-  const key = `google-counts-v6:${env.UI_LANG || 'en'}:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
+  const key = `google-counts-v7:${env.UI_LANG || 'en'}:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
 
   const kind=[env.UI_LANG||'en',limit.radius,+!!opts.reviews,limit.places,runKey({south:0,west:0,north:0,east:0},categories)].join(':')
 
@@ -398,7 +412,7 @@ export async function fetchApifyPlaces(
   }
 
   const started = Date.now()
-  const queries=categories.map(k=>CATEGORY_QUERIES[k]).filter(Boolean)
+  const queries=searchTerms(categories)
   if(!opts.resume && !await opts.authorize(limit.cents)) return {blocked:true}
   const done=opts.resume ? await readRun(env,opts.resume,(opts.elapsed??0)>=limit.wait) : (await startRun(env,shape,categories,!!opts.reviews,limit)).run
   if(!done || !terminal(done)){

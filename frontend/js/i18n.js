@@ -435,7 +435,12 @@ City Portrait · Проверьте район перед арендой | City 
 Средний рейтинг | Average rating | Durchschnittsbewertung
 по данным карт | based on map data | laut Kartendaten
 Средние оценки по категориям | Average ratings by category | Durchschnittsbewertungen nach Kategorie
-Статус заведений | Place status | Status der Orte
+Статус мест, проверенных в Google Maps | Status of places checked on Google Maps | Status der in Google Maps geprüften Orte
+Работают: {n} | Operating: {} | In Betrieb: {}
+История выключена в настройках данных, поэтому анализы не сохраняются. | History is off in the data settings, so analyses are not saved. | Der Verlauf ist in den Dateneinstellungen ausgeschaltet, daher werden Analysen nicht gespeichert.
+Включить историю | Turn on history | Verlauf einschalten
+Добавить адрес | Add an address | Adresse hinzufügen
+Найдите следующий адрес и запустите разбор района. Адрес появится в сравнении сам. | Find the next address and run the full analysis. The address will appear in the comparison by itself. | Suchen Sie die nächste Adresse und starten Sie die vollständige Analyse. Die Adresse erscheint automatisch im Vergleich.
 Открыто: {n} | Open: {} | Geöffnet: {}
 ⏸ Временно: {n} | ⏸ Temporarily closed: {} | ⏸ Vorübergehend geschlossen: {}
 Закрыто навсегда: {n} | Permanently closed: {} | Dauerhaft geschlossen: {}

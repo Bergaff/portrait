@@ -2,7 +2,7 @@ import {prepareSpend,reserveActor,releaseUnstarted} from './apify-budget'
 import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
-import {recordReport,activeReport,buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
+import {recordReport,activeReport,buyerReference,claimTest,claim,metric,deepReportIn,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
 import { briefSection, collectFacts, daySection, ratedPlaces, teaser, viewingChecklist } from './insights'
 import { openShared, shareReport } from './share'
 import { nearbyReport, reviewReport, sunParagraph, type countTopics } from './rental-report'
@@ -59,7 +59,7 @@ import { distanceMeters, parseArea, pointInShape, shapeAreaKm2, shapeBBox } from
 import { canTestReports, clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
 import type { Provider } from './signin'
 import { buildingAt, insideBuilding } from './building'
-import { questionLang, requestLang, writeIn } from './lang'
+import { langNames, namedCategories, questionLang, requestLang, writeIn } from './lang'
 import { countLang, logQuestion, visit } from './stats'
 import { supportRequest } from './support'
 
@@ -535,6 +535,8 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     const inventory=[...classified.filter(p=>p.status!=='CLOSED_PERMANENTLY'),...extra]
     const categoriesAll=categoriesForPlaces(inventory)
     const scores=calculateScores(inventory,bbox,false,shapeAreaKm2(area,bboxAreaKm2))
+    // Only cards from Google carry a status. Map objects have none and are not counted as working.
+    scores.working=classified.filter(p=>p.status==='OPERATIONAL').length
     scores.closed_permanently=classified.filter(p=>p.status==='CLOSED_PERMANENTLY').length
     const overview=extra.length?'## Что есть вокруг дома\nНа карте отмечено '+inventory.length+' объектов. Плотность — '+scores.poi_density+' на км².\n\n':''
     const center=[(bbox.south+bbox.north)/2,(bbox.west+bbox.east)/2]
@@ -564,9 +566,17 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       return [tags[0],{count:found.length,nearest:found.slice(0,3)}]
     }))
     const routeFacts=routes.map(({label,meters})=>'до '+label+' — '+meters+' м').join(', ')
-    const ai = await deepReport(env, writeIn(env)+AI_SYSTEM_RULES+
-      '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Не описывай поведение посетителей и дела двора, которых нет в данных. Не переводи метры в минуты. Не перечисляй все расстояния и не пиши чек-лист: они уже есть в отчёте. Пиши без первого лица, без оговорок о данных и без вступления к советам. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
-      '\nКоличество мест по категориям: '+JSON.stringify(categoriesAll))
+    const lang=env.UI_LANG||'en'
+    const ai = await deepReportIn(env, lang, writeIn(env)+AI_SYSTEM_RULES+
+      '\nWrite the section "What to check before you commit" for a person going to a viewing, with this heading in the output language. '+
+      'Link local features to everyday situations and give exactly two concrete tips in plain words. Use only the facts below. '+
+      'Do not describe the method, the sample size, visitors or what happens in the yard. Do not repeat the review topics. '+
+      'Do not list all distances, do not call any place the nearest of all, do not convert metres into minutes and do not write a checklist. '+
+      'Many parking lots or car services nearby do not show that parking is hard. A small number of places in a category is not a shortage when the nearest one is close. '+
+      'No first person, no disclaimers, no introduction to the tips. A mention in reviews does not prove a problem. Do not name people.\n'+
+      'Straight-line distances: '+routeFacts+'\n'+summary+
+      '\nPlaces by category: '+JSON.stringify(namedCategories(categoriesAll,lang))+
+      '\nThe data labels may be Russian. Write everything, including the heading, in '+langNames[lang]+'.')
     aiCode=ai.code
     stage="запись расхода DeepSeek в D1"
     // Keep billed usage even if the subsequent report storage fails.
@@ -590,7 +600,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       infrastructure:toOrganizations(extra),scores,categories:categoriesAll,
-      ratingsByCategory,chatFacts:{places:inventory.length,kinds,categories:categoriesAll,routes,ratingsByCategory,reviews:summary},
+      ratingsByCategory,chatFacts:{places:inventory.length,kinds,categories:namedCategories(categoriesAll,lang),routes,ratingsByCategory,reviews:summary},
       partial:!!res.partial, summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }

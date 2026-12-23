@@ -138,6 +138,7 @@ export type Scores = {
   avg_rating: number
   poi_density: number
   open_now: number
+  working?: number
   closed_permanently: number
   closed_temporarily: number
   unknown_status: number

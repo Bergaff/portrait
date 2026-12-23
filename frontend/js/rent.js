@@ -50,6 +50,18 @@ function placeResetButton() {
 }
 desktopLayout.addEventListener("change",placeResetButton);
 placeResetButton();
+/* A copy stays on top while the original is scrolled out of view. In the mobile sheet the
+   original is behind the sheet, so the copy appears after the first scroll. */
+const resetDock=rentEl("reset-dock"), resetCopy=resetDock.firstElementChild;
+resetCopy.onclick=()=>rentEl("new-analysis").click();
+function syncResetDock() {
+    const button=rentEl("new-analysis"), panel=resetDock.parentElement;
+    const gone=panel.contains(button) ? button.getBoundingClientRect().bottom<panel.getBoundingClientRect().top+4 : panel.scrollTop>60;
+    resetDock.hidden=button.hidden || !gone;
+    resetCopy.disabled=button.disabled;
+}
+document.addEventListener("scroll",syncResetDock,{capture:true,passive:true});
+new MutationObserver(syncResetDock).observe(rentEl("new-analysis"),{attributes:true,attributeFilter:["hidden","disabled"]});
 
 const radiusInputs = document.querySelectorAll('#rent-radius input');
 function getRadius() { return Number([...radiusInputs].find(i=>i.checked)?.value) || 800; }
@@ -248,6 +260,18 @@ function verdict(result) {
     return ["По вашим критериям лучше",shortName(result.leaders[0]),"Впереди по "+result.best+" из "+result.judged+" критериев, где есть разница."];
 }
 
+function addAddressButton(box,style) {
+    const button=box.appendChild(Object.assign(document.createElement("button"),{textContent:"Добавить адрес",className:style}));
+    button.onclick=()=>{
+        clearDrawnArea();
+        if (rental) return; // an analysis is still running
+        if (isMobile()) closeMobileChat();
+        else rentEl("sidebar").scrollTop=0;
+        rentEl("rent-note").textContent="Найдите следующий адрес и запустите разбор района. Адрес появится в сравнении сам.";
+        rentEl("search-input").focus();
+    };
+}
+
 function drawComparison() {
     const box = rentEl("rent-compare");
     box.replaceChildren();
@@ -263,7 +287,10 @@ function drawComparison() {
     const top = add(box,"section","");
     top.className="compare-verdict";
     add(top,"h3","Сравнение адресов");
-    if (comparisons.length<2) add(top,"p","Добавьте ещё один адрес, чтобы увидеть, какой лучше.");
+    if (comparisons.length<2) {
+        add(top,"p","Добавьте ещё один адрес, чтобы увидеть, какой лучше.");
+        addAddressButton(top,"btn-primary");
+    }
     else {
         const chips=add(top,"fieldset","");
         add(chips,"legend","Что для вас важно?");
@@ -298,6 +325,7 @@ function drawComparison() {
         const pdf=add(top,"button","Скачать сравнение");
         pdf.className="btn-primary";
         pdf.onclick=()=>openComparison(result);
+        if (comparisons.length<(comparisonLimit() || 7)) addAddressButton(top,"btn-outline");
     }
     const scroll=add(box,"div","");
     scroll.className="compare-table";

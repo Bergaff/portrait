@@ -188,3 +188,21 @@ assert.equal((await start('')).status,401)
 delete env.SUPABASE_SERVICE_KEY
 assert.equal((await start(token)).status,503)
 console.log('Languages, building, support and sign-in statuses OK')
+{
+  const load=async file=>{
+    const {outputFiles}=buildSync({entryPoints:[file],bundle:true,format:'esm',write:false})
+    return import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+  }
+  const {wrongLanguage,withoutRussianLabels}=await load('worker/lang.ts')
+  assert.equal(wrongLanguage('Бар в 98 м по прямой. Проверьте окна.','en'),true)
+  assert.equal(wrongLanguage('The bar is 98 m away. Check the windows of the flat.','en'),false)
+  assert.equal(wrongLanguage('The bar is 98 m away. Check the windows of the flat.','de'),true)
+  assert.equal(wrongLanguage('Die Bar ist 98 m entfernt. Prüfen Sie, wohin die Fenster gehen.','de'),false)
+  assert.equal(withoutRussianLabels('One government institution (Госучреждения) and 49 in Авто.','en'),'One government institution and 49 in car services and parking lots.')
+  assert.equal(withoutRussianLabels('Кафе «Еда» рядом','ru'),'Кафе «Еда» рядом')
+  const {searchTerms}=await load('worker/apify.ts')
+  assert.deepEqual(searchTerms(['Еда','Здоровье']),['cafe','pharmacy','restaurant','clinic'])
+  assert.deepEqual(searchTerms(['Еда']),['cafe','restaurant','bar'])
+  assert.equal(searchTerms(['Еда','Здоровье','Шопинг','Красота','Спорт']).length,5)
+  console.log('Answer language, category labels and search terms OK')
+}

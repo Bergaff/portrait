@@ -1,7 +1,7 @@
 import {prepareSpend,spendStatus} from './apify-budget'
 import type {Env,Lang} from './env'
 import {json, fail} from './http'
-import {langNames,wrongLanguage} from './lang'
+import {langNames,wrongLanguage,withoutRussianLabels} from './lang'
 import {usageStats} from './stats'
 
 interface Statement {
@@ -290,6 +290,22 @@ export async function deepReport(env:Env,prompt:string,chat=false){
   } catch (e) {return fallback(e instanceof Error && e.name==='TimeoutError'?'timeout':'network')}
 }
 
+/** The model sometimes keeps the language of the data. Translate such a reply once, then drop it. */
+export async function deepReportIn(env:Env,lang:Lang,prompt:string,chat=false){
+  const reply=await deepReport(env,prompt,chat)
+  // A few copied labels do not need a second request.
+  reply.text=withoutRussianLabels(reply.text,lang)
+  if(wrongLanguage(reply.text,lang)) {
+    const fixed=await deepReport(env,'Translate this text into '+langNames[lang]+'. Keep the names of places and streets and the Markdown unchanged. Return only the translation.\n'+reply.text,chat)
+    reply.input+=fixed.input
+    reply.output+=fixed.output
+    // A wrong language is not a usable answer: the caller falls back or returns the question.
+    const text=withoutRussianLabels(fixed.text,lang)
+    reply.text=wrongLanguage(text,lang)?'':text
+  }
+  return reply
+}
+
 // A paid report gives its owner ten short follow-ups within 24 hours.
 export async function followUp(env:Env,run:string,owner:string,question:string,canTest:boolean,lang:Lang) {
   const db=env.LEDGER
@@ -319,18 +335,11 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
   if(!attempt) return refund('Ответы ИИ по этому отчёту приостановлены после повторных сбоев. Обратитесь в поддержку. Вопрос не списан.')
   // The question decides the answer language, not the interface or the Russian labels in the data.
   const name=langNames[lang]
-  const reply=await deepReport(env,'Answer the tenant or buyer in '+name+', using only the report data, up to 120 words. Question: '+question+
+  const reply=await deepReportIn(env,lang,'Answer the tenant or buyer in '+name+', using only the report data, up to 120 words. Question: '+question+
     '. No code, links or advice outside the area topic. Give concrete numbers, explain what they mean for everyday life and suggest one check on site. '+
     'Do not draw conclusions about who lives there. If the data does not cover something, say so plainly. '+
     'Labels in the data are Russian: translate them, but keep the names of places and streets unchanged. Report data: '+facts+
     '\nWrite the whole answer in '+name+'.',true)
-  if(wrongLanguage(reply.text,lang)) {
-    const fixed=await deepReport(env,'Translate this text into '+name+'. Keep the names of places and streets unchanged. Return only the translation.\n'+reply.text,true)
-    reply.input+=fixed.input
-    reply.output+=fixed.output
-    // A wrong language is not a usable answer: the refund below returns the question.
-    reply.text=wrongLanguage(fixed.text,lang)?'':fixed.text
-  }
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
     .bind(reply.input,reply.output,run).run()
   if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text)) {
