@@ -225,7 +225,7 @@ function updateChatInputState() {
     chatInput.disabled = !open || !!state.chatBusy;
     if (sendBtn) sendBtn.disabled = chatInput.disabled;
     chatInput.parentElement.hidden = !open;
-    document.getElementById("quick-questions").style.display = open ? "flex" : "none";
+    document.getElementById("quick-questions").style.display = open ? "grid" : "none";
     document.getElementById("chat-access").textContent = !paid
         ? "После платного разбора доступны 10 вопросов ИИ в течение 24 часов."
         : expired ? "Срок для вопросов истёк." : !open ? "Все 10 вопросов использованы."
@@ -2379,11 +2379,11 @@ function showScores(s) {
 
     const metrics = [
         { label: "Еда", value: s.food }, { label: "Здоровье", value: s.health },
-        { label: "Шопинг", value: s.shopping }, { label: "Спорт", value: s.sport },
+        { label: "Шопинг", value: s.shopping }, { label: "Красота", value: s.beauty }, { label: "Спорт", value: s.sport },
         { label: "Образование", value: s.education }, { label: "Досуг", value: s.entertainment },
         { label: "Разнообразие", value: s.diversity }
     ];
-    html += '<div class="score-card"><div class="score-label">Метрики</div><p class="metric-hint">Один клик выделяет категорию на карте. Двойной клик возвращает все категории.</p><div class="metrics-grid">';
+    html += '<div class="score-card"><div class="score-label">Метрики</div><p class="metric-hint"><b>Один клик</b> <span>выделяет категорию на карте</span><br><b>Двойной клик</b> <span>возвращает все категории</span></p><div class="metrics-grid">';
     metrics.forEach(m => {
         const score=Number.isFinite(m.value) ? m.value : null;
         const color = m.value >= 60 ? "var(--success)" : m.value >= 30 ? "var(--warning)" : "var(--destructive)";
@@ -2518,7 +2518,7 @@ async function generateReport() {
 /* Одна палитра на все графики отчёта: категория красится одинаково в круге,
    в полосах и в подписях. Раньше цвет брался из общей очереди CHART_TONES,
    поэтому в круге «Еда» была одного цвета, а в полосах та же «Еда» — другого. */
-const REPORT_CATS = [
+const ALL_REPORT_CATS = [
     { key: "food", label: "Еда", color: "#c08a63" },
     { key: "health", label: "Здоровье", color: "#a9795a" },
     { key: "shopping", label: "Шопинг", color: "#d3a17a" },
@@ -2529,6 +2529,9 @@ const REPORT_CATS = [
     { key: "diversity", label: "Разнообразие", color: "#8f6a52" }
 ];
 
+// A metric without data is left out: zero would read as "none nearby".
+const reportCats = () => ALL_REPORT_CATS.filter(c=>c.key!=="beauty" || Number.isFinite(state.scores?.beauty));
+
 function reportShares() {
     /* Доли категорий считаем из того же источника, что и полосы: state.categories
        содержит число мест по категориям, пришедшее с сервера. */
@@ -2536,7 +2539,7 @@ function reportShares() {
     const names = Object.keys(cats);
     const total = names.reduce((acc, n) => acc + (Number(cats[n]) || 0), 0);
     return names.map((name) => {
-        const meta = REPORT_CATS.find((c) => c.label === name);
+        const meta = ALL_REPORT_CATS.find((c) => c.label === name);
         return {
             name: name,
             value: Number(cats[name]) || 0,
@@ -2615,7 +2618,7 @@ function renderCharts(pdfInk) {
     if (target.barChart) { target.barChart.destroy(); target.barChart = null; }
     const barEl = surface("barChart");
     if (barEl) {
-        const bars = REPORT_CATS.map((c) => ({
+        const bars = reportCats().map((c) => ({
             label: tr(c.label),
             value: Number(s[c.key] || 0),
             color: c.color
@@ -2656,14 +2659,14 @@ function renderCharts(pdfInk) {
         target.radarChart = new Chart(radarEl, {
             type: "radar",
             data: {
-                labels: REPORT_CATS.map((c) => tr(c.label)),
+                labels: reportCats().map((c) => tr(c.label)),
                 datasets: [{
                     label: tr("Район"),
-                    data: REPORT_CATS.map((c) => Number(s[c.key] || 0)),
+                    data: reportCats().map((c) => Number(s[c.key] || 0)),
                     backgroundColor: "rgba(176,122,90,0.16)",
                     borderColor: "#b07a5a",
                     borderWidth: 2,
-                    pointBackgroundColor: REPORT_CATS.map((c) => c.color),
+                    pointBackgroundColor: reportCats().map((c) => c.color),
                     pointBorderColor: "#2b2724",
                     pointRadius: 3
                 }]
@@ -2807,6 +2810,13 @@ function buildReportPages(theme="classic",printCharts=null) {
     const title = state.areaName || tr("Анализ района");
     ctx0.fillText(title, M, y + 16);
     y += 34;
+    const home = typeof rental!=="undefined" && rental?.bbox===state.bbox ? rental : null;
+    if (home?.name && home.name!==title) {
+        ctx0.font = `${PDF_FONT.body}px Helvetica, Arial, sans-serif`;
+        const lines = wrapTextLines(ctx0,home.name + " · " + tr("Радиус " + home.radius + " м"),W - M * 2);
+        lines.forEach(line=>{ ctx0.fillText(line,M,y); y += 14; });
+        y += 4;
+    }
 
     ctx0.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
     ctx0.fillStyle = muted;
@@ -2824,7 +2834,7 @@ function buildReportPages(theme="classic",printCharts=null) {
     ctx0.fillStyle = ink;
     ctx0.fillText(tr("Метрики по категориям"), M, y);
     y += 12;
-    REPORT_CATS.forEach((cat) => {
+    reportCats().forEach((cat) => {
         ensure(20);
         const ctx = page.getContext("2d");
         const value = Number(s[cat.key] || 0);
@@ -2848,6 +2858,7 @@ function buildReportPages(theme="classic",printCharts=null) {
         const ctx = page.getContext("2d");
         ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
         ctx.fillStyle = ink;
+        y += 12;
         ctx.fillText(tr("Состав района"), M, y);
         y += 14;
         ctx.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
@@ -2868,10 +2879,11 @@ function buildReportPages(theme="classic",printCharts=null) {
     }
 
     /* Текст отчёта, постранично */
-    ensure(30);
+    ensure(60);
     let ctx = page.getContext("2d");
     ctx.fillStyle = ink;
     ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
+    y += 12;
     ctx.fillText(tr("Разбор"), M, y);
     y += 16;
 
@@ -2897,8 +2909,6 @@ function buildReportPages(theme="classic",printCharts=null) {
             if (isHeading && y > M + 40) y += 6;
             ctx.fillStyle = isHeading ? ink : dark ? "#e9e5df" : "#3a342f";
             ctx.font = font;
-            const source=w.match(/https:\/\/hoodmaps\.com\/[a-z0-9-]+-neighborhood-map/);
-            if(source) page.hoodLink={url:source[0],y:H-y};
             ctx.fillText(w, M, y);
             y += lineHeight;
         });
@@ -2988,12 +2998,10 @@ function pagesToPdf(pages /*, title */) {
         pageIds.push(pageId(i));
 
         /* Страница: ссылки на своё содержимое и свою картинку. */
-        const link=canvas.hoodLink;
-        const annotation=link ? `/Annots [<< /Type /Annot /Subtype /Link /Rect [48 ${link.y-3} 547 ${link.y+11}] /Border [0 0 0] /A << /S /URI /URI (${pdfEscape(link.url)}) >> >>] ` : "";
         offsets[pageId(i)] = offset;
         push(`${pageId(i)} 0 obj\n<< /Type /Page /Parent ${pagesId} 0 R ` +
              `/MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${imageId(i)} 0 R >> >> ` +
-             annotation + `/Contents ${contentId(i)} 0 R >>\nendobj\n`);
+             `/Contents ${contentId(i)} 0 R >>\nendobj\n`);
 
         const content = `q\n${W} 0 0 ${H} 0 0 cm\n/Im0 Do\nQ\n`;
         offsets[contentId(i)] = offset;
@@ -3488,14 +3496,17 @@ function ensureChatIntro() {
     box.insertBefore(intro, box.firstChild || null);
 }
 
-function addBotMessage(t) {
+// lang is set for chat answers: they follow the language of the question.
+function addBotMessage(t,lang) {
     state.chatHistory.push({ role: "assistant", content: t });
     const c = document.getElementById("chat-messages");
     ensureChatIntro();
     const d = document.createElement("div");
     const isError = /^(Ошибка|Не удалось|Таймаут|Превышено)/.test(t.trim());
     d.className = "message msg-assistant" + (isError ? " msg-error" : "");
-    d.innerHTML = markdownToHtml(trText(t));
+    if (lang) d.dataset.raw = "";
+    else d.source = t;
+    d.innerHTML = markdownToHtml(lang ? inLanguage(lang,()=>trText(t)) : trText(t));
     c.appendChild(d);
     c.scrollTop = c.scrollHeight;
 }
@@ -3543,7 +3554,8 @@ function setChatBusy(b) {
 function showDistrictAnswer(d,area) {
     if (area!==state.bbox) return;
     const answer=d.answer || "Пустой ответ";
-    if(!d.row || !rental?.nearby) return addBotMessage(answer);
+    const say=text=>addBotMessage(text,d.lang);
+    if(!d.row || !rental?.nearby) return say(answer);
     const groups={...needs,"Школы":["school"],"Детские сады":["kindergarten","preschool"],
         "Кафе и рестораны":["restaurant","cafe","fast_food"],"Парковка":["parking","parking_entrance"]};
     const places=tags=>rental.nearby.filter(p=>tags.some(tag=>p.types?.includes(tag)||p.amenity===tag));
@@ -3556,7 +3568,7 @@ function showDistrictAnswer(d,area) {
     }
     const facts=[];
     if(d.row==="Жители") {
-        if(!answer.includes("не списан")) return addBotMessage(answer);
+        if(!answer.includes("не списан")) return say(answer);
         const cues=[
             [["bar","pub","nightclub"],"По вечерам сюда могут приходить гости баров и клубов"],
             [["university","college"],"В учебные дни рядом могут быть студенты"],
@@ -3569,7 +3581,7 @@ function showDistrictAnswer(d,area) {
             if(p) facts.push(phrase+". Рядом — "+label(p)+".");
             if(facts.length===2) break;
         }
-        return addBotMessage(["**По данным карты**",...facts,
+        return say(["**По данным карты**",...facts,
           "Кто живёт в самом доме, по заведениям определить нельзя. Загляните во двор в будний вечер, когда соседи возвращаются домой.",answer].join("\n\n"));
     }
     if(["Обзор","Пробелы"].includes(d.row)) {
@@ -3593,7 +3605,7 @@ function showDistrictAnswer(d,area) {
         if(d.row==="Школы" && !found.length && places(groups["Детские сады"]).length)
             facts.push("В общей строке образования учтены детские сады. Ближайший — "+label(places(groups["Детские сады"])[0])+".");
     }
-    addBotMessage([...facts,answer].join("\n"));
+    say([...facts,answer].join("\n"));
 }
 
 async function sendMessage(question) {
@@ -3627,7 +3639,7 @@ async function sendMessage(question) {
     finally { setChatBusy(false); }
 }
 
-function askQuick(q) { return sendMessage(q); }
+function askQuick(q) { return sendMessage(tr(q)); }
 
 document.getElementById("chat-input").addEventListener("keypress", e => { if (e.key === "Enter" && !state.chatBusy) sendMessage(); });
 
@@ -3645,7 +3657,7 @@ function atlasEscape(value) {
 }
 function markdownToHtml(t) {
     if (!t) return "";
-    return atlasEscape(t).replace(/https:\/\/hoodmaps\.com\/[a-z0-9-]+-neighborhood-map/g, url=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">Hoodmaps ↗</a>').replace(/^## (.+)$/gm, "<h2>$1</h2>")
+    return atlasEscape(t).replace(/^## (.+)$/gm, "<h2>$1</h2>")
             .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
             .replace(/\*(.*?)\*/g, "<em>$1</em>")
             .replace(/\n/g, "<br>");
@@ -3671,7 +3683,7 @@ function moveChatToMobile() {
     mobileBody.prepend(document.getElementById("rent"), document.getElementById("scores-panel"), document.getElementById("actions-panel"));
 
     if (quick) {
-        quick.style.display = quick.style.display === "none" ? "none" : "flex";
+        quick.style.display = quick.style.display === "none" ? "none" : "grid";
         mobileBody.appendChild(quick);
     }
 
@@ -3814,4 +3826,19 @@ document.addEventListener('DOMContentLoaded', function() {
         input.setAttribute('autocapitalize', 'none');
         input.setAttribute('spellcheck', 'false');
     });
+});
+
+// Text in the DOM is translated by i18n.js. Messages, canvases and dates are redrawn here.
+document.addEventListener("cp-language", () => {
+    document.querySelectorAll("#chat-messages .message").forEach(el => {
+        if (el.source) el.innerHTML = markdownToHtml(trText(el.source));
+    });
+    updateReportAccess();
+    updateChatInputState();
+    if (state.reportCache) document.getElementById("report-text").innerHTML = markdownToHtml(trText(state.reportCache));
+    if (document.getElementById("report-modal").style.display === "flex") {
+        renderCharts();
+        renderChartLegend();
+    }
+    paintSvgIcons();
 });

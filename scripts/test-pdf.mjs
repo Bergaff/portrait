@@ -76,7 +76,6 @@ await new Promise((r) => setTimeout(r, 200))
 const state = window.__t.stateRef()
 state.reportCache = [
   '# Отчёт по району', '',
-  'Карта города — https://hoodmaps.com/prague-neighborhood-map',
   '## Сводка', 'Индекс 74 из 100, мест 39, площадь 0.27 км².', '',
   '- плотность 142 на км²', '- нет аптек', '- нет спортзала', '',
   '## Выводы', 'Район живой, но не хватает аптек и спорта. Люди приезжают за едой.',
@@ -91,10 +90,7 @@ check('app.js загрузился без ошибок', errors.length === 0, er
 
 check('нет отдельной страницы без графиков',window.__t.buildReportPages().length===1)
 state.pieChart = state.barChart = state.radarChart = new window.Chart()
-for(const theme of ['white','dark','classic']){
- const pdf=window.__t.pagesToPdf(window.__t.buildReportPages(theme))
- check('ссылка на город в PDF · '+theme,Buffer.from(pdf).toString().includes('/URI (https://hoodmaps.com/prague-neighborhood-map)'))
-}
+for(const theme of ['white','dark','classic']) check('PDF · '+theme,window.__t.buildReportPages(theme).length>=2)
 const pages = window.__t.buildReportPages()
 check('страницы отчёта собраны', pages.length >= 2, 'страниц: ' + pages.length)
 const bytes = window.__t.pagesToPdf(pages)

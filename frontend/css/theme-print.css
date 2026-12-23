@@ -1929,9 +1929,9 @@ body[data-theme="light"] .modal-bg { background: rgba(36, 35, 33, 0.45); }
 #map-tools:not([open]) #map-controls { display:none }
 #map-controls { display:grid; gap:6px; margin-top:6px }
 #map-controls .map-tool-btn { width:38px; height:38px }
-.point-choice { display:grid; grid-template-columns:1fr 1fr; gap:8px; min-width:182px }
-.point-choice strong { grid-column:1/-1; overflow-wrap:anywhere; padding-right:8px }
-.point-choice button { background:var(--card); color:var(--foreground); padding:12px; font:15px system-ui; border:1px solid var(--primary); cursor:pointer }
+.point-choice { display:grid; gap:8px; min-width:200px }
+.point-choice strong { overflow-wrap:anywhere; padding-right:8px }
+.point-choice button { width:100%; background:var(--card); color:var(--foreground); padding:12px; font:15px system-ui; border:1px solid var(--primary); cursor:pointer }
 .point-choice button:first-of-type { background:var(--primary); color:var(--primary-foreground) }
 
 #map-tools:not(.tools-enabled) { display:none }
@@ -2238,3 +2238,11 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
     #map-legend .legend-items { gap:4px 12px; font-size:14px }
     #map-legend .legend-dot { width:12px; height:12px }
 }
+
+/* Quick questions fill the row. */
+#quick-questions { display:grid; grid-template-columns:1fr 1fr; gap:8px }
+#quick-questions .btn-chip { width:100%; min-height:40px; padding:8px 10px; font-size:14px; color:var(--foreground); text-align:center }
+
+/* How the metric list works: people missed this line. */
+#scores-panel .metric-hint { margin:8px 0 14px; padding:10px 12px; border-left:3px solid var(--primary); background:color-mix(in oklab, var(--primary) 12%, transparent); font-size:14px; line-height:21px; text-align:left }
+.metric-hint b { color:var(--primary); font-weight:600 }

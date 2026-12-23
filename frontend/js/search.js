@@ -2,7 +2,10 @@
 (() => {
     const input=document.getElementById("search-input");
     const box=input.closest("form"), list=document.getElementById("search-results");
-    const countries=new Intl.DisplayNames([LANG],{type:"region"});
+    let countries;
+    const nameCountries=()=>{ countries=new Intl.DisplayNames([LANG],{type:"region"}); };
+    nameCountries();
+    document.addEventListener("cp-language",nameCountries);
     const historyKey="cp_recent_search";
     const zoom={region:6,city:12,district:14,street:16};
     const kinds={region:"Регион",city:"Город",district:"Район",street:"Улица",point:"Место"};

@@ -117,6 +117,7 @@ export type Scores = {
   density: number
   food: number
   health: number
+  beauty: number
   sport: number
   education: number
   shopping: number
@@ -162,6 +163,7 @@ export function calculateScores(places: NormalizedPlace[], bbox: BBox, withRatin
   const food = Math.min(100, Math.round(((cats['Еда'] || 0) / total) * 280))
   const health = Math.min(100, Math.round(((cats['Здоровье'] || 0) / area / 5) * 100))
   const sport = Math.min(100, Math.round(((cats['Спорт'] || 0) / area / 3) * 100))
+  const beauty = Math.min(100, Math.round(((cats['Красота'] || 0) / area / 5) * 100))
   const edu = Math.min(100, Math.round(((cats['Образование'] || 0) / area / 2) * 100))
   const shop = Math.min(100, Math.round(((cats['Шопинг'] || 0) / total) * 220))
   const fun = Math.min(100, Math.round(((cats['Досуг'] || 0) / area / 3) * 100))
@@ -181,6 +183,7 @@ export function calculateScores(places: NormalizedPlace[], bbox: BBox, withRatin
     density,
     food,
     health,
+    beauty,
     sport,
     education: edu,
     shopping: shop,

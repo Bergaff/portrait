@@ -530,7 +530,6 @@ PDF не собрался: {} | The PDF could not be created: {} | Das PDF konnt
 Ближайший — {}. | The closest is {}. | Am nächsten liegt {}.
 ⏱ Таймаут AI | ⏱ AI timeout | ⏱ KI-Zeitüberschreitung
 Найдите адрес или нажмите на дом на карте, укажите радиус и запустите обзор. | Find an address or tap a building on the map, choose a radius and start the overview. | Suchen Sie eine Adresse oder tippen Sie auf ein Haus, wählen Sie einen Radius und starten Sie den Überblick.
-Смена языка обновит страницу. Адрес сохранится, но анализ нужно будет открыть заново. Продолжить? | Changing the language reloads the page. The address is kept, but you will need to open the analysis again. Continue? | Beim Sprachwechsel wird die Seite neu geladen. Die Adresse bleibt erhalten, die Analyse müssen Sie erneut öffnen. Fortfahren?
 Сохранённые данные за последние сутки. | Saved data from the last 24 hours. | Gespeicherte Daten der letzten 24 Stunden.
 Сохранённые данные за последние 20 минут. | Saved data from the last 20 minutes. | Gespeicherte Daten der letzten 20 Minuten.
 Демо-данные (DEMO_ANALYSIS=true): сеть недоступна, показан образец района Убуд. | Demo data: the network is unavailable, a sample of Ubud is shown. | Demodaten: Das Netzwerk ist nicht erreichbar, gezeigt wird ein Beispiel aus Ubud.
@@ -666,6 +665,7 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Места с рейтингом | Rated places nearby | Bewertete Orte in der Nähe
 ★{n} ({n} отзывов) | ★{} ({} reviews) | ★{} ({} Rezensionen)
 {} ★{n} {n} отз. | {} ★{} · {} reviews | {} ★{} · {} Rezensionen
+{n} отз. | {} reviews | {} Rezensionen
 {} {n} отз. | {} · {} reviews | {} · {} Rezensionen
 ЗАКРЫТО НАВСЕГДА | PERMANENTLY CLOSED | DAUERHAFT GESCHLOSSEN
 {} ({n} м) | {} ({} m) | {} ({} m)
@@ -723,20 +723,24 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Ближайший к дому адрес находится в районе {}. | The nearest address is in {}. | Die nächste Adresse liegt in {}.
 Районы и жилые комплексы рядом | Districts and housing estates nearby | Stadtteile und Wohnanlagen in der Nähe
 Расстояния до меток или центров объектов указаны по прямой в радиусе 2 км. | Straight-line distances to labels or centres within 2 km. | Luftlinie zu Beschriftungen oder Mittelpunkten im Umkreis von 2 km.
-творческая среда | creative scene | Kreativszene
-студенческая жизнь | student life | Studentenleben
-деловой квартал | business district | Geschäftsviertel
-туристические места | tourist spots | touristische Orte
-жилой квартал | residential area | Wohngegend
-дорогое жильё по мнению участников | expensive housing according to contributors | laut Teilnehmern teures Wohnen
-{n} м до метки — {}. | {} m to the label: {}. | {} m bis zur Markierung: {}.
-Характер района по мнению участников Hoodmaps | Character of the area according to Hoodmaps contributors | Charakter der Gegend laut Hoodmaps-Teilnehmern
-Карта города | City map | Stadtkarte
 Листайте таблицу вправо → | Scroll the table to the right → | Tabelle nach rechts scrollen →
+Характер района | Character of the area | Charakter der Gegend
+{n} м от дома | {} m from the home | {} m vom Haus
+Творческий район. Здесь обычно много кофеен, небольших студий и магазинов, а по вечерам на улицах людно. Уточните, не выходят ли окна на бары и летние веранды. | A creative area. It usually has many coffee shops, small studios and shops, and busy streets in the evening. Check whether the windows face bars or outdoor terraces. | Eine kreative Gegend. Meist gibt es viele Cafés, kleine Studios und Läden, und abends sind die Straßen belebt. Prüfen Sie, ob die Fenster zu Bars oder Außenterrassen zeigen.
+Студенческий район. Обычно это недорогие кафе, оживлённые вечера и частая смена соседей. В учебный год здесь шумнее, летом заметно тише. Уточните, сколько квартир в подъезде сдаётся. | A student area. This usually means affordable cafés, lively evenings and neighbours who change often. It is louder during term and much quieter in summer. Ask how many flats in the building are rented out. | Eine studentisch geprägte Gegend. Das bedeutet meist günstige Cafés, belebte Abende und häufig wechselnde Nachbarn. Im Semester ist es lauter, im Sommer deutlich ruhiger. Fragen Sie, wie viele Wohnungen im Haus vermietet sind.
+Деловой район. В будни днём много офисных сотрудников, утром и вечером загружены дороги, а в выходные становится тихо. Проверьте, какие магазины работают в субботу и воскресенье. | A business area. Office workers fill it on weekdays, roads are busy in the morning and evening, and weekends are quiet. Check which shops open on Saturday and Sunday. | Ein Geschäftsviertel. Werktags sind viele Büroangestellte unterwegs, morgens und abends ist viel Verkehr, am Wochenende wird es ruhig. Prüfen Sie, welche Läden samstags und sonntags öffnen.
+Туристический район. Людно круглый год, особенно в сезон, а цены в кафе обычно выше. Спросите, есть ли в доме квартиры посуточно. | A tourist area. It is crowded all year, especially in season, and cafés usually cost more. Ask whether the building has short-stay flats. | Ein touristisches Viertel. Es ist ganzjährig belebt, besonders in der Saison, und Cafés sind meist teurer. Fragen Sie, ob es im Haus Ferienwohnungen gibt.
+Спокойный жилой район. Обычно здесь повседневные магазины, школы и меньше ночной жизни. Проверьте, как добираться домой поздно вечером. | A calm residential area. It usually has everyday shops, schools and less nightlife. Check how you would get home late in the evening. | Eine ruhige Wohngegend. Meist gibt es Läden für den Alltag, Schulen und weniger Nachtleben. Prüfen Sie, wie Sie spätabends nach Hause kommen.
+Район считается дорогим. Обычно это ухоженные дома и более высокие цены на жильё и услуги. Сравните стоимость с соседними кварталами и уточните платежи за обслуживание дома. | The area is considered expensive. This usually means well-kept buildings and higher prices for housing and services. Compare prices with nearby neighbourhoods and ask about building charges. | Die Gegend gilt als teuer. Das bedeutet meist gepflegte Häuser und höhere Preise für Wohnen und Dienstleistungen. Vergleichen Sie die Preise mit Nachbarvierteln und fragen Sie nach den Nebenkosten.
+Это общее впечатление о районе, а не данные о жителях дома. | This is a general impression of the area, not data about the residents of the building. | Das ist ein allgemeiner Eindruck der Gegend, keine Angabe über die Bewohner des Hauses.
+Один клик | One click | Ein Klick
+Двойной клик | Double click | Doppelklick
+выделяет категорию на карте | highlights a category on the map | hebt eine Kategorie auf der Karte hervor
+возвращает все категории | brings all categories back | zeigt wieder alle Kategorien
 `;
 
 const LANGS = ["en","ru","de"];
-const LANG = (() => {
+let LANG = (() => {
     const asked = new URLSearchParams(location.search).get("lang");
     let saved = null;
     try {
@@ -781,6 +785,8 @@ function lookup(text) {
         const found = text.match(re);
         if (!found) continue;
         let next = 0;
+        // A placeholder is one value. Text with several sentences is translated sentence by sentence.
+        if (found.slice(1).some(v=>/[.!?] +[А-ЯЁ]|·$/.test(v))) continue;
         const values = found.slice(1).map((v,i)=>kinds[i]==="{n}" ? localNumber(v) : tr(v));
         return row[column].replace(/\{(\d?)\}/g,(_,n)=>values[n ? n-1 : next++]);
     }
@@ -789,8 +795,24 @@ function lookup(text) {
 
 /** Translate one phrase. Unknown text, such as a place name, is returned unchanged. */
 function tr(text) {
+    const result = translate(text);
+    if (result!==text) {
+        if (origins.size > 6000) origins.clear();
+        origins.set(result.trim(),text.trim());
+    }
+    return result;
+}
+/** The same in a fixed language: a chat answer follows the question, not the interface. */
+function inLanguage(lang,run) {
+    const current = LANG;
+    LANG = LANGS.includes(lang) ? lang : current;
+    try { return run(); } finally { LANG = current; }
+}
+// Translation -> Russian source, for text that scripts insert already translated.
+const origins = new Map();
+function translate(text) {
     if (LANG==="ru" || typeof text!=="string" || !CYRILLIC.test(text)) return text;
-    const [,before,body,after] = text.match(/^(\s*(?:#{1,3} |[-—] )?)([\s\S]*?)(\s*)$/);
+    const [,before,body,after] = text.match(/^(\s*(?:#{1,3} |[-—·] )?)([\s\S]*?)(\s*)$/);
     const normal = body.replace(/[ \n\t]+/g," ");
     let whole = lookup(normal);
     if (whole==null && /[^.][.:,]$/.test(normal)) {
@@ -820,63 +842,99 @@ function trText(markdown) {
     return markdown.split("\n").map(line=>line.split("**").map(tr).join("**")).join("\n");
 }
 
+// ---------- Page text ----------
+// Every translated text node and attribute remembers its Russian source, so the language can change
+// without a reload: results, the map and the chat stay as they are.
 const TEXT_ATTRIBUTES = ["title","aria-label","placeholder","data-label"];
-function translateNode(node) {
-    if (node.nodeType===3) {
-        // Names of places and what the user typed stay as they are.
-        if (node.parentElement?.closest("[data-raw],script,style,textarea")) return;
-        const next = tr(node.data);
-        if (next!==node.data) node.data = next;
-        return;
+const ALL_ATTRIBUTES = [...TEXT_ATTRIBUTES,"content","data-standard"];
+const sources = new WeakMap();
+const RAW = "[data-raw],script,style,textarea";
+const column = () => ({ru:0,en:1,de:2})[LANG];
+
+function slots(root,visit,names) {
+    const nodes = root.nodeType===3 ? [root] : [];
+    if (root.nodeType!==3) {
+        const walker = document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        for (const element of [...(root.nodeType===1 ? [root] : []),...root.querySelectorAll("*")])
+            for (const name of names) if (element.hasAttribute(name)) visit(element,name,element.getAttribute(name));
     }
-    if (node.nodeType!==1 || node.matches("[data-raw],script,style,textarea")) return;
-    for (const name of TEXT_ATTRIBUTES) {
-        const value = node.getAttribute(name);
-        if (!value) continue;
-        const next = tr(value);
-        if (next!==value) node.setAttribute(name,next);
+    for (const node of nodes) if (node.data.trim() && !node.parentElement?.closest(RAW)) visit(node,"",node.data);
+}
+function put(target,name,source,value) {
+    const known = sources.get(target) || {};
+    known[name] = {source,value};
+    sources.set(target,known);
+    if (name) { if (target.getAttribute(name)!==value) target.setAttribute(name,value); }
+    else if (target.data!==value) target.data = value;
+}
+const framed = (text,change) => {
+    const [,before,body,after] = text.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    return before+change(body)+after;
+};
+
+// Text added by scripts is Russian. Names of places and what the user typed are marked data-raw.
+function translateSlot(target,name,text) {
+    if (LANG==="ru" || sources.get(target)?.[name]?.value===text) return;
+    const next = tr(text);
+    if (next!==text) put(target,name,text,next);
+}
+
+function legalLinks() {
+    // Legal pages exist in Russian and English only.
+    for (const link of document.querySelectorAll("a[href]")) {
+        const page = link.getAttribute("href").match(/^\/(terms|privacy|refunds|cookies)(?:-en)?\.html$/);
+        if (page) link.setAttribute("href","/"+page[1]+(LANG==="ru" ? "" : "-en")+".html");
     }
-    for (const child of [...node.childNodes]) translateNode(child);
 }
 
 // The markup is English. Turn it into the chosen language once, before other scripts read it.
 function translateMarkup() {
     document.documentElement.lang = LANG;
-    if (LANG==="en") return;
-    const swap = text => {
-        const [,before,body,after] = text.match(/^(\s*)([\s\S]*?)(\s*)$/);
-        const row = englishBook.get(body.replace(/\s+/g," "));
-        return row ? before+row[LANG==="de" ? 2 : 0]+after : text;
-    };
-    const walker = document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT);
-    while (walker.nextNode()) {
-        const node = walker.currentNode;
-        if (node.parentElement?.closest("script,style,[data-raw]")) continue;
-        const next = swap(node.data);
-        if (next!==node.data) node.data = next;
-    }
-    for (const element of document.querySelectorAll("*")) for (const name of [...TEXT_ATTRIBUTES,"content"]) {
-        const value = element.getAttribute(name);
-        if (!value) continue;
-        const next = swap(value);
-        if (next!==value) element.setAttribute(name,next);
-    }
-    // Legal pages exist in Russian and English only.
-    if (LANG==="ru") for (const link of document.querySelectorAll('a[href$="-en.html"]'))
-        link.setAttribute("href",link.getAttribute("href").replace("-en.html",".html"));
+    slots(document.documentElement,(target,name,text)=>{
+        const row = englishBook.get(text.trim().replace(/\s+/g," "));
+        if (row) put(target,name,{row},framed(text,()=>row[column()]));
+    },ALL_ATTRIBUTES);
+    legalLinks();
 }
 translateMarkup();
 
-if (LANG!=="ru") new MutationObserver(records=>{
+new MutationObserver(records=>{
     for (const r of records) {
-        if (r.type==="childList") r.addedNodes.forEach(translateNode);
-        else if (r.type==="characterData") translateNode(r.target);
-        else {
-            const value = r.target.getAttribute(r.attributeName), next = tr(value);
-            if (next!==value) r.target.setAttribute(r.attributeName,next);
-        }
+        if (r.type==="childList") r.addedNodes.forEach(node=>{ if (node.nodeType===1 || node.nodeType===3) slots(node,translateSlot,TEXT_ATTRIBUTES); });
+        else if (r.type==="characterData") slots(r.target,translateSlot,TEXT_ATTRIBUTES);
+        else translateSlot(r.target,r.attributeName,r.target.getAttribute(r.attributeName)||"");
     }
 }).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:TEXT_ATTRIBUTES});
+
+/** Change the language in place. Scripts redraw canvases and dates on "languagechange". */
+function setLanguage(lang) {
+    if (!LANGS.includes(lang) || lang===LANG) return;
+    const found = [];
+    slots(document.documentElement,(target,name,text)=>{
+        const known = sources.get(target)?.[name];
+        let source = known?.value===text ? known.source : null;
+        if (!source && CYRILLIC.test(text)) source = text;
+        if (!source) {
+            const body = text.trim().replace(/\s+/g," ");
+            if (origins.has(body)) source = framed(text,()=>origins.get(body));
+            else if (englishBook.has(body)) source = {row:englishBook.get(body)};
+        }
+        if (source) found.push([target,name,text,source]);
+    },ALL_ATTRIBUTES);
+    LANG = lang;
+    document.documentElement.lang = lang;
+    for (const [target,name,text,source] of found)
+        put(target,name,source,source.row ? framed(text,()=>source.row[column()]) : tr(source));
+    legalLinks();
+    try { localStorage.setItem("cp_lang",lang); } catch { /* storage is optional */ }
+    const url = new URL(location.href);
+    if (url.searchParams.has("lang")) {
+        url.searchParams.set("lang",lang);
+        history.replaceState(history.state,"",url);
+    }
+    document.dispatchEvent(new CustomEvent("cp-language"));
+}
 
 // The Worker searches and writes reports in the same language.
 {
@@ -888,15 +946,10 @@ if (LANG!=="ru") new MutationObserver(records=>{
     if (select) {
         select.value = LANG;
         select.onchange = () => {
-            const open = typeof state!=="undefined" && (state.scores || state.reportCache);
-            if (open && !confirm(tr("Смена языка обновит страницу. Адрес сохранится, но анализ нужно будет открыть заново. Продолжить?"))) {
-                select.value = LANG;
-                return;
-            }
-            try { localStorage.setItem("cp_lang",select.value); } catch { /* storage is optional */ }
-            const url = new URL(location.href);
-            url.searchParams.set("lang",select.value);
-            location.replace(url);
+            setLanguage(select.value);
+            // Anonymous counters for the admin page: language only.
+            window.fetch?.("/api/visit?switch=1",{method:"POST",keepalive:true})?.catch?.(()=>{});
         };
+        window.fetch?.("/api/visit",{method:"POST",keepalive:true})?.catch?.(()=>{});
     }
 }

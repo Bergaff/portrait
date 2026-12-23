@@ -1,20 +1,20 @@
 // Only these fixed topics and server-computed aggregates can enter the model prompt.
 // Neither the original question nor any browser-supplied context is forwarded.
 const topics = [
-  [/контингент|контигент|контигнент|контенгент|конитнгент|публика|кто (тут |здесь )?жив[её]т|состав насел|жител|сосед|какие люди|residents|neighbou?rs|who lives|nachbarn|bewohner|wer wohnt/, 'Как меняется активность района в течение дня? По типам мест объясни возможный поток посетителей. Сразу поясни, что заведения не дают данных о составе жильцов','Жители'],
-  [/школ|school|schule/, 'Школы рядом','Школы'],
-  [/детск.{0,6}сад|садик|kindergarten|nursery|\bkitas?\b/, 'Детские сады рядом','Детские сады'],
-  [/кафе|ресторан|кофейн|поесть|caf[eé]|restaurant|\beat\b|coffee|essen gehen/, 'Кафе и рестораны','Кафе и рестораны'],
-  [/не хватает|чего нет|missing|lacking|fehlt|fehlen/, 'Пробелы инфраструктуры','Пробелы'],
-  [/шум|тихо|тишин|громк|ночью|бары|клубы|nois[ey]|quiet|loud|nightlife|\bbars?\b|\bclubs?\b|lärm|ruhig|leise|laut\b/, 'Шум и ночная жизнь','Бары и клубы'],
-  [/транспорт|автобус|трамва|останов|метро|доехать|transport|subway|metro|\bbus|\btram|\bstops?\b|haltestelle|u-bahn|s-bahn|verkehr/, 'Общественный транспорт','Транспорт'],
-  [/парковк|стоянк|parking|parkplatz|parkplätze|parken/, 'Парковка','Парковка'],
-  [/семь|семе|дет|реб[её]н|школ|садик|famil|child|kids|kinder/, 'Район для семьи с детьми','Школы и сады'],
-  [/магазин|продукт|супермаркет|grocer|supermarket|\bshops?\b|geschäft|einkauf|lebensmittel/, 'Магазины продуктов','Продукты'],
-  [/аптек|поликлиник|медицин|pharmac|doctor|clinic|apothek|arzt|ärzte|klinik/, 'Аптеки и медицина','Аптеки'],
-  [/парк|зелен|зелён|сквер|прогул|park|green|grün/, 'Зелёные зоны','Парки'],
-  [/отзыв|рейтинг|review|rating|bewertung|rezension/, 'Отзывы о местах',''],
-  [/просмотр|осмотр|не хватает|инфраструктур|аренд|район|переезд|neighbou?rhood|viewing|\brent|\bbuy(?:ing)?\b|(?:this|the) area|besichtigung|miete|gegend|viertel/, 'Проверка района перед арендой','Обзор']
+  [/контингент|контигент|контигнент|контенгент|конитнгент|публика|кто (тут |здесь )?жив[её]т|состав насел|жител|сосед|какие люди|residents|neighbou?rs|who lives|nachbarn|bewohner|wer wohnt/, 'How activity in the area may change during the day, judging by the types of places. Say at once that businesses tell nothing about who lives here','Жители'],
+  [/школ|school|schule/, 'Schools nearby','Школы'],
+  [/детск.{0,6}сад|садик|kindergarten|nursery|\bkitas?\b/, 'Kindergartens nearby','Детские сады'],
+  [/кафе|ресторан|кофейн|поесть|caf[eé]|restaurant|\beat\b|coffee|essen gehen/, 'Cafés and restaurants','Кафе и рестораны'],
+  [/не хватает|чего нет|missing|lacking|fehlt|fehlen/, 'What the area lacks','Пробелы'],
+  [/шум|тихо|тишин|громк|ночью|бары|клубы|nois[ey]|quiet|loud|nightlife|\bbars?\b|\bclubs?\b|lärm|ruhig|leise|laut\b/, 'Noise and nightlife','Бары и клубы'],
+  [/транспорт|автобус|трамва|останов|метро|доехать|transport|subway|metro|\bbus|\btram|\bstops?\b|haltestelle|u-bahn|s-bahn|verkehr/, 'Public transport','Транспорт'],
+  [/парковк|стоянк|parking|parkplatz|parkplätze|parken/, 'Parking','Парковка'],
+  [/семь|семе|дет|реб[её]н|школ|садик|famil|child|kids|kinder/, 'Is the area suitable for a family with children','Школы и сады'],
+  [/магазин|продукт|супермаркет|grocer|supermarket|\bshops?\b|geschäft|einkauf|lebensmittel/, 'Grocery shops','Продукты'],
+  [/аптек|поликлиник|медицин|pharmac|doctor|clinic|apothek|arzt|ärzte|klinik/, 'Pharmacies and medical care','Аптеки'],
+  [/парк|зелен|зелён|сквер|прогул|park|green|grün/, 'Green areas','Парки'],
+  [/отзыв|рейтинг|review|rating|bewertung|rezension/, 'Reviews of places','Отзывы'],
+  [/просмотр|осмотр|не хватает|инфраструктур|аренд|район|переезд|neighbou?rhood|viewing|\brent|\bbuy(?:ing)?\b|(?:this|the) area|besichtigung|miete|gegend|viertel/, 'What to check in the area before renting or buying','Обзор']
 ] as const
 
 export function topicFor(text:string) {

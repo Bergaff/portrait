@@ -15,19 +15,19 @@ const tiers=[
   {radius:1200,places:120,cents:100,seconds:135},
 ] as const
 
-/** Карта наших категорий в поисковые запросы актора. */
-export const CATEGORY_QUERIES: Record<string, string[]> = {
-  Еда: ['кафе', 'ресторан', 'кофейня'],
-  Здоровье: ['аптека', 'клиника'],
-  Шопинг: ['магазин', 'супермаркет'],
-  Красота: ['салон красоты', 'массаж'],
-  Спорт: ['фитнес', 'йога'],
-  Образование: ['школа', 'детский сад'],
-  Досуг: ['достопримечательность', 'музей'],
-  Авто: ['автосервис', 'прокат'],
-  Финансы: ['банк', 'банкомат'],
-  Услуги: ['прачечная', 'почта'],
-  Госучреждения: ['администрация'],
+/** Search terms for the actor. English works in every country; Russian ones gave weak matches abroad. */
+export const CATEGORY_QUERIES: Record<string, string> = {
+  Еда: 'cafe',
+  Здоровье: 'pharmacy',
+  Шопинг: 'shop',
+  Красота: 'beauty salon',
+  Спорт: 'gym',
+  Образование: 'school',
+  Досуг: 'tourist attraction',
+  Авто: 'car repair',
+  Финансы: 'bank',
+  Услуги: 'laundry',
+  Госучреждения: 'local government office',
 }
 
 export function apifyConfigured(env: Env): boolean {
@@ -109,19 +109,32 @@ type ApifyRun = {
   stats?: { durationMillis?: number }
 }
 
+/** The square around a circle is 27% larger, and places in its corners were paid for and then dropped. */
+function searchRing(shape:AreaShape):number[][] {
+  if(shape.kind!=='circle') {
+    const {west:w,east:e,north:n,south:s}=shapeBBox(shape)
+    return [[w,s],[e,s],[e,n],[w,n],[w,s]]
+  }
+  const sides=24, reach=shape.radius/Math.cos(Math.PI/sides)/111320
+  const ring=Array.from({length:sides},(_,i)=>{
+    const turn=2*Math.PI*i/sides
+    return [shape.lon+reach*Math.cos(turn)/Math.cos(shape.lat*Math.PI/180),shape.lat+reach*Math.sin(turn)].map(v=>+v.toFixed(6))
+  })
+  return [...ring,ring[0]]
+}
+
 async function startRun(
   env: Env,
-  bbox: BBox,
+  shape: AreaShape,
   categories: string[],
   reviews: boolean,
   limit: Policy,
 ): Promise<{ run: ApifyRun; input: Record<string, unknown>; queries: string[] }> {
-  const queries = categories.map(k => CATEGORY_QUERIES[k]?.[0]).filter(Boolean).slice(0,limit.places)
+  const queries = categories.map(k => CATEGORY_QUERIES[k]).filter(Boolean).slice(0,limit.places)
   if (!queries.length) throw new ApifyFailure('Нет поисковых категорий для Apify.')
-  const {west:w,east:e,north:n,south:s} = bbox
   const input = {
     searchStringsArray:queries,
-    customGeolocation:{type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]},
+    customGeolocation:{type:'Polygon',coordinates:[searchRing(shape)]},
     maxCrawledPlacesPerSearch:Math.max(1,Math.floor(limit.places/queries.length)),
     language:env.UI_LANG || 'en', maxReviews:reviews ? 3 : 0, scrapeReviewsPersonalData:false,
     maxImages:0, scrapeContacts:false
@@ -318,7 +331,7 @@ export async function fetchApifyPlaces(
   const radius=shape.kind==='circle'?shape.radius:Math.max(bbox.north-bbox.south,
     (bbox.east-bbox.west)*Math.cos((bbox.north+bbox.south)*Math.PI/360))*55660
   const limit=policy(env,radius)
-  const key = `google-counts-v4:${env.UI_LANG || 'en'}:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
+  const key = `google-counts-v5:${env.UI_LANG || 'en'}:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
 
   // Кеш на 15 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
   if (!opts.refresh && !opts.resume) {
@@ -336,9 +349,9 @@ export async function fetchApifyPlaces(
   }
 
   const started = Date.now()
-  const queries=categories.map(k=>CATEGORY_QUERIES[k]?.[0]).filter(Boolean)
+  const queries=categories.map(k=>CATEGORY_QUERIES[k]).filter(Boolean)
   if(!opts.resume && !await opts.authorize(limit.cents)) return {blocked:true}
-  const done=opts.resume ? await readRun(env,opts.resume,(opts.elapsed??0)>=limit.wait) : (await startRun(env,bbox,categories,!!opts.reviews,limit)).run
+  const done=opts.resume ? await readRun(env,opts.resume,(opts.elapsed??0)>=limit.wait) : (await startRun(env,shape,categories,!!opts.reviews,limit)).run
   if(!done || !terminal(done)){
     if((opts.elapsed??0)<limit.wait) return {pending:done?.id || opts.resume!}
     if(!done?.defaultDatasetId) throw new ApifyFailure('Не удалось получить статус или результаты Apify до конца ожидания.')

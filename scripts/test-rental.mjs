@@ -34,7 +34,7 @@ global.fetch = async (target,init) => {
   if(url.includes('api.deepseek.com')) {
     const prompt=JSON.parse(init.body)
     assert.equal(prompt.model,'deepseek-flash')
-    assert.equal(prompt.max_tokens,prompt.messages[0].content.includes("Ответь арендатору")?500:1400)
+    assert.equal(prompt.max_tokens,prompt.messages[0].content.includes("Answer the tenant")?500:1400)
     assert(!init.body.includes('Private'))
     return Response.json({choices:[{message:{content:'Памятка'}}],usage:{prompt_tokens:160,completion_tokens:65}})
   }
@@ -67,6 +67,10 @@ global.fetch = async (target,init) => {
     const input = JSON.parse(init.body)
     assert.equal(input.maxReviews,3)
     assert.equal(input.customGeolocation.type,'Polygon')
+    const ring=input.customGeolocation.coordinates[0]
+    assert.deepEqual(ring[0],ring.at(-1))
+    assert.equal(ring.length,25)
+    assert(input.searchStringsArray.every(q=>/^[a-z ]+$/.test(q)))
     assert.equal(init.headers.authorization,'Bearer mock')
     return Response.json({data:{id:'test',defaultDatasetId:'dataset',status:'SUCCEEDED'}})
   }
@@ -226,8 +230,9 @@ console.log('Report with and without AI, nearby areas and privacy OK')
 const neutral=await (await post('report',{bbox:area.bbox,scraped_data:[{reviewStats:{count:3,hits:[0,0,0,0,0,0]}}]})).json()
 assert.doesNotMatch(neutral.report,/посетители рядом|выборке не удалось/)
 assert.match(pro.report,/Солнце.*16 ч.*7 ч.*12 ч/)
-assert.match(pro.report,/Mokotów · 111 м до метки — студенческая жизнь/)
-assert.match(pro.report,/https:\/\/hoodmaps.com\/warsaw-neighborhood-map/)
+assert.match(pro.report,/## Характер района\n\*\*Mokotów\*\* · 111 м от дома\nСтуденческий район\./)
+assert.doesNotMatch(pro.report,/hoodmaps/i)
+assert.doesNotMatch(pro.report,/\n{3}/)
 assert.doesNotMatch(pro.report,/Outside circle|Private/)
 assert.equal(requests.filter(x=>x.startsWith('https://hoodmaps.com/')).length,1)
 const follow={run_id:pro.run_id,question:'Транспорт?'}
@@ -435,6 +440,38 @@ for(const city of ['Dresden','Prague']){
  assert.equal((await (await cityRun(city)).json()).run_id,result.run_id)
 }
 assert.equal(cityStarts,2)
+// The answer follows the language of the question. A Russian reply to an English question is translated once.
+{
+  const asked=[]
+  global.fetch=async(target,init)=>{
+    if(!String(target).includes('api.deepseek.com')) return beforePartial(target,init)
+    const prompt=JSON.parse(init.body).messages[0].content
+    asked.push(prompt)
+    const content=prompt.startsWith('Translate')?'The nearest bar is 96 m away.':'Ближайший бар в 96 м.'
+    return Response.json({choices:[{message:{content}}],usage:{prompt_tokens:10,completion_tokens:5}})
+  }
+  const ask=async(question,ui)=>(await tgCall('chat',{method:'POST',headers:{origin,cookie,'x-lang':ui,'content-type':'application/json'},body:JSON.stringify({run_id:first.run_id,question})})).json()
+  const english=await ask('What are the possible sources of noise?','en')
+  assert.deepEqual([english.lang,english.answer,english.row],['en','The nearest bar is 96 m away.','Бары и клубы'])
+  assert(asked[0].endsWith('Write the whole answer in English.') && asked.length===2)
+  assert.match(asked[0],/"bar":\{"count":\d+/)
+  const russian=await ask('Где рядом шумно?','en')
+  assert.deepEqual([russian.lang,russian.answer,asked.length],['ru','Ближайший бар в 96 м.',3])
+  const off=await ask('Can I keep a dog? me@mail.com +371 2000 1234','de')
+  assert.equal(off.lang,'en')
+  const visit=(query,headers)=>tgCall('visit'+query,{method:'POST',headers})
+  assert.equal((await visit('',{origin,'x-lang':'de','accept-language':'pl-PL,pl;q=0.9'})).status,204)
+  await visit('?switch=1',{origin,'x-lang':'ru','accept-language':'pl'})
+  await visit('',{origin:'https://other.invalid','x-lang':'de'})
+  const {usage}=await (await tgCall('admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}})).json()
+  const n=(kind,lang)=>usage.langs.find(r=>r.kind===kind && r.lang===lang)?.n
+  assert.deepEqual([n('ui','de'),n('browser','pl'),n('switch','ru')],[1,1,1])
+  assert(n('report','en')>0 && n('preview','en')>0)
+  assert.equal(usage.questions.find(q=>q.topic==='').question,'Can I keep a dog? […] […]')
+  assert(usage.topics.some(t=>t.topic==='Бары и клубы' && t.n>=2))
+  assert.doesNotMatch(JSON.stringify(usage),/mail\.com|2000/)
+  global.fetch=beforePartial
+}
 console.log('Prague and Dresden resumed in reverse order without mixing results or duplicate charges')
 global.fetch=beforePartial
 global.fetch=async (target,init)=>String(target).includes('api.deepseek.com')?new Response(null,{status:402}):beforePartial(target,init)

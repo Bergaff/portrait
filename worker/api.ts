@@ -57,7 +57,8 @@ import { distanceMeters, parseArea, pointInShape, shapeAreaKm2, shapeBBox } from
 import { canTestReports, clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
 import type { Provider } from './signin'
 import { buildingAt, insideBuilding } from './building'
-import { requestLang, writeIn } from './lang'
+import { questionLang, requestLang, writeIn } from './lang'
+import { countLang, logQuestion, visit } from './stats'
 import { supportRequest } from './support'
 
 const LEGACY_SLUG: Record<string, string> = {
@@ -272,6 +273,9 @@ function toOrganizations(places: NormalizedPlace[]) {
   })
 }
 
+/** No double blank lines and no gap between a heading and its text. */
+const tidy=(md:string)=>md.replace(/\n{3,}/g,'\n\n').replace(/^(## .+)\n\n/gm,'$1\n')
+
 function toOrgText(places: NormalizedPlace[]): string {
   return places
     .slice(0, 200)
@@ -281,7 +285,7 @@ function toOrgText(places: NormalizedPlace[]): string {
       if (p.reviews_count) bits.push(`${p.reviews_count} отз.`)
       if (p.status === 'CLOSED_PERMANENTLY') bits.push('ЗАКРЫТО НАВСЕГДА')
       if (p.status === 'CLOSED_TEMPORARILY') bits.push('временно закрыто')
-      return bits.join(' ')
+      return bits.join(' · ')
     })
     .join('\n')
 }
@@ -547,6 +551,12 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       'От дома до '+trip.label+' около '+trip.meters+' м по прямой. Пройдите этот путь пешком, чтобы понять, сколько времени займут переходы и обходы дворов. ':
       'Назначьте просмотр на время, когда вы обычно возвращаетесь с работы. По пути от остановки посмотрите, хорошо ли освещены переходы и двор. ')+
       'В спальне откройте окно на минуту, а затем закройте. Так вы услышите, насколько окна приглушают уличный шум.\n'
+    // Counts by exact type: broad categories hide bars, stops and schools from the chat.
+    const kinds=Object.fromEntries(nearbyTypes.map(([label,tags])=>{
+      const found=inventory.filter(p=>p.types.some(tag=>tags.some(k=>k===tag)))
+        .map(p=>({name:p.name.slice(0,40),m:Math.round(distanceMeters(center[0],center[1],p.lat,p.lon))})).sort((a,b)=>a.m-b.m)
+      return [tags[0],{count:found.length,nearest:found.slice(0,3)}]
+    }))
     const routeFacts=routes.map(({label,meters})=>'до '+label+' — '+meters+' м').join(', ')
     const ai = await deepReport(env, writeIn(env)+AI_SYSTEM_RULES+
       '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
@@ -565,12 +575,12 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       inHouse.delete('')
     }
     const houseSection=inHouse.size?'## Заведения в самом доме\n'+[...inHouse].slice(0,40).map(name=>'- '+name).join('\n')+'\n\n':''
-    const report = warning + houseSection + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) +
-      '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
+    const report = tidy(warning + houseSection + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) +
+      '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30)))
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       infrastructure:toOrganizations(extra),scores,categories:categoriesAll,
-      ratingsByCategory,chatFacts:{places:inventory.length,categories:categoriesAll,routes,ratingsByCategory,reviews:summary},
+      ratingsByCategory,chatFacts:{places:inventory.length,kinds,categories:categoriesAll,routes,ratingsByCategory,reviews:summary},
       partial:!!res.partial, summary, review_count, source:'apify',
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
@@ -580,6 +590,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=? WHERE digest=?")
       .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ticket.key).run()
     await recordReport(env.LEDGER,runId,res.incompleteReason||'',aiCode)
+    await countLang(env,'report',env.UI_LANG||'en')
     if(!res.partial) await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
     return json(payload)
   } catch (error) {
@@ -609,14 +620,21 @@ async function handleChat(env: Env, req: Request): Promise<Response> {
   if(typeof body?.run_id!=='string' || !/^[a-f0-9-]{36}$/.test(body.run_id))
     return fail(402,'Чат доступен после платного разбора.')
   const question=body?.question ?? body?.message
-  const respond=(answer:string)=>json({answer,response:answer})
+  const lang=questionLang(typeof question==='string'?question.slice(0,300):'',env.UI_LANG||'en')
+  const respond=(answer:string)=>json({answer,response:answer,lang})
   if(!await rateLimit(env,req,'chat',120,3600)) return respond('Лимит вопросов исчерпан. Попробуйте позже.')
   const intent=typeof question==='string' && topicFor(question.trim())
-  if(!intent) return respond('Обсуждаю только выбранный район. Спросите про шум, транспорт, магазины, парки, школы или просмотр квартиры.')
   const account=await planStatus(env,req)
-  const reply=await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id))
+  if(!intent) {
+    // Only owners of a report count, so that strangers cannot fill the statistics.
+    if(typeof question==='string' && account.user_id && await env.PORTRAIT_KV.get('run:'+account.user_id+':'+body.run_id))
+      await logQuestion(env,question,lang,'')
+    return respond('Обсуждаю только выбранный район. Спросите про шум, транспорт, магазины, парки, школы или просмотр квартиры.')
+  }
+  const reply=await followUp(env,body.run_id,account.user_id,intent.topic,await canTestReports(env,req,account.user_id),lang)
   if(!reply) return respond('Проверьте доступ к отчёту. На один разбор доступны 10 вопросов в течение 24 часов.')
-  return json({answer:reply.text,response:reply.text,row:reply.ok || intent.row==='Жители'?intent.row:null,questions_left:reply.left})
+  await logQuestion(env,question!,lang,intent.row)
+  return json({lang,answer:reply.text,response:reply.text,row:reply.ok || intent.row==='Жители'?intent.row:null,questions_left:reply.left})
 }
 
 async function handleReport(env: Env, req: Request): Promise<Response> {
@@ -665,7 +683,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
 
   const { text, ok } = env.DEEPSEEK_API_KEY || env.PUBLIC_AI !== 'true' ? {text:'',ok:false} : await askAI(env, prompt, { maxTokens: 1400 })
   const context = reviews + (bbox ? sunParagraph(bbox) : '') + await nearby
-  if (ok) return json({ report: context + text, model: 'workers-ai' })
+  if (ok) return json({ report: tidy(context + text), model: 'workers-ai' })
   const fallback = reportFallbackMarkdown(
     String(body.city || 'Район'),
     {
@@ -673,6 +691,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
       density: Number(scores.density || 0),
       food: Number(scores.food || 0),
       health: Number(scores.health || 0),
+      beauty: Number(scores.beauty || 0),
       sport: Number(scores.sport || 0),
       education: Number(scores.education || 0),
       shopping: Number(scores.shopping || 0),
@@ -691,7 +710,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
     scraped as unknown as NormalizedPlace[],
     body.changes || { available: false } as SnapshotDiff,
   )
-  return json({ report: context + fallback, model: 'template', note: 'AI недоступен — отчёт собран по данным анализа' })
+  return json({ report: tidy(context + fallback), model: 'template', note: 'AI недоступен — отчёт собран по данным анализа' })
 }
 
 async function handleDigest(env: Env, url: URL): Promise<Response> {
@@ -893,7 +912,7 @@ export async function handleApi(
   // --- analysis ---
   if (path === '/api/analyze' && method === 'POST') {
     const response=await handleAnalyze(env, req, url)
-    if(response.ok) await metric(env,'previews')
+    if(response.ok) await Promise.all([metric(env,'previews'),countLang(env,'preview',env.UI_LANG!)])
     return response
   }
   if (path === '/api/scrape/start' && method === 'POST') {
@@ -910,6 +929,8 @@ export async function handleApi(
     if(response.ok) await metric(env,'reports')
     return response
   }
+
+  if (path === '/api/visit' && method === 'POST') return visit(env,req)
 
   // --- auth / plans ---
   if (path === '/api/buyer' && method === 'POST') return buyerReference(env,(await planStatus(env,req)).user_id)

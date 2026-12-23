@@ -1,7 +1,8 @@
 import {prepareSpend,spendStatus} from './apify-budget'
-import type {Env} from './env'
+import type {Env,Lang} from './env'
 import {json, fail} from './http'
-import {writeIn} from './lang'
+import {langNames,wrongLanguage} from './lang'
+import {usageStats} from './stats'
 
 interface Statement {
   bind(...values:(number|string|null)[]):Statement
@@ -107,7 +108,8 @@ export async function admin(req:Request,env:Env) {
       d.reason,d.ai_code FROM orders LEFT JOIN report_diagnostics d ON d.run=orders.run
       ORDER BY orders.rowid DESC LIMIT 25`).all()
     const aiStatus=(await db.prepare('SELECT channel,code,updated FROM ai_status').all()).results
-    return json({config,aiStatus,spend:await spendStatus(db),days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
+    const usage=await usageStats(db)
+    return json({config,usage,aiStatus,spend:await spendStatus(db),days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
   }
   if(req.method!=='POST') return fail(405,'Метод недоступен')
@@ -289,7 +291,7 @@ export async function deepReport(env:Env,prompt:string,chat=false){
 }
 
 // A paid report gives its owner ten short follow-ups within 24 hours.
-export async function followUp(env:Env,run:string,owner:string,question:string,canTest:boolean) {
+export async function followUp(env:Env,run:string,owner:string,question:string,canTest:boolean,lang:Lang) {
   const db=env.LEDGER
   if(!db || !env.DEEPSEEK_API_KEY || !owner || !env.SUPABASE_SERVICE_KEY) return ''
   const raw=await env.PORTRAIT_KV.get('run:'+owner+':'+run)
@@ -297,7 +299,8 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
   const payload=JSON.parse(raw)
   if(payload.expires && Date.now()>=payload.expires) return ''
   if(payload.plan==='Тест' && !canTest) return ''
-  const facts=JSON.stringify(payload.chatFacts || {places:payload.data?.length, reviews:payload.review_count})
+  // The model prompt is cut at 6000 characters and the language rule stands last, so keep the facts short.
+  const facts=JSON.stringify(payload.chatFacts || {places:payload.data?.length, reviews:payload.review_count}).slice(0,3800)
   // Only successful answers use the customer's allowance. Cap provider calls
   // separately so an outage cannot cause unlimited charges on one report.
   await db.prepare('CREATE TABLE IF NOT EXISTS chat_attempts(run TEXT PRIMARY KEY, attempts INTEGER NOT NULL)').run()
@@ -314,7 +317,20 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
     return {text,left:CHAT_LIMIT-(row?.questions??result!.questions-1),ok:false}
   }
   if(!attempt) return refund('Ответы ИИ по этому отчёту приостановлены после повторных сбоев. Обратитесь в поддержку. Вопрос не списан.')
-  const reply=await deepReport(env,writeIn(env)+'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
+  // The question decides the answer language, not the interface or the Russian labels in the data.
+  const name=langNames[lang]
+  const reply=await deepReport(env,'Answer the tenant or buyer in '+name+', using only the report data, up to 120 words. Question: '+question+
+    '. No code, links or advice outside the area topic. Give concrete numbers, explain what they mean for everyday life and suggest one check on site. '+
+    'Do not draw conclusions about who lives there. If the data does not cover something, say so plainly. '+
+    'Labels in the data are Russian: translate them, but keep the names of places and streets unchanged. Report data: '+facts+
+    '\nWrite the whole answer in '+name+'.',true)
+  if(wrongLanguage(reply.text,lang)) {
+    const fixed=await deepReport(env,'Translate this text into '+name+'. Keep the names of places and streets unchanged. Return only the translation.\n'+reply.text,true)
+    reply.input+=fixed.input
+    reply.output+=fixed.output
+    // A wrong language is not a usable answer: the refund below returns the question.
+    reply.text=wrongLanguage(fixed.text,lang)?'':fixed.text
+  }
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
     .bind(reply.input,reply.output,run).run()
   if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text)) {

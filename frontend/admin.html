@@ -8,6 +8,7 @@
 #usage{overflow-x:auto}#usage table{min-width:0;width:100%}#usage td{font-size:clamp(16px,2vw,24px);color:#f3a47c}
 #recent td:nth-child(2){min-width:220px;max-width:330px;white-space:normal;text-align:left;line-height:1.45}
 #recent th:nth-child(2){text-align:left}
+#questions td:first-child{white-space:normal;overflow-wrap:anywhere;min-width:220px}
 #recent td:first-child{max-width:175px;white-space:normal;overflow-wrap:anywhere;user-select:all;font:13px monospace}
 #recent td:nth-child(2) small{display:block;margin-top:4px;font-size:13px}
 #recent strong[data-tone="bad"]{color:#ffac91}
@@ -58,6 +59,16 @@
 <p>Повторный запуск с теми же параметрами возвращает готовый результат в течение 24 часов. После сбоя проверьте расходы в Apify вручную.</p>
 </section>
 </div>
+<div class="split">
+<section><h2>Языки · 30 дней</h2><div id="langs"></div>
+<small>Открытия — сколько раз открыли сайт на этом языке. Браузер — основной язык браузера гостей. Он подсказывает, какой перевод добавить следующим. Счётчики без имён и IP-адресов, учёт с момента установки этой версии.</small></section>
+<section><h2>Темы вопросов · 30 дней</h2><div id="topics"></div>
+<small>«Без ответа» — чат отказал, потому что не узнал тему или счёл вопрос посторонним. Такие вопросы показывают, чего людям не хватает.</small></section>
+</div>
+<section><h2>Что спрашивают в чате</h2>
+<label>Показать <select id="ask-filter"><option value="">Все вопросы</option><option value="none">Только без ответа</option></select></label>
+<div id="questions"></div>
+<small>До 100 вопросов за 30 дней, частые сверху. Кнопки-подсказки тоже считаются. Почта, ссылки и длинные номера вырезаются, автор не сохраняется. Тексты удаляются через 90 дней.</small></section>
 <section><h2>Активность по дням</h2><div id="days"></div>
 <p>Расчётные сутки начинаются в 03:00 по UTC+3. Дни без активности пропущены. Продажа учитывается при зачислении разборов. Запуски включают ошибки и попадания в кеш. Суммы Apify включают известные расходы по успешным и прерванным запускам. Прочерк означает, что сумма неизвестна.</p></section>
 <section><h2>Последние 25 анализов</h2><div id="recent"></div></section>
@@ -157,6 +168,7 @@ async function refresh(){
  }))
  const usageHead=['Вход','Выход','Всего токенов','DeepSeek $ ≈']
  const usage=({tin=0,tout=0})=>[tin,tout,tin+tout,tin+tout?((tin*0.30+tout*1.20)/1e6).toFixed(6):'—']
+ showUsage()
  table('usage',usageHead,[usage({tin:sum('tin'),tout:sum('tout')})])
  table('days',['С 03:00 UTC+3','Обзоры','Базовые отчёты','Покупки','Запуски','Готово','Сбои','Блокировки','Кеш','Места','Отзывы','ИИ-отчёты','Вопросы',...usageHead,'Apify $','Известно сумм'],
  days.map(d=>[d.day,d.previews,d.reports,d.sales,d.attempts,d.done,d.failed,d.blocked,d.hits,d.places,d.reviews,d.ai,d.questions,...usage(d),d.known?d.actual.toFixed(4):'—',d.known]))
@@ -179,6 +191,22 @@ async function refresh(){
  table('recent',['Операция','Результат и причина','Выдан','Запуск','Места','Отзывы','Резерв $','Apify $',...usageHead],recent.map(r=>[r.ref,outcome(r),localTime(r.issued),localTime(r.started),r.places,r.reviews,r.reserved?usd(r.reserved):'—',r.cached?'Кеш':actorCost(r),...usage(r)]))
  el('login').hidden=true;el('panel').hidden=false
 }
+function showUsage(){
+ const u=stats.usage||{langs:[],topics:[],questions:[]}
+ const own={en:'Английский',ru:'Русский',de:'Немецкий'}
+ const names=new Intl.DisplayNames(['ru'],{type:'language'})
+ const label=code=>{try{return own[code]||names.of(code)}catch{return code}}
+ const byLang={}
+ for(const r of u.langs) (byLang[r.lang]??={})[r.kind]=r.n
+ table('langs',['Язык','Открытия','Браузер','Переключили на него','Обзоры','Разборы'],Object.entries(byLang)
+  .sort(([,a],[,b])=>(b.ui||0)-(a.ui||0)||(b.browser||0)-(a.browser||0))
+  .map(([code,r])=>[label(code),own[code]?r.ui:'—',r.browser,own[code]?r.switch:'—',own[code]?r.preview:'—',own[code]?r.report:'—']))
+ const topic=t=>t==='Обзор'?'Просмотр и район в целом':t||'Без ответа'
+ table('topics',['Тема','Вопросов'],u.topics.map(r=>[topic(r.topic),r.n]))
+ table('questions',['Вопрос','Раз','Язык','Тема','Последний раз'],u.questions.filter(r=>!el('ask-filter').value||!r.topic)
+  .map(r=>[r.question,r.n,label(r.lang),topic(r.topic),r.day]))
+}
+el('ask-filter').onchange=showUsage
 function bind(id,event,fn){
  el(id).addEventListener(event,async e=>{
    e.preventDefault();el('notice').textContent=''

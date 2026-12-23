@@ -2,9 +2,14 @@ import type {Env} from './env'
 import {distanceMeters,pointInShape,type AreaShape} from './area'
 
 // The city endpoint contains subjective area labels, not boundaries or verified demographics.
+// Each description says what the mood usually means for a resident and what to check.
 const labels=new Map(Object.entries({
-  hipsters:'творческая среда',uni:'студенческая жизнь',suits:'деловой квартал',
-  tourists:'туристические места',normies:'жилой квартал',rich:'дорогое жильё по мнению участников'
+  hipsters:'Творческий район. Здесь обычно много кофеен, небольших студий и магазинов, а по вечерам на улицах людно. Уточните, не выходят ли окна на бары и летние веранды.',
+  uni:'Студенческий район. Обычно это недорогие кафе, оживлённые вечера и частая смена соседей. В учебный год здесь шумнее, летом заметно тише. Уточните, сколько квартир в подъезде сдаётся.',
+  suits:'Деловой район. В будни днём много офисных сотрудников, утром и вечером загружены дороги, а в выходные становится тихо. Проверьте, какие магазины работают в субботу и воскресенье.',
+  tourists:'Туристический район. Людно круглый год, особенно в сезон, а цены в кафе обычно выше. Спросите, есть ли в доме квартиры посуточно.',
+  normies:'Спокойный жилой район. Обычно здесь повседневные магазины, школы и меньше ночной жизни. Проверьте, как добираться домой поздно вечером.',
+  rich:'Район считается дорогим. Обычно это ухоженные дома и более высокие цены на жильё и услуги. Сравните стоимость с соседними кварталами и уточните платежи за обслуживание дома.'
 }))
 const aliases=new Map(Object.entries({
   прага:'prague',praha:'prague',варшава:'warsaw',warszawa:'warsaw',краков:'krakow',
@@ -39,10 +44,12 @@ export async function hoodmaps(env:Env,city:string,shape:AreaShape,lat:number,lo
     }
     const lines=areas.filter(a=>a.name && pointInShape(shape,a.at[0],a.at[1]))
       .map(a=>({...a,m:Math.round(distanceMeters(lat,lon,a.at[0],a.at[1]))}))
-      .sort((a,b)=>a.m-b.m).slice(0,4)
-      .map(a=>'- '+a.name+' · '+a.m+' м до метки — '+labels.get(a.category)+'.')
+      .sort((a,b)=>a.m-b.m).slice(0,3)
     if(!lines.length) return ''
-    return '## Характер района по мнению участников Hoodmaps\n'+lines.join('\n')+
-      '\nКарта города — https://hoodmaps.com/'+slug+'-neighborhood-map\n\n'
+    // Areas of the same kind share one description.
+    const groups=new Map<string,string[]>()
+    for(const a of lines) groups.set(a.category,[...(groups.get(a.category)||[]),'**'+a.name+'** · '+a.m+' м от дома'])
+    const text=[...groups].map(([kind,names])=>names.join('\n')+'\n'+labels.get(kind)).join('\n')
+    return '## Характер района\n'+text+'\nЭто общее впечатление о районе, а не данные о жителях дома.\n\n'
   } catch { return '' }
 }

@@ -11,7 +11,7 @@ const html=fs.readFileSync('frontend/index.html','utf8').replace(/<script[^>]*><
 const source=fs.readFileSync('frontend/js/i18n.js','utf8')
 function page(lang) {
   const dom=new JSDOM(html,{url:'https://atlas.test/'+(lang?'?lang='+lang:''),runScripts:'outside-only'})
-  dom.window.eval(source+'\n;Object.assign(window,{LANG,tr,trText,PHRASES,uiLocale})')
+  dom.window.eval(source+'\n;Object.assign(window,{tr,trText,setLanguage,PHRASES,uiLocale,get LANG(){return LANG}})')
   return dom.window
 }
 const visible=w=>{
@@ -60,6 +60,34 @@ for(const [text,expected] of [
 assert.equal(en.trText('## Что проверить перед арендой\n**Солнце.** Для утреннего света выбирайте восточные окна, для вечернего — западные.'),
   '## What to check before you commit\n**Sunlight.** Choose east-facing windows for morning light and west-facing ones for the evening.')
 assert.equal(ru.tr('Обзор района'),'Обзор района')
+
+// The language changes in place: markup, text added by scripts, attributes and legal links come back intact.
+{
+  const w=page(), box=w.document.createElement('p'), raw=w.document.createElement('p')
+  w.document.body.append(box,raw)
+  raw.dataset.raw=''; raw.textContent='Парк'
+  const start=visible(w)
+  box.textContent='Обзор района'; box.title='Один клик'
+  await new Promise(r=>w.setTimeout(r,0))
+  assert.equal(box.textContent,'Area overview')
+  let redraws=0
+  w.document.addEventListener('cp-language',()=>redraws++)
+  w.setLanguage('de')
+  assert.deepEqual(visible(w).filter(t=>cyr.test(t)),['Парк'])
+  assert.equal(box.title,'Ein Klick')
+  w.setLanguage('ru')
+  assert.equal(box.textContent,'Обзор района')
+  assert.equal(w.document.querySelector('.cp-links a').getAttribute('href'),'/terms.html')
+  assert.deepEqual(visible(w).slice(0,-2),visible(ru))
+  w.setLanguage('en')
+  box.remove()
+  assert.deepEqual(visible(w),start)
+  assert.equal(redraws,3)
+}
+assert.equal(en.tr('Ближайший адрес относится к району Śródmieście. На карте эта часть района обозначена как Mokotów.'),
+  'The nearest address belongs to the Śródmieście district. The map calls this part Mokotów.')
+assert.equal(en.trText('**Бары и клубы** · в радиусе 800 м'),'**Bars and clubs** · within 800 m')
+assert.equal(en.tr("- MORANDI: Women's clothing store · ★4.9 · 71 отз. · временно закрыто"),"- MORANDI: Women's clothing store · ★4.9 · 71 reviews · temporarily closed")
 
 // Workers reject redirect:"error" at run time; Node accepts it, so check the source.
 for(const file of fs.readdirSync('worker').filter(f=>/^(?!inline|standalone).*\.ts$/.test(f)))
