@@ -127,6 +127,8 @@ window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/jpeg;base64,/9j
 
 let geoRequests = 0
 window.navigator.geolocation = { getCurrentPosition() { geoRequests++ } }
+window.localStorage.setItem('cp_lang','ru')
+window.eval(fs.readFileSync('frontend/js/i18n.js','utf8')+'\n;Object.assign(window,{LANG,tr,trText,uiLocale})')
 window.eval(fs.readFileSync('frontend/js/preferences.js','utf8'))
 window.eval(app + '\n;window.__t = { startCircleTool, stateRef: () => state, areaQuery, isInsideDrawn, formatRadius };')
 await new Promise((r) => setTimeout(r, 250))
@@ -199,7 +201,7 @@ const areaCheck = d.getElementById('area-check')
 check('строка проверки области показана', !!areaCheck && areaCheck.style.display === 'flex')
 check('в строке есть город', !!areaCheck && /Минск/.test(areaCheck.textContent), areaCheck && areaCheck.textContent)
 check('в строке есть площадь', !!areaCheck && /км²/.test(areaCheck.textContent))
-check('есть кнопка перейти в кварталы', !!areaCheck && /Кварталы/.test(areaCheck.textContent))
+check('кнопки кварталов в строке нет', !!areaCheck && !/Кварталы/.test(areaCheck.textContent))
 
 /* 7. Точки считаются по кругу, а не по описанной рамке. */
 const inside = window.__t.isInsideDrawn(53.9045, 27.5615)

@@ -206,8 +206,6 @@ body.nav-active .nav-btn.nav-ready:hover {
 }
 
 /* Кнопка кварталов до анализа не нужна, поэтому приглушена, но не спрятана */
-#rail-districts { opacity: 0.55; }
-#rail-districts.nav-ready { opacity: 1; }
 
 .header-right { gap: 14px; }
 
@@ -649,8 +647,10 @@ body[data-theme="light"] #map { background: #eeede7; }
     margin-bottom: 4px;
 }
 
-.msg-assistant::before { content: 'AI-урбанист'; color: var(--primary); }
-.msg-user::before { content: 'Вы'; }
+.msg-assistant::before { content: 'AI'; color: var(--primary); }
+.msg-user::before { content: 'You'; }
+:lang(ru) .msg-user::before { content: 'Вы'; }
+:lang(de) .msg-user::before { content: 'Sie'; }
 .msg-error { color: var(--destructive); }
 .msg-loading { color: var(--muted-fg); }
 
@@ -1933,8 +1933,6 @@ body[data-theme="light"] .modal-bg { background: rgba(36, 35, 33, 0.45); }
 .point-choice strong { grid-column:1/-1; overflow-wrap:anywhere; padding-right:8px }
 .point-choice button { background:var(--card); color:var(--foreground); padding:12px; font:15px system-ui; border:1px solid var(--primary); cursor:pointer }
 .point-choice button:first-of-type { background:var(--primary); color:var(--primary-foreground) }
-#work-info:not(:empty) { padding:10px 0; margin-bottom:12px; border-block:1px solid var(--border); overflow-wrap:anywhere }
-#work-info button { margin-top:6px }
 
 #map-tools:not(.tools-enabled) { display:none }
 #mobile-body { flex-basis:auto !important; min-height:0 }
@@ -2014,15 +2012,15 @@ body[data-theme="light"] .combined-card .combined-col .score-big { color:#873b22
 #plans table { border-spacing:0; width:100%; font-variant-numeric:tabular-nums }
 #plans :is(td,th) { padding:10px; text-align:center; border-bottom:1px solid var(--border); white-space:nowrap }
 #plans th:first-child { position:sticky; left:0; text-align:left; background:var(--background); font-weight:500; padding-left:0 }
-#plans tr > :nth-child(4) { background:color-mix(in srgb,var(--primary) 17%,transparent) }
-#plans thead th:nth-child(4) { box-shadow:inset 0 3px var(--primary) }
-#plans tbody tr:first-child td { font-size:17px }
+#plans tr > :is(:nth-child(2),:nth-child(4)) { background:color-mix(in srgb,var(--primary) 17%,transparent) }
+#plans thead th:is(:nth-child(2),:nth-child(4)) { box-shadow:inset 0 3px var(--primary) }
+#plans tbody :is(td,th) { height:42px; padding-block:0; font-size:15px; line-height:20px; vertical-align:middle }
 @media(max-width:680px) {
     #plans { padding:16px; font-size:13px }
     #plans :is(td,th) { padding:9px 7px }
     #plans th:first-child { white-space:normal; min-width:88px }
-    #plans tbody tr:first-child td { font-size:14px }
-    #plans .plans-scroll::before { content:"Листайте таблицу вправо →"; display:block; font-size:12px; margin-bottom:8px }
+    #plans tbody :is(td,th) { padding-block:0; font-size:14px }
+    #plans .plans-scroll::before { content:"Scroll the table to the right →"; display:block; font-size:12px; margin-bottom:8px }
     .analyze-toolbar .btn-tag { letter-spacing:0; font-size:9px; padding:1px 3px }
 }
 
@@ -2142,7 +2140,7 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 @media print { .doc-head,.doc-footer {display:none} .doc-page {height:auto;overflow:visible} }
 
 #rent .rent-label { display:flex; align-items:center; justify-content:space-between; gap:8px }
-#rent #new-analysis { border-color:var(--primary); padding:7px 12px; font-weight:600 }
+#rent #new-analysis { display:block; width:100%; margin:12px 0; min-height:44px; border-color:var(--primary); padding:7px 12px; font-weight:600 }
 #rent #new-analysis:hover { background:var(--primary); color:var(--primary-foreground) }
 .metric-hint { font:13px/1.45 system-ui; margin:4px 0 10px; color:var(--foreground) }
 .metric-row { user-select:none; touch-action:manipulation }
@@ -2157,7 +2155,7 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 .chat-input-box[hidden] { display:none !important; }
 #chat-access { padding:10px 14px; font-size:12px; line-height:1.45; border-top:1px solid var(--border); }
 .category-stars {grid-column:1/-1;padding:12px 0}
-.category-stars>div:not(.score-label) {display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;font-size:12px;border-bottom:1px solid var(--border);padding:7px 0}
+.category-stars>div:not(.score-label) {display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;font-size:13px;padding:6px 0}
 
 .category-stars b {font-variant-numeric:tabular-nums}
 
@@ -2171,3 +2169,59 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 
 #report-close { border:1.5px solid var(--primary); background:var(--background); color:var(--foreground); min-height:36px; padding:0 14px }
 #report-close:hover, #report-close:focus-visible { background:var(--primary); color:var(--primary-foreground) }
+
+@media(max-width:680px) {
+    :lang(ru) #plans .plans-scroll::before { content:"Листайте таблицу вправо →" }
+    :lang(de) #plans .plans-scroll::before { content:"Tabelle nach rechts scrollen →" }
+}
+
+#lang-select { height:34px; padding:0 4px; border:1px solid var(--border); background:var(--background); color:var(--foreground); font:600 13px system-ui; cursor:pointer }
+
+/* One typeface for the whole right column and its mobile sheet. */
+:is(#sidebar,#mobile-body) { font-family:system-ui,sans-serif }
+:is(#sidebar,#mobile-body) *:not(svg *) { font-family:inherit !important; letter-spacing:normal }
+:is(#sidebar,#mobile-body) p { max-width:none; text-align:justify; hyphens:auto; overflow-wrap:anywhere }
+:is(#sidebar,#mobile-body) :is(.message,#chat-access) { max-width:none; font-size:14px; line-height:1.5 }
+:is(#sidebar,#mobile-body) :is(.score-label,.score-sub,.chat-section-header,.metric-hint,.status-chip,.btn-chip,.category-stars) { font-size:13px; line-height:18px; text-transform:none }
+:is(#sidebar,#mobile-body) .metric-row { font-size:14px }
+#plans p { text-align:justify; hyphens:auto }
+
+/* Metrics are plain rows without table lines. */
+#scores-panel > *, .score-card, .metric-row, .density-popup-row, #rent-list div, #rent td, #rent th { border:0 }
+.combined-card .combined-divider { background:transparent }
+
+/* Radius: one row of three. */
+#rent #rent-radius { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin:0 0 14px; padding:0; border:0; min-width:0 }
+#rent-radius legend { padding:0 0 6px; font-size:13px }
+#rent-radius label { position:relative; cursor:pointer }
+#rent #rent-radius input { position:absolute; inset:0; width:100%; max-width:none; height:100%; margin:0; opacity:0 }
+#rent-radius span { display:grid; place-items:center; min-height:44px; border:1px solid var(--border); background:var(--card); font-weight:600 }
+#rent-radius input:checked + span { background:var(--primary); border-color:var(--primary); color:var(--primary-foreground) }
+#rent-radius input:focus-visible + span { outline:2px solid var(--foreground); outline-offset:2px }
+#rent-radius input:disabled + span { opacity:.6; cursor:wait }
+
+/* Venues inside the chosen building come first. */
+#house { margin:0 0 14px; padding:12px; background:color-mix(in srgb,var(--card) 89%,var(--primary)); border-top:2px solid var(--primary) }
+#house h3 { margin:0; font-size:17px; line-height:1.3 }
+#house p { margin:6px 0 }
+#house-list { list-style:none; margin:0; padding:0; max-height:300px; overflow:auto }
+#house-list li + li { margin-top:2px }
+#rent #house-list button { display:block; width:100%; min-height:44px; padding:6px 0; border:0; background:none; text-align:left; font-size:15px; overflow-wrap:anywhere }
+#rent #house-list button:hover b { color:var(--primary) }
+#house-list :is(b,span) { display:block }
+#house-list span { color:var(--muted-fg); font-size:13px }
+
+#support-dialog { box-sizing:border-box; margin:auto; width:min(460px,calc(100vw - 24px)); max-height:calc(100dvh - 32px); overflow:auto; padding:20px; border:1px solid var(--border); background:var(--card); color:var(--foreground); font:15px/1.5 system-ui }
+#support-dialog::backdrop { background:#0009 }
+#support-dialog p { margin:10px 0 }
+#sidebar #rent { padding:14px 16px }
+#support-dialog h2 { margin:0; font:400 24px/1.25 system-ui }
+#support-dialog form[method=dialog] button { float:right; width:36px; height:36px; border:0; background:none; color:inherit; font-size:24px; cursor:pointer }
+#support-form { display:grid; gap:12px }
+#support-form label { display:grid; gap:5px }
+#support-form :is(select,input,textarea) { box-sizing:border-box; width:100%; min-height:42px; padding:8px; border:1px solid var(--border); background:var(--background); color:inherit; font:inherit; resize:vertical }
+#support-form [name=send] { min-height:44px; justify-content:center }
+#support-status { margin:0 }
+@media(max-width:500px) { #header #lang-select { width:46px; padding:0 } }
+:is(#sidebar,#mobile-body) .metric-row :is(span,b,div) { font-size:14px }
+:is(#sidebar,#mobile-body) .alert-card * { font-size:13px; line-height:18px }

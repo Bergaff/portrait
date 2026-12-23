@@ -229,9 +229,13 @@ function updateChatInputState() {
     document.getElementById("chat-access").textContent = !paid
         ? "После платного разбора доступны 10 вопросов ИИ в течение 24 часов."
         : expired ? "Срок для вопросов истёк." : !open ? "Все 10 вопросов использованы."
-        : "Вопросов осталось " + paid.left + " из 10" + (paid.expires ? " · до " + new Date(paid.expires).toLocaleString("ru",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "");
+        : "Вопросов осталось " + paid.left + " из 10" + (paid.expires ? " · до " + new Date(paid.expires).toLocaleString(uiLocale(),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}) : "");
     clearTimeout(updateChatInputState.timer);
     if(open && paid.expires) updateChatInputState.timer=setTimeout(updateChatInputState,paid.expires-Date.now()+1);
+}
+// Signing in leaves the page. Keep the chosen place for the return trip only.
+function rememberPlace() {
+    try { sessionStorage.setItem("cp_return",location.hash); } catch {}
 }
 async function socialLogin(provider) {
     showAuthError("Открываем " + provider + "...");
@@ -245,6 +249,7 @@ async function socialLogin(provider) {
             if (probe?.status===400 && (await probe.text()).includes("provider is not enabled"))
                 return showAuthError("Вход через X пока не подключён. Выберите другой способ входа.");
         }
+        rememberPlace();
         const {error}=await supabaseClient.auth.signInWithOAuth({
             provider,options:{redirectTo:window.location.origin+"/"}
         });
@@ -282,7 +287,7 @@ function loginTelegram() {
     showAuthError("");
     try {
         // Called synchronously in the click handler so browsers allow the popup.
-        window.Telegram.Login.auth({bot_id:botId,lang:"ru"}, data=>{
+        window.Telegram.Login.auth({bot_id:botId,lang:LANG}, data=>{
             if (!data?.hash) return showAuthError("Вход через Telegram отменён.");
             const form=document.createElement("form");
             form.method="post";
@@ -291,6 +296,7 @@ function loginTelegram() {
                 if(value!=null) form.append(Object.assign(document.createElement("input"),{type:"hidden",name,value}));
             }
             document.body.append(form);
+            rememberPlace();
             form.submit();
         });
         if (window.Telegram.Login.popups?.[botId]?.window===null)
@@ -348,7 +354,7 @@ function processOAuthCallback() {
     if (error) {
         document.getElementById("auth-modal").style.display = "flex";
         showAuthError("Ошибка: " + error);
-        window.history.replaceState({}, document.title, window.location.pathname);
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
         return;
     }
 
@@ -359,12 +365,12 @@ function processOAuthCallback() {
     if (authError) {
         document.getElementById("auth-modal").style.display = "flex";
         showAuthError("Вход не удался: " + authError);
-        window.history.replaceState({}, document.title, window.location.pathname);
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
         return;
     }
 
     if (sp.get("welcome") === "1") {
-        window.history.replaceState({}, document.title, window.location.pathname);
+        window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
         loadServerAccount().then(function (acc) {
             if (!acc) return;
             addBotMessage((acc.name ? acc.name + ", " : "") + "вход выполнен через " +
@@ -376,6 +382,11 @@ function processOAuthCallback() {
 
 function saveMapPosition() {
     try {
+        const free = typeof rental !== "undefined" && !rental && (!location.hash || location.hash.startsWith("#map="));
+        if (free && typeof map.getCenter === "function" && history.replaceState) {
+            const c = map.getCenter();
+            history.replaceState(null, "", "#map=" + [map.getZoom(),c.lat.toFixed(5),(((c.lng+180)%360+360)%360-180).toFixed(5)].join("/"));
+        }
         if (window.cpData.enabled("theme") && window.map && typeof window.map.getCenter === 'function') {
             const c = window.map.getCenter();
             const z = window.map.getZoom();
@@ -458,7 +469,7 @@ function saveStats() { if (currentUser) window.cpData.setItem("stats_" + current
 function trackRequest() { userStats.requests++; saveStats(); }
 function openProfile() {
     if (!currentUser) { toggleAuth(); return; }
-    const d = !currentUser.created_at ? "—" : new Date(currentUser.created_at).toLocaleDateString("ru-RU");
+    const d = !currentUser.created_at ? "—" : new Date(currentUser.created_at).toLocaleDateString(uiLocale());
     const p = currentUser.app_metadata?.provider || "email";
     const container = document.getElementById("profile-content");
     container.innerHTML = "";
@@ -512,7 +523,7 @@ function openProfile() {
         list.className = "history-list";
         history.forEach((item, idx) => {
             const dt = new Date(item.date);
-            const dtStr = dt.toLocaleDateString("ru-RU") + " " + dt.toLocaleTimeString("ru-RU", {hour:'2-digit', minute:'2-digit'});
+            const dtStr = dt.toLocaleDateString(uiLocale()) + " " + dt.toLocaleTimeString(uiLocale(), {hour:'2-digit', minute:'2-digit'});
             const modeLabel = item.mode === "free" ? "обзор" : item.mode === "pro+ai" ? "с отзывами" : "премиум";
             const shapeLabel = item.circle?.radius ? "радиус " + formatRadius(Number(item.circle.radius)) : "свой участок карты";
             const histItem = document.createElement("div");
@@ -541,6 +552,33 @@ function openProfile() {
         container.appendChild(list);
     }
     document.getElementById("profile-modal").style.display = "flex";
+}
+// Requests about the account are delivered to the owner's Telegram by the Worker.
+function openSupport(kind="other",text="") {
+    if (!currentUser) return toggleAuth();
+    const dialog=document.getElementById("support-dialog"), form=document.getElementById("support-form");
+    const status=document.getElementById("support-status");
+    closeProfile();
+    form.kind.value=kind;
+    form.text.value=text;
+    form.contact.value=currentUser.email || (currentUser.username ? "@"+currentUser.username : "");
+    status.textContent="";
+    form.send.disabled=false;
+    form.kind.onchange=()=>{form.text.required=form.kind.value==="other";};
+    form.kind.onchange();
+    form.onsubmit=async e=>{
+        e.preventDefault();
+        form.send.disabled=true;
+        status.textContent="Отправляем…";
+        try {
+            const r=await fetch("/api/support",{method:"POST",headers:await atlasAuthHeaders(),
+                body:JSON.stringify({kind:form.kind.value,text:form.text.value,contact:form.contact.value})});
+            const d=await safeJson(r);
+            if(!r.ok) throw Error(d.error);
+            status.textContent="Запрос № "+d.id+" отправлен. Ответим по указанному контакту.";
+        } catch(error) { status.textContent=error.message; form.send.disabled=false; }
+    };
+    dialog.showModal();
 }
 function closeProfile() { document.getElementById("profile-modal").style.display = "none"; }
 
@@ -605,7 +643,7 @@ function loadFromHistory(idx) {
     previewRequest?.abort();
     clearAreaLayers();
     if (h.circle && [400,800,1200].includes(h.circle.radius)) {
-        rentEl("rent-radius").value=String(h.circle.radius);
+        setRadius(h.circle.radius);
         selectRental(h.circle.lat,h.circle.lon,h.address || "Дом из истории");
     }
     state.areaName=h.address || "";
@@ -657,7 +695,7 @@ function loadFromHistory(idx) {
     if (state.organizations.length > 0) {
         state.heatLayer = L.heatLayer(
             state.organizations.filter(o => o.lat && o.lon).map(o => [o.lat, o.lon, 1]),
-            { radius: 22, blur: 20, gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" } }
+            { radius: 22, blur: 20, gradient: { 0.2: "rgba(150,86,56,0.34)", 0.6: "rgba(184,92,52,0.50)", 1: "rgba(206,88,44,0.66)" } }
         ).addTo(map);
     }
     if (h.mode && h.mode.startsWith("pro")) renderApifyMarkers();
@@ -667,12 +705,12 @@ function loadFromHistory(idx) {
     document.getElementById("report-btn").style.display = "inline-flex";
     updateChatInputState();
     closeProfile();
-    addBotMessage("Загружено из истории: " + new Date(h.date).toLocaleString("ru-RU"));
+    addBotMessage("Загружено из истории: " + new Date(h.date).toLocaleString(uiLocale()));
 }
 
 function clearHistory() {
     if (!currentUser) return;
-    if (!confirm("Удалить всю историю?")) return;
+    if (!confirm(tr("Удалить всю историю?"))) return;
     localStorage.removeItem(getHistoryKey());
     openProfile();
 }
@@ -738,11 +776,14 @@ if (resizer && sidebar) {
 
 // ========== MAP ==========
 
-const savedPos = window.cpData.getItem("qp_map_pos");
+// The address bar keeps the view across a refresh without storing anything on the device.
+const hashView = location.hash.match(/^#map=(\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
+const savedPos = hashView ? JSON.stringify({zoom:+hashView[1],lat:+hashView[2],lon:+hashView[3]})
+    : window.cpData.getItem("qp_map_pos") || (location.hash.startsWith("#home=") ? "null" : null);
 if (savedPos) {
     try {
         const p = JSON.parse(savedPos);
-        if ([p.lat,p.lon,p.zoom].every(Number.isFinite) && Math.abs(p.lat)<=90 && Math.abs(p.lon)<=180 && p.zoom>=0 && p.zoom<=22)
+        if (p && [p.lat,p.lon,p.zoom].every(Number.isFinite) && Math.abs(p.lat)<=90 && Math.abs(p.lon)<=180 && p.zoom>=0 && p.zoom<=22)
             map.setView([p.lat,p.lon],p.zoom,{animate:false});
     } catch (e) {}
 }
@@ -1086,7 +1127,7 @@ function startCircleTool() {
         /* Проверяем сразу место и границы. Вторую строку про кварталы
            подтягиваем, только если область уже считалась: иначе там нечего
            называть, и пустая строка только путает. */
-        checkAreaShape({ withQuartals: true });
+        checkAreaShape();
     };
 
     circleState.detach = function () {
@@ -1169,8 +1210,7 @@ function clearAreaLayers() {
    пишем, что имена не подтянулись, но область работает. */
 let areaCheckBusy = false;
 
-async function checkAreaShape(opts) {
-    const o = opts || {};
+async function checkAreaShape() {
     if (!state.bbox) return;
     if (areaCheckBusy) return;
     areaCheckBusy = true;
@@ -1209,8 +1249,7 @@ function showAreaCheck(text, tone, opts) {
     }
     const actions = tone === "busy" ? "" :
         '<span class="area-check-actions">' +
-            '<button type="button" class="area-check-btn" onclick="openDistricts()">Кварталы</button>' +
-            '<button type="button" class="area-check-btn" onclick="checkAreaShape({ withQuartals: true })">Проверить снова</button>' +
+            '<button type="button" class="area-check-btn" onclick="checkAreaShape()">Проверить снова</button>' +
         '</span>';
     el.className = "map-status area-check tone-" + (tone || "ok");
     el.innerHTML = '<span class="area-check-text">' + text + '</span>' +
@@ -1832,8 +1871,8 @@ function processApifyResults(items, fromCache, freshness, changes, alerts, ratin
     applyFreshness({ freshness: freshness || null, changes: changes || null, alerts: alerts || [], source: (freshness && freshness.source) || "apify" });
     if (state.heatLayer) map.removeLayer(state.heatLayer);
     state.heatLayer = L.heatLayer(state.organizations.map(o => [o.lat, o.lon, 1]), {
-        radius: 22, blur: 18,
-        gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
+        radius: 30, blur: 20,
+        gradient: { 0.2: "rgba(150,86,56,0.34)", 0.6: "rgba(184,92,52,0.50)", 1: "rgba(206,88,44,0.66)" }
     }).addTo(map);
     renderApifyMarkers();
     showScores(state.scores);
@@ -2217,7 +2256,7 @@ async function openWatchlist() {
         }
         let html = '<div class="watch-list">';
         zones.forEach(z => {
-            const when = z.snapshot_as_of ? new Date(z.snapshot_as_of).toLocaleString("ru-RU") : "нет данных";
+            const when = z.snapshot_as_of ? new Date(z.snapshot_as_of).toLocaleString(uiLocale()) : "нет данных";
             html += '<div class="watch-item"><div class="watch-city">' + (z.city || z.key) + '</div>' +
                 '<div class="watch-meta">' + (z.places || 0) + ' мест · слепок ' + when + '</div></div>';
         });
@@ -2245,7 +2284,7 @@ async function loadDigest() {
         items.forEach(zone => {
             html += '<div class="digest-zone"><div class="watch-city">' + (zone.city || zone.key) + '</div>';
             (zone.history || []).slice(0, 4).forEach(h => {
-                const dt = new Date(h.as_of).toLocaleDateString("ru-RU");
+                const dt = new Date(h.as_of).toLocaleDateString(uiLocale());
                 html += '<div class="digest-row"><span class="digest-date">' + dt + '</span><span>' + (h.headline || "") + '</span></div>';
             });
             html += '</div>';
@@ -2282,12 +2321,6 @@ function closeDrawer(id) {
 }
 
 // ========== SCORES ==========
-/* Кнопка «Кварталы» нужна только когда есть что разбирать. */
-function enableDistrictsButton() {
-    const btn = document.getElementById("rail-districts");
-    if (btn) btn.classList.add("nav-ready");
-}
-
 function showScores(s) {
     document.getElementById("new-analysis").hidden = false;
     const panel = document.getElementById("scores-panel");
@@ -2312,7 +2345,7 @@ function showScores(s) {
 
     html += '<div class="combined-col">';
     html += '<div class="score-label">Плотность мест</div>';
-    html += '<div class="score-big" style="font-size:24px">' + dLevel + '</div>';
+    html += '<div class="score-big">' + dLevel + '</div>';
     html += '<div class="score-sub">мест/км² · ' + dLabel + '</div>';
     html += '<button class="btn-density-details" onclick="toggleDensityDetails(event)">Подробнее ▾</button>';
     html += '<div id="density-details-popup" class="density-details-popup"></div>';
@@ -2330,7 +2363,7 @@ function showScores(s) {
     if (s.ratingsByCategory?.length) {
         html += '<section class="category-stars"><div class="score-label">Средние оценки по категориям</div>';
         for(const g of s.ratingsByCategory) {
-            html += '<div><span>'+atlasEscape(g.category)+'</span><b>★ '+Number(g.average).toFixed(1).replace('.',',')+'</b></div>';
+            html += '<div><span>'+atlasEscape(g.category)+'</span><b>★ '+Number(g.average).toLocaleString(uiLocale(),{minimumFractionDigits:1})+'</b></div>';
         }
         html += '</section>';
     }
@@ -2428,7 +2461,7 @@ async function generateReport() {
     const area = state.bbox;
     const btn = document.getElementById("report-btn");
     if (state.reportCache) {
-        document.getElementById("report-text").innerHTML = markdownToHtml(state.reportCache);
+        document.getElementById("report-text").innerHTML = markdownToHtml(trText(state.reportCache));
         displayReport();
         return;
     }
@@ -2466,7 +2499,7 @@ async function generateReport() {
         if (!data.report) { addBotMessage("Пустой ответ"); return; }
         if (area !== state.bbox || snapshot !== state.organizations) return;
         state.reportCache = data.report;
-        document.getElementById("report-text").innerHTML = markdownToHtml(data.report);
+        document.getElementById("report-text").innerHTML = markdownToHtml(trText(data.report));
         displayReport();
     } catch (e) {
         if (e.name === 'AbortError') {
@@ -2550,7 +2583,7 @@ function renderCharts(pdfInk) {
         target.pieChart = new Chart(pieEl, {
             type: "doughnut",
             data: {
-                labels: rows.map((r) => r.name + " · " + r.value),
+                labels: rows.map((r) => tr(r.name) + " · " + r.value),
                 datasets: [{
                     data: rows.map((r) => r.value),
                     backgroundColor: rows.map((r,i) => pieEl.getContext("2d").createPattern(hatchTile(r,i),"repeat") || r.color),
@@ -2569,7 +2602,7 @@ function renderCharts(pdfInk) {
                         callbacks: {
                             label: (ctx) => {
                                 const row = rows[ctx.dataIndex];
-                                return " " + row.name + ": " + row.value + " мест, " + row.share + "%";
+                                return " " + tr(row.name) + ": " + row.value + " · " + row.share + "%";
                             }
                         }
                     }
@@ -2583,7 +2616,7 @@ function renderCharts(pdfInk) {
     const barEl = surface("barChart");
     if (barEl) {
         const bars = REPORT_CATS.map((c) => ({
-            label: c.label,
+            label: tr(c.label),
             value: Number(s[c.key] || 0),
             color: c.color
         }));
@@ -2623,9 +2656,9 @@ function renderCharts(pdfInk) {
         target.radarChart = new Chart(radarEl, {
             type: "radar",
             data: {
-                labels: REPORT_CATS.map((c) => c.label),
+                labels: REPORT_CATS.map((c) => tr(c.label)),
                 datasets: [{
-                    label: "Район",
+                    label: tr("Район"),
                     data: REPORT_CATS.map((c) => Number(s[c.key] || 0)),
                     backgroundColor: "rgba(176,122,90,0.16)",
                     borderColor: "#b07a5a",
@@ -2733,7 +2766,7 @@ function buildReportPages(theme="classic",printCharts=null) {
     const muted = dark ? "#cbc3ba" : "#6b635b";
     const W = PDF_PAGE.w, H = PDF_PAGE.h, M = PDF_PAGE.margin;
     const pages = [];
-    const reportText = state.reportCache || "";
+    const reportText = trText(state.reportCache || "");
     const rows = reportShares();
 
     let page = null, y = 0;
@@ -2747,10 +2780,10 @@ function buildReportPages(theme="classic",printCharts=null) {
                 ctx.fillRect(0, 0, W, 64);
                 ctx.fillStyle = "#f6f2ec";
                 ctx.font = "600 13px Helvetica, Arial, sans-serif";
-                ctx.fillText("City Portrait · Отчёт о районе", M, 30);
+                ctx.fillText(tr("City Portrait · Отчёт о районе"), M, 30);
                 ctx.font = "9px Helvetica, Arial, sans-serif";
                 ctx.fillStyle = "#c9bfb4";
-                ctx.fillText(new Date().toLocaleString("ru-RU"), M, 46);
+                ctx.fillText(new Date().toLocaleString(uiLocale()), M, 46);
             }
             ctx.fillStyle = ink;
             ctx.font = `${PDF_FONT.body}px Helvetica, Arial, sans-serif`;
@@ -2771,17 +2804,17 @@ function buildReportPages(theme="classic",printCharts=null) {
     const ctx0 = page.getContext("2d");
     ctx0.font = `600 ${PDF_FONT.title}px Helvetica, Arial, sans-serif`;
     ctx0.fillStyle = ink;
-    const title = state.areaName || "Анализ района";
+    const title = state.areaName || tr("Анализ района");
     ctx0.fillText(title, M, y + 16);
     y += 34;
 
     ctx0.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
     ctx0.fillStyle = muted;
     const meta = [
-        "Индекс района: " + (s.overall != null ? s.overall + " / 100" : "нет данных"),
-        "Мест: " + (s.total_places || 0),
-        "Площадь: " + (s.area_km2 || 0) + " км²",
-        "Средний рейтинг: " + (s.avg_rating || "нет данных")
+        tr("Индекс района: " + (s.overall != null ? s.overall + " / 100" : "нет данных")),
+        tr("Мест: " + (s.total_places || 0)),
+        tr("Площадь: " + (s.area_km2 || 0) + " км²"),
+        tr("Средний рейтинг: " + (s.avg_rating || "нет данных"))
     ].join("   ·   ");
     ctx0.fillText(meta, M, y);
     y += 26;
@@ -2789,7 +2822,7 @@ function buildReportPages(theme="classic",printCharts=null) {
     /* Полосы категорий с цветовой легендой */
     ctx0.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
     ctx0.fillStyle = ink;
-    ctx0.fillText("Метрики по категориям", M, y);
+    ctx0.fillText(tr("Метрики по категориям"), M, y);
     y += 12;
     REPORT_CATS.forEach((cat) => {
         ensure(20);
@@ -2798,7 +2831,7 @@ function buildReportPages(theme="classic",printCharts=null) {
         const barW = W - M * 2 - 150;
         ctx.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
         ctx.fillStyle = ink;
-        ctx.fillText(cat.label, M, y + 9);
+        ctx.fillText(tr(cat.label), M, y + 9);
         ctx.fillStyle = dark ? "#514c46" : "#e2d9ce";
         ctx.fillRect(M + 78, y + 2, barW, 8);
         ctx.fillStyle = cat.color;
@@ -2815,12 +2848,12 @@ function buildReportPages(theme="classic",printCharts=null) {
         const ctx = page.getContext("2d");
         ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
         ctx.fillStyle = ink;
-        ctx.fillText("Состав района", M, y);
+        ctx.fillText(tr("Состав района"), M, y);
         y += 14;
         ctx.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
         let x = M;
         rows.forEach((r) => {
-            const label = r.name + " " + r.share + "%";
+            const label = tr(r.name) + " " + r.share + "%";
             const w = ctx.measureText(label).width + 22;
             if (x + w > W - M) { x = M; y += 16; ensure(16); }
             const c = page.getContext("2d");
@@ -2839,7 +2872,7 @@ function buildReportPages(theme="classic",printCharts=null) {
     let ctx = page.getContext("2d");
     ctx.fillStyle = ink;
     ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
-    ctx.fillText("Разбор", M, y);
+    ctx.fillText(tr("Разбор"), M, y);
     y += 16;
 
     const paragraphs = String(reportText).split("\n");
@@ -2882,7 +2915,7 @@ function buildReportPages(theme="classic",printCharts=null) {
         const ctx2 = page.getContext("2d");
         ctx2.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
         ctx2.fillStyle = ink;
-        ctx2.fillText("Графики", M, y + 6);
+        ctx2.fillText(tr("Графики"), M, y + 6);
         y += 24;
         charts.forEach((el) => {
             const imgW = Math.min(W - M * 2, 200 * el.width / el.height);
@@ -2901,9 +2934,9 @@ function buildReportPages(theme="classic",printCharts=null) {
         const c = p.getContext("2d");
         c.fillStyle = muted;
         c.font = `8px Helvetica, Arial, sans-serif`;
-        c.fillText("Данные собраны скраперами карт и OpenStreetMap, могут устаревать. Проверяйте статус заведений.", M, H - 24);
+        c.fillText(tr("Данные собраны скраперами карт и OpenStreetMap, могут устаревать. Проверяйте статус заведений."), M, H - 24);
         c.textAlign = "right";
-        c.fillText("стр. " + (i + 1) + " из " + pages.length, W - M, H - 24);
+        c.fillText(tr("стр. " + (i + 1) + " из " + pages.length), W - M, H - 24);
         c.textAlign = "left";
     });
 
@@ -3056,7 +3089,7 @@ async function exportPDF() {
         }
         const bytes = pagesToPdf(pages);
         const blob = new Blob([bytes], { type: "application/pdf" });
-        const name = "city-portrait-" + (state.areaName || "район").replace(/[^a-zA-Zа-яА-Я0-9]+/g, "-").toLowerCase() + ".pdf";
+        const name = "city-portrait-" + (state.areaName || "report").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".pdf";
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -3098,12 +3131,12 @@ function showPlans() {
         try {
             const data=await accountBalance();
             if(user!==currentUser?.id) return;
-            status.replaceChildren("Выберите пакет, чтобы запросить оплату по почте. После подтверждения разборы появятся в профиле.");
+            status.replaceChildren("Выберите пакет. Запрос придёт нам в Telegram. После подтверждения оплаты разборы появятся в профиле.");
             for (const plan of ["Single","Compare","Relocation"]) {
-                const link=document.createElement("a");
+                const link=document.createElement("button");
                 link.className="btn-outline";
                 link.textContent=plan;
-                link.href="mailto:support@cityportrait.app?subject="+encodeURIComponent("City Portrait · "+plan)+"&body="+encodeURIComponent("Хочу приобрести "+plan+". Номер покупателя "+data.buyer+". Пришлите условия оплаты.");
+                link.onclick=()=>{dialog.close();openSupport("purchase",tr("Хочу приобрести "+plan+". Номер покупателя "+data.buyer+". Пришлите условия оплаты."));};
                 status.append(" ",link);
             }
             status.append(document.createElement("br"),"Номер покупателя · "+data.buyer);
@@ -3126,7 +3159,7 @@ function showPlans() {
 function openAnalyzeModal(mode) {
     if (mode === "pro" && !currentUser) return toggleAuth();
     if (!state.bbox) {
-        addBotMessage("Нажмите на карту и выберите «Дом».");
+        addBotMessage("Сначала найдите адрес или нажмите на дом на карте.");
         return;
     }
     if ((previewRequest && !previewRequest.signal.aborted) || paidPending) {
@@ -3149,27 +3182,6 @@ function openAnalyzeModal(mode) {
     const h2 = document.createElement("h2");
     h2.textContent = "Разбор района";
     container.appendChild(h2);
-    {
-        const depthSection = document.createElement("div");
-        depthSection.className = "opt-section";
-        depthSection.innerHTML = '<h3>Глубина анализа</h3>';
-        const toggle = document.createElement("div");
-        toggle.className = "opt-toggle";
-        const btnBasic = document.createElement("button");
-        btnBasic.className = "opt-toggle-btn active";
-        btnBasic.id = "depth-basic";
-        btnBasic.innerHTML = 'Обычный<span class="opt-desc">Названия + рейтинги</span>';
-        btnBasic.onclick = function() { selectDepth("basic"); };
-        const btnAi = document.createElement("button");
-        btnAi.className = "opt-toggle-btn";
-        btnAi.id = "depth-ai";
-        btnAi.innerHTML = 'Обзор отзывов<span class="opt-desc">До 3 отзывов на место</span>';
-        btnAi.onclick = function() { selectDepth("ai"); };
-        toggle.appendChild(btnBasic);
-        toggle.appendChild(btnAi);
-        depthSection.appendChild(toggle);
-        container.appendChild(depthSection);
-    }
     const catSection = document.createElement("div");
     catSection.className = "opt-section";
     catSection.innerHTML = '<h3>Категории</h3>';
@@ -3187,6 +3199,10 @@ function openAnalyzeModal(mode) {
         grid.appendChild(label);
     });
     catSection.appendChild(grid);
+    const focus = document.createElement("p");
+    focus.className = "opt-hint";
+    focus.textContent = "Чем меньше категорий вы выберете, тем больше мест и отзывов попадёт в отчёт по каждой из них.";
+    catSection.appendChild(focus);
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
@@ -3213,27 +3229,18 @@ function openAnalyzeModal(mode) {
     }
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
-    selectDepth("ai");
 }
 
 function closeAnalyzeModal() {
     document.getElementById("analyze-modal").style.display = "none";
 }
 
-function selectDepth(d) {
-    window._analyzeDepth = d;
-    const basic = document.getElementById("depth-basic");
-    const ai = document.getElementById("depth-ai");
-    if (basic) basic.classList.toggle("active", d === "basic");
-    if (ai) ai.classList.toggle("active", d === "ai");
-}
-
 async function runAnalysis(reopen=false) {
     const checked = Array.from(document.querySelectorAll('input[name="cat-opt"]:checked')).map(x => x.value);
-    if (checked.length === 0) { alert("Выберите хотя бы одну категорию"); return; }
+    if (checked.length === 0) { alert(tr("Выберите хотя бы одну категорию")); return; }
     const test=telegramTester();
     closeAnalyzeModal();
-    return runProAnalysis(checked, window._analyzeDepth==='ai', test, reopen);
+    return runProAnalysis(checked, test, reopen);
 }
 
 // Only the free read is safe to retry. Paid launches always require confirmation.
@@ -3318,13 +3325,12 @@ async function runFreeAnalysis(categories) {
         showRental(filtered, data);
         if (filtered.length > 0) {
             state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
-                radius: 22, blur: 18,
-                gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
+                radius: 30, blur: 20,
+                gradient: { 0.2: "rgba(150,86,56,0.34)", 0.6: "rgba(184,92,52,0.50)", 1: "rgba(206,88,44,0.66)" }
             }).addTo(map);
         }
         renderFilteredMarkers();
         showScores(data.scores);
-        enableDistrictsButton();
         const namedCount = data.organizations.length;
         const hiddenCount = data.scores.total_places - namedCount;
         let msg = (state.areaName ? state.areaName + " · " : "") + "Индекс: " + data.scores.overall + "/100\nМест: " + namedCount;
@@ -3361,13 +3367,15 @@ async function atlasAuthHeaders() {
         const session = (await supabaseClient?.auth.getSession())?.data?.session;
         if (session?.access_token) {
             const auth = await fetch("/api/auth/session", {method:"POST",headers,body:JSON.stringify({access_token:session.access_token})});
-            if (auth.ok) headers.Authorization = "Bearer " + (await auth.json()).token;
+            // Without this check a rejected session looked like a signed-out user later on.
+            if (!auth.ok) throw Error(auth.status===401 ? "Сеанс истёк. Войдите в аккаунт заново." : "Сервис авторизации временно недоступен. Повторите попытку.");
+            headers.Authorization = "Bearer " + (await auth.json()).token;
         }
         return headers;
 }
 
 let paidPending=false;
-async function runProAnalysis(categories, enrichData, test=false, reopen=false) {
+async function runProAnalysis(categories, test=false, reopen=false) {
     if(paidPending || (previewRequest && !previewRequest.signal.aborted)) return;
     // Authorization is checked by the Worker.
     if (!currentUser) {
@@ -3384,21 +3392,21 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
-    const seconds=state.circle?.radius<=400?75:state.circle?.radius<=800?105:135;
-    const msg = (enrichData ? "Собираю рейтинги и отзывы." : "Собираю сведения о местах.")+" На сбор отведено до "+seconds+" с, затем готовим отчёт. При повторном открытии выберите те же параметры.";
-    addBotMessage(msg);
+    addBotMessage("Собираю рейтинги и отзывы. Отчёт появится здесь, обычно в течение трёх минут.");
     try {
-        const selection=Object.assign(areaBody(),{categories,test,reopen,enrich_data:enrichData});
+        const selection=Object.assign(areaBody(),{categories,test,reopen,house:houseNumber(rental?.name)});
         const owner=currentUser.id;
         let r,d,errors=0;
         const started=Date.now();
-        const headers=await atlasAuthHeaders();
+        let headers=await atlasAuthHeaders(),renewed=false;
         for (;;) {
             if(state.bbox!==requestedArea || owner!==currentUser?.id) return;
             try {
                 r=await fetch("/api/scrape/start",{method:"POST",headers,body:JSON.stringify(selection)});
                 d=await safeJson(r);
                 errors=0;
+                // The token may expire while the report is being collected.
+                if(r.status===401 && !renewed) { renewed=true; headers=await atlasAuthHeaders(); continue; }
                 if(r.status!==202) break;
             } catch(error) {
                 if(++errors>3) throw error;
@@ -3413,6 +3421,7 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
         if (state.bbox !== requestedArea) return;
         if (isMobile()) openMobileChat();
         if (r.status===402 && !test && !reopen) { showPlans(); return; }
+        if (r.status===401) { addBotMessage(d.error); toggleAuth(); return; }
         if (!d.run_id) { addBotMessage(d.error || d.detail || "Не удалось получить данные"); return; }
         if (Array.isArray(d.data)) {
             processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts,d.ratingsByCategory,d);
@@ -3431,8 +3440,8 @@ async function runProAnalysis(categories, enrichData, test=false, reopen=false) 
                 addBotMessage(state.paidReport.plan + (d.partial ? " · Отчёт готов. За отведённое время удалось проверить часть мест." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
                     (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
             }
-            if (enrichData && d.summary) addBotMessage("Выводы по отзывам добавлены в полный отчёт.");
-            if (d.data.length) saveToHistory(enrichData ? "pro+ai" : "pro",d.data.length,state.scores?.overall);
+            if (d.summary) addBotMessage("Выводы по отзывам добавлены в полный отчёт.");
+            if (d.data.length) saveToHistory("pro+ai",d.data.length,state.scores?.overall);
             return;
         }
         addBotMessage("Не удалось прочитать результат разбора.");
@@ -3486,7 +3495,7 @@ function addBotMessage(t) {
     const d = document.createElement("div");
     const isError = /^(Ошибка|Не удалось|Таймаут|Превышено)/.test(t.trim());
     d.className = "message msg-assistant" + (isError ? " msg-error" : "");
-    d.innerHTML = markdownToHtml(t);
+    d.innerHTML = markdownToHtml(trText(t));
     c.appendChild(d);
     c.scrollTop = c.scrollHeight;
 }
@@ -3496,6 +3505,7 @@ function addUserMessage(t) {
     const c = document.getElementById("chat-messages");
     const d = document.createElement("div");
     d.className = "message msg-user";
+    d.dataset.raw = "";
     d.textContent = t;
     c.appendChild(d);
     c.scrollTop = c.scrollHeight;
@@ -3787,7 +3797,7 @@ if (document.readyState === "loading") {
 setTimeout(() => {
     buildMapControls();
     initLocationNotice();
-    addBotMessage("Выберите «Дом», укажите радиус и запустите обзор. Точку «Работа» можно добавить отдельно.");
+    addBotMessage("Найдите адрес или нажмите на дом на карте, укажите радиус и запустите обзор.");
     paintSvgIcons();
     closeOrphanModals();
     // OAuth callback обрабатываем ТОЛЬКО после того, как карта создана

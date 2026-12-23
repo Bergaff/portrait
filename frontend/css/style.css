@@ -1479,9 +1479,6 @@ input:focus, textarea:focus, select:focus {
     margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
     font-size: 11px; line-height: 1.5; color: var(--muted-fg);
 }
-/* Кнопка «Кварталы» оживает после анализа: до этого она не нужна */
-#rail-districts { opacity: 0.5; }
-#rail-districts.nav-ready { opacity: 1; }
 
 /* Rental overview */
 #rent { flex:none; font:15px/1.5 system-ui,sans-serif; padding:6px 2px 14px; border-bottom:1px solid var(--border) }

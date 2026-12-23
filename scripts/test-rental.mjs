@@ -34,7 +34,7 @@ global.fetch = async (target,init) => {
   if(url.includes('api.deepseek.com')) {
     const prompt=JSON.parse(init.body)
     assert.equal(prompt.model,'deepseek-flash')
-    assert.equal(prompt.max_tokens,prompt.messages[0].content.startsWith("Ответь арендатору")?500:1400)
+    assert.equal(prompt.max_tokens,prompt.messages[0].content.includes("Ответь арендатору")?500:1400)
     assert(!init.body.includes('Private'))
     return Response.json({choices:[{message:{content:'Памятка'}}],usage:{prompt_tokens:160,completion_tokens:65}})
   }
@@ -81,7 +81,7 @@ const post = (path,body,token='') => worker.fetch(new Request('https://atlas.tes
   body:JSON.stringify(body)
 }),env,{waitUntil(){}})
 const area = {bbox:'52.19,20.98,52.21,21.02',circle:{lat:52.2,lon:21,radius:800},enrich_data:true}
-assert.equal((await post('scrape/start',area)).status,402)
+assert.equal((await post('scrape/start',area)).status,401)
 for (let i=0;i<2;i++) {
   const preview = await (await post('analyze',area)).json()
   assert.equal(preview.source,'osm')

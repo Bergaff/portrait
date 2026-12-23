@@ -2,19 +2,19 @@ import {pointInRing} from './boundaries'
 import type {Env} from './env'
 import {overpassServers} from './osm'
 
-type Point = [number, number]
-type Geo = {lat:number;lon:number}
-type Element = Partial<Geo> & {
+export type Point = [number, number]
+export type Geo = {lat:number;lon:number}
+export type Element = Partial<Geo> & {
   type:string; tags?:Record<string,string>; geometry?:Geo[]
   members?:{type:string; role:string; geometry?:Geo[]}[]
 }
-type Outline = {name:string; kind:string; rings:Point[][]; point?:Point}
+export type Outline = {name:string; kind:string; rings:Point[][]; point?:Point}
 
 const same=(a:Point,b:Point)=>a[0]===b[0] && a[1]===b[1]
 
 // Administrative relations often consist of many open ways, in either direction.
 // Only draw complete rings. Leaflet uses even-odd filling for holes and islands.
-function assemble(parts:Geo[][]):Point[][] {
+export function assemble(parts:Geo[][]):Point[][] {
   const edges=parts.map(g=>g.map(({lat,lon}):Point=>[lat,lon]))
   const rings:Point[][]=[]
   while(edges.length) {
@@ -35,7 +35,7 @@ function assemble(parts:Geo[][]):Point[][] {
 
 function outline(el:Element):Outline|null {
   const t=el.tags||{}
-  const name=(t['name:ru']||t.name||'').trim().slice(0,100)
+  const name=(t.name||t['name:en']||t['name:ru']||'').trim().slice(0,100)
   if(!name) return null
   const complex=/^(жк[ «"]|жилой комплекс |жылы комплекс |residential complex |osiedle )/iu.test(name)
     || ['complex','housing_estate'].includes(t.residential)
@@ -50,7 +50,7 @@ function outline(el:Element):Outline|null {
 
 // Minimum distance to the filled geometry, including edges that cross the
 // circle without a single vertex inside. Coordinates are local metres.
-function distance(item:Outline,lat:number,lon:number) {
+export function distance(item:Pick<Outline,'rings'|'point'>,lat:number,lon:number) {
   const k=6371000*Math.PI/180, x=k*Math.cos(lat*Math.PI/180)
   if(item.point) return Math.hypot((item.point[0]-lat)*k,(item.point[1]-lon)*x)
   let inside=false,best=Infinity
@@ -69,7 +69,7 @@ function distance(item:Outline,lat:number,lon:number) {
 async function inventory(env:Env,lat:number,lon:number):Promise<Outline[]> {
   // One shared inventory covers all three radii in a small grid cell.
   const y=Math.round(lat*200)/200,x=Math.round(lon*200)/200
-  const key='outlines:v1:'+y+','+x
+  const key='outlines:v2:'+y+','+x
   try {
     const cached=await env.PORTRAIT_KV.get(key)
     if(cached) return JSON.parse(cached)

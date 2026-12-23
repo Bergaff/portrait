@@ -70,7 +70,9 @@ npm run cf:deploy
 | Метод | Путь | Что делает |
 |---|---|---|
 | POST | `/api/analyze` | анализ области `{bbox, categories?}`; `?refresh=1` — принудительно свежие данные |
-| POST | `/api/scrape/start` | «премиум»-путь: `{bbox, categories, enrich_data}` → `run_id` |
+| GET | `/api/building?lat&lon&house` | заведения в самом доме по OpenStreetMap |
+| POST | `/api/support` | запрос из профиля в Telegram администратора |
+| POST | `/api/scrape/start` | «премиум»-путь: `{bbox, circle, categories, house}` → `run_id` |
 | GET | `/api/scrape/status/:runId` | результат по `run_id` (в KV, живёт час) |
 | POST | `/api/chat` | `{question\|message, org_text, scores, history}` → `{answer, response}` |
 | POST | `/api/report` | `{scores, org_text, scraped_data, city, changes}` → `{report}` |

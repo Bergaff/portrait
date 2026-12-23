@@ -94,7 +94,7 @@ async function searchNearby(
     locationRestriction: { circle: { center: { latitude: lat, longitude: lon }, radius } },
     maxResultCount: Math.min(Math.max(maxResultCount, 1), 20),
     rankPreference: 'POPULARITY',
-    languageCode: 'ru',
+    languageCode: env.UI_LANG || 'en',
   }
   if (includedTypes.length) body.includedTypes = includedTypes
   const r = await fetch('https://places.googleapis.com/v1/places:searchNearby', {

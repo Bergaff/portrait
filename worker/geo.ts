@@ -80,7 +80,7 @@ export function landScore(lat: number, lon: number): number {
   return Math.max(0.05, Math.min(0.95, s))
 }
 
-type LocationEnv = { YANDEX_GEOCODER_KEY?:string; PORTRAIT_KV?:import('./env').Env['PORTRAIT_KV'] }
+type LocationEnv = { UI_LANG?:import('./env').Lang; YANDEX_GEOCODER_KEY?:string; PORTRAIT_KV?:import('./env').Env['PORTRAIT_KV'] }
 export type PlaceInfo = { district?:string; quarter?:string; name: string; lat: number; lon: number; source: string }
 
 /** Реверс-геокодинг координат в город/территорию — с уважением к Бали. */
@@ -114,7 +114,8 @@ export async function reversePlace(
 
 // Cache only area names. Never persist the house number or street returned by a geocoder.
 export async function osmLocation(env:LocationEnv,lat:number,lon:number):Promise<PlaceInfo|null> {
-  const key='locality:v1:'+lat.toFixed(5)+','+lon.toFixed(5)
+  const lang=env.UI_LANG||'en'
+  const key='locality:v2:'+lang+':'+lat.toFixed(5)+','+lon.toFixed(5)
   try {
     const raw=await env.PORTRAIT_KV?.get(key)
     if(raw) return {...JSON.parse(raw),lat,lon}
@@ -124,8 +125,8 @@ export async function osmLocation(env:LocationEnv,lat:number,lon:number):Promise
   let best:PlaceInfo|null=null
   let city=""
   for(const [source,url] of [
-    ['nominatim-address','https://nominatim.openstreetmap.org/reverse?'+coords+'&format=json&accept-language=ru&zoom=18&addressdetails=1'],
-    ['photon','https://photon.komoot.io/reverse?'+coords+'&limit=1']
+    ['nominatim-address','https://nominatim.openstreetmap.org/reverse?'+coords+'&format=json&accept-language='+lang+'&zoom=18&addressdetails=1'],
+    ['photon','https://photon.komoot.io/reverse?'+coords+'&limit=1'+(lang==='ru'?'':'&lang='+lang)]
   ]) {
     try {
       const r=await fetch(url,{headers:{'User-Agent':'QuarterPortrait/2.0 (https://cityportrait.app)'},signal:AbortSignal.timeout(4200)})

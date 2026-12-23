@@ -1,0 +1,902 @@
+// Interface languages. Russian phrases are the keys because server messages, category names
+// and stored history already use them. index.html ships in English, the default language.
+// One phrase per line: Russian | English | German. {n} is a number, {} is any text,
+// {1} and {2} change the order in a translation.
+const PHRASES = String.raw`
+City Portrait · Проверьте район перед арендой | City Portrait · Check the area before you rent or buy | City Portrait · Die Gegend vor Miete oder Kauf prüfen
+Условия | Terms | Bedingungen
+Выйти | Sign out | Abmelden
+Войти | Sign in | Anmelden
+Новый анализ | New analysis | Neue Analyse
+Кварталы рядом | Neighbourhoods nearby | Viertel in der Nähe
+Поделитесь местоположением, чтобы увидеть на карте район рядом с вами. | Share your location to see the area around you on the map. | Geben Sie Ihren Standort frei, um Ihre Umgebung auf der Karte zu sehen.
+Поделиться | Share | Freigeben
+Плотность мест | Place density | Dichte der Orte
+Высокая | High | Hoch
+Средняя | Medium | Mittel
+Низкая | Low | Niedrig
+Очень высокая | Very high | Sehr hoch
+АРЕНДА ИЛИ ПОКУПКА | RENTING OR BUYING | MIETE ODER KAUF
+Что рядом с домом? | What is around the home? | Was gibt es rund ums Haus?
+Найдите адрес или нажмите на карту. | Find an address or tap the map. | Suchen Sie eine Adresse oder tippen Sie auf die Karte.
+Сначала покажем заведения в самом доме, затем магазины, остановки, аптеки и парки рядом. Подходит и для аренды, и для покупки жилья. | First we show the businesses inside the building, then nearby shops, stops, pharmacies and parks. It works for renting and for buying. | Zuerst zeigen wir die Betriebe im Haus selbst, danach Geschäfte, Haltestellen, Apotheken und Parks in der Nähe. Für Miete und Kauf geeignet.
+Обзор бесплатный. | The overview is free. | Der Überblick ist kostenlos.
+Разбор с рейтингами и сводкой отзывов стоит от €4,99. | The full analysis with ratings and a review summary starts at €4.99. | Die Vollanalyse mit Bewertungen und Rezensionsübersicht kostet ab 4,99 €.
+Все тарифы и сравнение цен ↗ | All plans and prices ↗ | Alle Tarife und Preise ↗
+Радиус, м | Radius, m | Umkreis, m
+В этом доме | In this building | In diesem Haus
+Сравнить | Compare | Vergleichen
+Обзор района | Area overview | Umgebungsüberblick
+Бесплатно | Free | Kostenlos
+Бесплатный обзор покажет, сколько рядом магазинов, кафе, аптек и других мест, как плотно они расположены и как далеко до ближайших. Расстояния считаем по прямой. Сведения о некоторых заведениях могут быть устаревшими. | The free overview shows how many shops, cafés, pharmacies and other places are nearby, how densely they are packed and how far the closest ones are. Distances are in a straight line. Some place details may be out of date. | Der kostenlose Überblick zeigt, wie viele Geschäfte, Cafés, Apotheken und andere Orte in der Nähe liegen, wie dicht sie verteilt sind und wie weit die nächsten entfernt sind. Entfernungen gelten als Luftlinie. Einzelne Angaben können veraltet sein.
+Разбор района | Full analysis | Vollanalyse
+от €4,99 | from €4.99 | ab 4,99 €
+В платном разборе вы увидите рейтинги заведений и сводку отзывов без имён и фото. В стоимость входят PDF и 10 вопросов по отчёту в течение 24 часов. Один адрес — €4,99, три — €9,79, семь — €19,49. Для запуска войдите в аккаунт. | The paid analysis adds place ratings and a review summary without names or photos. The price includes a PDF and 10 questions about the report within 24 hours. One address costs €4.99, three cost €9.79, seven cost €19.49. Sign in to start. | Die kostenpflichtige Analyse enthält Bewertungen und eine Rezensionsübersicht ohne Namen und Fotos. Im Preis enthalten sind ein PDF und 10 Fragen zum Bericht innerhalb von 24 Stunden. Eine Adresse kostet 4,99 €, drei kosten 9,79 €, sieben 19,49 €. Zum Starten bitte anmelden.
+Полный отчёт | Full report | Vollständiger Bericht
+На просмотре | At the viewing | Bei der Besichtigung
+Шум | Noise | Lärm
+Для семьи? | For families? | Für Familien?
+Чего нет? | What is missing? | Was fehlt?
+Вопросы о районе | Questions about the area | Fragen zur Gegend
+После платного разбора доступны 10 вопросов ИИ в течение 24 часов. | A paid analysis includes 10 AI questions within 24 hours. | Zur bezahlten Analyse gehören 10 KI-Fragen innerhalb von 24 Stunden.
+Конфиденциальность | Privacy | Datenschutz
+Оплата и возвраты | Payments and refunds | Zahlung und Erstattung
+Настройки данных | Data settings | Dateneinstellungen
+Тарифы | Plans | Tarife
+Разовая оплата без подписки. Один анализ охватывает один адрес в радиусе до 1,2 км. | One-off payment, no subscription. One analysis covers one address within up to 1.2 km. | Einmalzahlung ohne Abo. Eine Analyse umfasst eine Adresse im Umkreis von bis zu 1,2 km.
+Тариф | Plan | Tarif
+Цена | Price | Preis
+Анализов | Analyses | Analysen
+Базовые | Basic | Basis
+Цена за анализ | Price per analysis | Preis pro Analyse
+Анализ отзывов | Review analysis | Rezensionsanalyse
+Сравнение квартир | Home comparison | Wohnungsvergleich
+Вопросов ИИ | AI questions | KI-Fragen
+Чат по каждому адресу | Chat per address | Chat pro Adresse
+24 часа | 24 hours | 24 Stunden
+€4,99 | €4.99 | 4,99 €
+€9,79 | €9.79 | 9,79 €
+€19,49 | €19.49 | 19,49 €
+€3,26 | €3.26 | 3,26 €
+€2,78 | €2.78 | 2,78 €
+На каждый адрес даём 10 вопросов. Отсчёт 24 часов начинается, когда готов отчёт по этому адресу. Сводка отзывов зависит от наличия данных. | Each address comes with 10 questions. The 24 hours start when the report for that address is ready. The review summary depends on available data. | Zu jeder Adresse gehören 10 Fragen. Die 24 Stunden beginnen, sobald der Bericht zur Adresse fertig ist. Die Rezensionsübersicht hängt von den verfügbaren Daten ab.
+Перед оплатой войдите в аккаунт. Оплату подтверждаем вручную. Разборы зачисляются на баланс аккаунта. | Sign in before paying. We confirm payments manually. Analyses are added to your account balance. | Melden Sie sich vor der Zahlung an. Wir bestätigen Zahlungen manuell. Die Analysen werden Ihrem Konto gutgeschrieben.
+В отчёте используются ответы ИИ. Сверяйте важные сведения перед арендой. До оплаты ознакомьтесь с | The report uses AI-generated text. Check important facts before you commit. Before paying, read the | Der Bericht enthält KI-Texte. Prüfen Sie wichtige Angaben vor dem Vertragsabschluss. Lesen Sie vor der Zahlung die
+условиями | terms | Nutzungsbedingungen
+и | and | und die
+правилами возврата | refund policy | Erstattungsregeln
+Оформить покупку | Buy | Kaufen
+Вход | Your account | Ihr Konto
+Войдите для оплаты и доступа к истории анализов. Бесплатный обзор доступен без входа. | Sign in to pay and to see your analysis history. The free overview works without an account. | Melden Sie sich an, um zu bezahlen und Ihren Analyseverlauf zu sehen. Der kostenlose Überblick funktioniert ohne Konto.
+Вход через бота | Sign in via bot | Anmeldung per Bot
+Продолжая вход, вы принимаете | By continuing you accept the | Mit der Anmeldung akzeptieren Sie die
+условия использования | terms of use | Nutzungsbedingungen
+. Узнайте, | . Learn | . Erfahren Sie,
+как мы обрабатываем данные | how we process data | wie wir Daten verarbeiten
+. Сохранение истории можно | . History storage can be | . Die Speicherung des Verlaufs können Sie
+настроить отдельно | set separately | gesondert einstellen
+Профиль | Profile | Profil
+Скачать данные из браузера | Download browser data | Browserdaten herunterladen
+Запросить копию данных с сервера | Request a copy of server data | Kopie der Serverdaten anfordern
+Запросить удаление аккаунта | Request account deletion | Löschung des Kontos beantragen
+Написать в поддержку | Contact support | Support kontaktieren
+Запрос в поддержку | Support request | Support-Anfrage
+Запрос придёт нам в Telegram вместе с номером вашего аккаунта. Не указывайте пароли и данные карты. | We receive your request in Telegram together with your account number. Do not include passwords or card details. | Ihre Anfrage erreicht uns über Telegram zusammen mit Ihrer Kontonummer. Geben Sie keine Passwörter oder Kartendaten an.
+Тема | Theme | Design
+Тема запроса | Topic | Thema
+Вопрос | Question | Frage
+Копия моих данных | Copy of my data | Kopie meiner Daten
+Удаление аккаунта | Account deletion | Löschung des Kontos
+Покупка разборов | Buying analyses | Kauf von Analysen
+Отказ от договора или возврат | Withdrawal or refund | Widerruf oder Erstattung
+Куда ответить | Where to reply | Antwort an
+Сообщение | Message | Nachricht
+Отправить в Telegram | Send to Telegram | An Telegram senden
+Выйти из аккаунта? | Sign out of your account? | Vom Konto abmelden?
+Да, выйти | Yes, sign out | Ja, abmelden
+Отмена | Cancel | Abbrechen
+Закрыть | Close | Schließen
+Тема PDF | PDF theme | PDF-Design
+Классическая | Classic | Klassisch
+Белая | White | Weiß
+Тёмная | Dark | Dunkel
+Как пользоваться | How to use | So funktioniert es
+1. Выберите дом. | 1. Choose a home. | 1. Haus auswählen.
+Найдите адрес или нажмите на дом на карте. Сначала увидите заведения в самом доме. Затем выберите радиус 400, 800 или 1200 м. Если границы известны, карта покажет районы, кварталы и ЖК в этом круге. Нажмите «Обзор района». После обзора нажимайте на метки, чтобы узнать больше о местах. Для смены дома нажмите «Новый анализ» и выберите точку. | Find an address or tap a building on the map. You first see the businesses inside it. Then choose a radius of 400, 800 or 1200 m. Where boundaries are known, the map shows districts, neighbourhoods and housing estates within the circle. Press “Area overview”. Then tap the markers to learn more about each place. To change the home, press “New analysis” and pick another point. | Suchen Sie eine Adresse oder tippen Sie auf ein Gebäude. Zuerst sehen Sie die Betriebe im Haus. Wählen Sie dann einen Radius von 400, 800 oder 1200 m. Sind Grenzen bekannt, zeigt die Karte Stadtteile, Viertel und Wohnanlagen im Kreis. Klicken Sie auf „Umgebungsüberblick“. Tippen Sie danach auf die Markierungen, um mehr über die Orte zu erfahren. Für ein anderes Haus klicken Sie auf „Neue Analyse“ und wählen einen Punkt.
+2. Сравните варианты. | 2. Compare options. | 2. Angebote vergleichen.
+После разбора нажмите «Сравнить». Compare позволяет сопоставить три квартиры, Relocation — семь. | After the analysis press “Compare”. The Compare plan covers three homes, Relocation covers seven. | Klicken Sie nach der Analyse auf „Vergleichen“. Der Tarif Compare umfasst drei Wohnungen, Relocation sieben.
+Перед просмотром. | Before the viewing. | Vor der Besichtigung.
+В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого войдите в аккаунт и приобретите разбор. | The full analysis adds ratings and a review summary for nearby places. Sign in and buy an analysis to use it. | Die Vollanalyse ergänzt Bewertungen und eine Rezensionsübersicht zu Orten in der Nähe. Melden Sie sich dafür an und kaufen Sie eine Analyse.
+Район | Area | Gegend
+← Назад к карте | ← Back to map | ← Zurück zur Karte
+Данные в этом браузере | Data in this browser | Daten in diesem Browser
+Для входа и защиты сервиса нужны cookies и локальное хранилище. С вашего разрешения запомним тему, положение карты, последние адреса и анализы. | Sign-in and security need cookies and local storage. With your permission we also remember the theme, map position, recent addresses and analyses. | Anmeldung und Sicherheit benötigen Cookies und lokalen Speicher. Mit Ihrer Erlaubnis merken wir uns auch Design, Kartenposition, letzte Adressen und Analysen.
+Подробнее | Learn more | Mehr erfahren
+Только необходимые | Necessary only | Nur notwendige
+Принять все | Accept all | Alle akzeptieren
+Настроить | Customise | Anpassen
+Выбор действует в этом браузере. Вход, безопасность и запоминание выбора работают всегда. | Your choice applies to this browser. Sign-in, security and remembering this choice always work. | Ihre Auswahl gilt für diesen Browser. Anmeldung, Sicherheit und das Speichern dieser Auswahl funktionieren immer.
+Запоминать тему, центр и масштаб карты | Remember the theme, map centre and zoom | Design, Kartenmitte und Zoom merken
+Хранить историю поиска и анализов | Keep search and analysis history | Such- und Analyseverlauf speichern
+Шесть недавних мест видны всем пользователям этого браузера. До 20 анализов хранятся отдельно для каждого аккаунта. При отключении истории прежние записи скрываются. Их можно удалить отдельно. | Six recent places are visible to everyone using this browser. Up to 20 analyses are kept per account. Turning history off hides earlier entries. You can delete them separately. | Sechs zuletzt gesuchte Orte sind für alle Nutzer dieses Browsers sichtbar. Bis zu 20 Analysen werden pro Konto gespeichert. Wenn Sie den Verlauf ausschalten, werden frühere Einträge ausgeblendet. Sie können sie separat löschen.
+Удалить недавние места и мои анализы из браузера | Delete recent places and my analyses from this browser | Letzte Orte und meine Analysen aus dem Browser löschen
+Сохранить выбор | Save choice | Auswahl speichern
+О cookies | About cookies | Über Cookies
+Выберите дом на карте, узнайте, какие заведения есть в самом доме и где ближайшие магазины, остановки и парки, и сравните до семи адресов. | Pick a home on the map, see which businesses are inside the building and where the nearest shops, stops and parks are, and compare up to seven addresses. | Wählen Sie ein Haus auf der Karte, sehen Sie, welche Betriebe im Gebäude sind und wo die nächsten Geschäfte, Haltestellen und Parks liegen, und vergleichen Sie bis zu sieben Adressen.
+Разделы | Sections | Bereiche
+Адрес квартиры | Home address | Wohnadresse
+Город, улица или дом | City, street or building | Stadt, Straße oder Haus
+Очистить поиск | Clear search | Suche löschen
+Язык | Language | Sprache
+Условия использования | Terms of use | Nutzungsbedingungen
+Моё местоположение | My location | Mein Standort
+Местоположение | Location | Standort
+Закрыть уведомление | Close notice | Hinweis schließen
+Инструменты карты | Map tools | Kartenwerkzeuge
+Управление картой | Map controls | Kartensteuerung
+Обзор для арендатора | Home overview | Überblick zur Wohnung
+Что входит в «Обзор района» | What the area overview includes | Was der Umgebungsüberblick enthält
+Что входит в «Разбор района» | What the full analysis includes | Was die Vollanalyse enthält
+Что проверить на просмотре квартиры? | What should I check at the viewing? | Was sollte ich bei der Besichtigung prüfen?
+Какие есть возможные источники шума? | What are the possible sources of noise? | Welche möglichen Lärmquellen gibt es?
+Подходит для семьи? | Is the area suitable for a family? | Ist die Gegend für Familien geeignet?
+Чего не хватает? | What is missing nearby? | Was fehlt in der Nähe?
+Спросите про район... | Ask about the area... | Fragen Sie zur Gegend...
+Отправить | Send | Senden
+Закрыть тарифы | Close plans | Tarife schließen
+@username или почта | @username or email | @username oder E-Mail
+Закрыть настройки | Close settings | Einstellungen schließen
+Продукты | Groceries | Lebensmittel
+Транспорт | Transport | Verkehr
+Аптеки | Pharmacies | Apotheken
+Парки | Parks | Parks
+Школы и сады | Schools and kindergartens | Schulen und Kitas
+Бары и клубы | Bars and clubs | Bars und Clubs
+Дом | Home | Haus
+Выберите радиус и нажмите «Обзор района» или «Разбор района». | Choose a radius and press “Area overview” or “Full analysis”. | Wählen Sie einen Radius und klicken Sie auf „Umgebungsüberblick“ oder „Vollanalyse“.
+Повторить | Retry | Wiederholen
+Рядом есть ночные заведения. Проверьте шум вечером и уточните, куда выходят окна. | There are late-night venues nearby. Check the noise in the evening and ask which way the windows face. | In der Nähe gibt es Nachtlokale. Prüfen Sie den Lärm am Abend und fragen Sie, wohin die Fenster zeigen.
+Демонстрационные данные. | Demo data. | Demodaten.
+В каждой строке — число мест и расстояние по прямой до ближайшего. Прочерк означает, что данных нет. | Each row shows the number of places and the straight-line distance to the closest one. A dash means no data. | Jede Zeile zeigt die Anzahl der Orte und die Luftlinie zum nächsten. Ein Strich bedeutet, dass keine Daten vorliegen.
+Список мест может быть неполным. | The list of places may be incomplete. | Die Liste der Orte ist möglicherweise unvollständig.
+Использованы сохранённые данные за последние сутки. | Saved data from the last 24 hours was used. | Es wurden gespeicherte Daten der letzten 24 Stunden verwendet.
+Можно сравнить до семи адресов. | You can compare up to seven addresses. | Sie können bis zu sieben Adressen vergleichen.
+Уберите один адрес из сравнения, чтобы добавить новый. | Remove one address from the comparison to add a new one. | Entfernen Sie eine Adresse aus dem Vergleich, um eine neue hinzuzufügen.
+Добавлено | Added | Hinzugefügt
+Адреса | Addresses | Adressen
+{n} м × | {} m × | {} m ×
+Убрать из сравнения | Remove from comparison | Aus dem Vergleich entfernen
+Рейтинг мест | Place rating | Bewertung der Orte
+Мест в выборке рейтингов | Rated places | Bewertete Orte
+Всего объектов | Total places | Orte insgesamt
+Заведения в доме | Businesses in the building | Betriebe im Haus
+Выбрать этот дом | Choose this home | Dieses Haus wählen
+Парикмахерская | Hairdresser | Friseur
+Салон красоты | Beauty salon | Kosmetiksalon
+Массаж | Massage | Massage
+Косметика | Cosmetics | Kosmetik
+Супермаркет | Supermarket | Supermarkt
+Пекарня | Bakery | Bäckerei
+Мясной магазин | Butcher | Metzgerei
+Овощи и фрукты | Greengrocer | Obst und Gemüse
+Алкоголь | Off-licence | Spirituosen
+Табак | Tobacco | Tabak
+Цветы | Florist | Blumen
+Одежда | Clothes | Kleidung
+Обувь | Shoes | Schuhe
+Украшения | Jewellery | Schmuck
+Оптика | Optician | Optiker
+Книги | Books | Bücher
+Подарки | Gifts | Geschenke
+Электроника | Electronics | Elektronik
+Связь | Mobile phones | Mobilfunk
+Мебель | Furniture | Möbel
+Хозтовары | Hardware | Baumarkt
+Прачечная | Laundry | Wäscherei
+Химчистка | Dry cleaning | Reinigung
+Ателье | Tailor | Schneiderei
+Киоск | Kiosk | Kiosk
+Ресторан | Restaurant | Restaurant
+Кафе | Café | Café
+Бар | Bar | Bar
+Паб | Pub | Kneipe
+Быстрое питание | Fast food | Schnellimbiss
+Ночной клуб | Nightclub | Nachtclub
+Мороженое | Ice cream | Eisdiele
+Аптека | Pharmacy | Apotheke
+Клиника | Clinic | Klinik
+Врач | Doctor | Arztpraxis
+Стоматология | Dentist | Zahnarzt
+Больница | Hospital | Krankenhaus
+Ветеринар | Vet | Tierarzt
+Банк | Bank | Bank
+Банкомат | ATM | Geldautomat
+Почта | Post office | Post
+Школа | School | Schule
+Детский сад | Kindergarten | Kita
+Библиотека | Library | Bibliothek
+Театр | Theatre | Theater
+Кинотеатр | Cinema | Kino
+Постамат | Parcel locker | Paketstation
+Фитнес | Fitness | Fitness
+Спортзал | Gym | Fitnessstudio
+Отель | Hotel | Hotel
+Хостел | Hostel | Hostel
+Апартаменты | Serviced apartments | Ferienwohnung
+Гостевой дом | Guest house | Pension
+Музей | Museum | Museum
+Галерея | Gallery | Galerie
+Юрист | Lawyer | Anwalt
+Нотариус | Notary | Notar
+Агентство недвижимости | Estate agent | Immobilienbüro
+Офис компании | Company office | Firmenbüro
+Госучреждение | Public office | Behörde
+Страхование | Insurance | Versicherung
+Бухгалтерия | Accountant | Buchhaltung
+Турагентство | Travel agency | Reisebüro
+Офис ИТ | IT office | IT-Büro
+Заведение | Business | Betrieb
+Без названия | Unnamed | Ohne Namen
+Смотрим, что есть в самом доме | Checking what is inside the building | Wir prüfen, was sich im Haus befindet
+Карта домов не ответила. | The building map did not respond. | Die Gebäudekarte hat nicht geantwortet.
+В этой точке на карте нет здания. Нажмите на сам дом, чтобы увидеть заведения внутри. | There is no building at this point on the map. Tap the building itself to see the businesses inside. | An diesem Punkt ist kein Gebäude eingezeichnet. Tippen Sie auf das Haus selbst, um die Betriebe darin zu sehen.
+этажей: {} | floors: {} | Stockwerke: {}
+год постройки: {} | built in {} | Baujahr: {}
+Заведений в доме: {n}. | Businesses in the building: {}. | Betriebe im Haus: {}.
+Проверьте, не мешают ли они соседям. | Check whether they disturb the residents. | Prüfen Sie, ob sie die Bewohner stören.
+На карте в этом доме нет заведений. Первый этаж всё равно осмотрите на месте. | The map shows no businesses in this building. Still, look at the ground floor on site. | Die Karte zeigt in diesem Haus keine Betriebe. Sehen Sie sich das Erdgeschoss trotzdem vor Ort an.
+первый этаж | ground floor | Erdgeschoss
+уровень {} | level {} | Ebene {}
+Районы | Districts | Stadtteile
+Микрорайоны и кварталы | Neighbourhoods | Viertel
+ЖК | Housing estates | Wohnanlagen
+Жилые территории | Residential areas | Wohngebiete
+Выберите дом на карте, чтобы увидеть кварталы рядом. | Choose a home on the map to see the neighbourhoods nearby. | Wählen Sie ein Haus auf der Karte, um die Viertel in der Nähe zu sehen.
+Ищем кварталы в радиусе {n} м… | Looking for neighbourhoods within {} m… | Wir suchen Viertel im Umkreis von {} m…
+В радиусе {n} м нет данных о кварталах. | There is no neighbourhood data within {} m. | Im Umkreis von {} m liegen keine Daten zu Vierteln vor.
+В радиусе {n} м от дома | Within {} m of the home | Im Umkreis von {} m um das Haus
+Регион | Region | Region
+Город | City | Stadt
+Улица | Street | Straße
+Место | Place | Ort
+Очистить недавние | Clear recent | Letzte löschen
+Проверьте широту и долготу | Check the latitude and longitude | Prüfen Sie Breiten- und Längengrad
+Искать улицу или адрес → | Search for a street or address → | Straße oder Adresse suchen →
+Искать адрес → | Search for the address → | Adresse suchen →
+Адрес не найден. Уточните город или улицу. | Address not found. Add the city or street. | Adresse nicht gefunden. Ergänzen Sie Stadt oder Straße.
+Поиск временно недоступен. Повторить | Search is temporarily unavailable. Retry | Die Suche ist vorübergehend nicht verfügbar. Wiederholen
+Удалить недавние места из этого браузера и историю анализов текущего аккаунта? | Delete recent places from this browser and the analysis history of this account? | Letzte Orte aus diesem Browser und den Analyseverlauf dieses Kontos löschen?
+Локальные записи удалены. | Local records deleted. | Lokale Einträge gelöscht.
+Сервер перегружен или временно недоступен, попробуйте ещё раз | The server is overloaded or temporarily unavailable, please try again | Der Server ist überlastet oder vorübergehend nicht erreichbar, bitte versuchen Sie es erneut
+Карта не загрузилась: {}. Проверьте блокировщик рекламы или сеть; анализ области работает и без подложки. | The map did not load: {}. Check your ad blocker or network. The analysis works without the base map. | Die Karte wurde nicht geladen: {}. Prüfen Sie Werbeblocker oder Netzwerk. Die Analyse funktioniert auch ohne Hintergrundkarte.
+тайлы OpenStreetMap не загрузились | OpenStreetMap tiles are unavailable | OpenStreetMap-Kacheln sind nicht erreichbar
+Сервис авторизации временно недоступен. Анализ работает без входа. | The sign-in service is temporarily unavailable. The overview works without signing in. | Der Anmeldedienst ist vorübergehend nicht verfügbar. Der Überblick funktioniert ohne Anmeldung.
+Администратор Telegram · разбор без оплаты. До 7 разборов в сутки в пределах общего лимита. Расходы API учитываются в админке. | Telegram administrator · analysis without payment. Up to 7 analyses a day within the shared limit. API costs are recorded in the admin panel. | Telegram-Administrator · Analyse ohne Zahlung. Bis zu 7 Analysen pro Tag im gemeinsamen Limit. API-Kosten werden im Adminbereich erfasst.
+Срок для вопросов истёк. | The time for questions has expired. | Die Frist für Fragen ist abgelaufen.
+Все 10 вопросов использованы. | All 10 questions have been used. | Alle 10 Fragen wurden verwendet.
+Вопросов осталось {n} из 10 | {} of 10 questions left | Noch {} von 10 Fragen
+до {} | until {} | bis {}
+Открываем {} | Opening {} | {} wird geöffnet
+Вход через X пока не подключён. Выберите другой способ входа. | Sign-in with X is not available yet. Choose another method. | Die Anmeldung über X ist noch nicht verfügbar. Wählen Sie eine andere Methode.
+Не удалось открыть вход. Повторите попытку. | Could not open the sign-in page. Please try again. | Die Anmeldung konnte nicht geöffnet werden. Bitte versuchen Sie es erneut.
+Вход через Telegram недоступен. | Telegram sign-in is unavailable. | Die Anmeldung über Telegram ist nicht verfügbar.
+Вход через Telegram отменён. | Telegram sign-in was cancelled. | Die Anmeldung über Telegram wurde abgebrochen.
+Разрешите всплывающие окна для входа в Telegram. | Allow pop-ups to sign in with Telegram. | Erlauben Sie Pop-ups für die Anmeldung über Telegram.
+Не удалось открыть Telegram. | Could not open Telegram. | Telegram konnte nicht geöffnet werden.
+не настроен | not configured | nicht eingerichtet
+недоступен | unavailable | nicht verfügbar
+Подключаем… | Connecting… | Verbinden…
+Ошибка: {} | Error: {} | Fehler: {}
+Ошибка {n}: {} | Error {}: {} | Fehler {}: {}
+Вход не удался: {} | Sign-in failed: {} | Anmeldung fehlgeschlagen: {}
+{}, вход выполнен через {}. | {}, you are signed in with {}. | {}, Sie sind über {} angemeldet.
+вход выполнен через {}. | You are signed in with {}. | Sie sind über {} angemeldet.
+Вы уже вошли как {} | You are already signed in as {} | Sie sind bereits angemeldet als {}
+Админ | Admin | Admin
+не указан | not provided | nicht angegeben
+Способ входа | Sign-in method | Anmeldemethode
+Регистрация | Registered | Registriert
+Запросов | Requests | Anfragen
+Проверяем баланс… | Checking balance… | Guthaben wird geprüft…
+Доступно разборов | Analyses available | Verfügbare Analysen
+Баланс временно недоступен. | The balance is temporarily unavailable. | Das Guthaben ist vorübergehend nicht verfügbar.
+Тариф «Админ» | Admin plan | Admin-Tarif
+7 разборов в сутки на всех администраторов | 7 analyses a day shared by all administrators | 7 Analysen pro Tag für alle Administratoren zusammen
+История в этом браузере ({n}) | History in this browser ({}) | Verlauf in diesem Browser ({})
+Очистить всё | Clear all | Alles löschen
+Пока нет сохранённых анализов | No saved analyses yet | Noch keine gespeicherten Analysen
+радиус {} | radius {} | Radius {}
+индекс: {n}/100 | score: {}/100 | Index: {}/100
+мест: {n} | places: {} | Orte: {}
+свой участок карты | custom area | eigener Kartenausschnitt
+обзор | overview | Überblick
+с отзывами | with reviews | mit Rezensionen
+премиум | premium | Premium
+Удалить запись | Delete entry | Eintrag löschen
+Отправляем… | Sending… | Wird gesendet…
+Запрос № {} отправлен. Ответим по указанному контакту. | Request no. {} sent. We will reply to the contact you gave. | Anfrage Nr. {} gesendet. Wir antworten an den angegebenen Kontakt.
+В браузере нет места для сохранения истории. | The browser has no space left to save history. | Im Browser ist kein Platz mehr für den Verlauf.
+Дом из истории | Home from history | Haus aus dem Verlauf
+В истории сохранены только первые 100 мест. | History keeps only the first 100 places. | Im Verlauf sind nur die ersten 100 Orte gespeichert.
+Загружено из истории: {} | Loaded from history: {} | Aus dem Verlauf geladen: {}
+Удалить всю историю? | Delete all history? | Gesamten Verlauf löschen?
+Выбрать область многоугольником | Select an area with a polygon | Bereich als Vieleck wählen
+Выбрать область прямоугольником | Select an area with a rectangle | Bereich als Rechteck wählen
+Кликайте, чтобы рисовать многоугольник | Click to draw a polygon | Klicken Sie, um ein Vieleck zu zeichnen
+Кликайте, чтобы продолжить рисование | Click to continue drawing | Klicken Sie, um weiterzuzeichnen
+Кликните первую точку, чтобы завершить | Click the first point to finish | Klicken Sie zum Abschließen auf den ersten Punkt
+Кликните дважды: первая и вторая точка | Click twice: first and second corner | Klicken Sie zweimal: erste und zweite Ecke
+Редактировать область | Edit area | Bereich bearbeiten
+Нет областей для редактирования | No areas to edit | Keine Bereiche zum Bearbeiten
+Удалить область | Delete area | Bereich löschen
+Нет областей для удаления | No areas to delete | Keine Bereiche zum Löschen
+Отменить рисование | Cancel drawing | Zeichnen abbrechen
+Завершить рисование | Finish drawing | Zeichnen beenden
+Готово | Done | Fertig
+Удалить последнюю точку | Remove last point | Letzten Punkt entfernen
+Скачать карту картинкой | Download the map as an image | Karte als Bild herunterladen
+Скачать карту | Download map | Karte herunterladen
+Приблизить | Zoom in | Vergrößern
+Отдалить | Zoom out | Verkleinern
+Область многоугольником | Polygon area | Bereich als Vieleck
+Многоугольник | Polygon | Vieleck
+Область рамкой | Rectangle area | Bereich als Rechteck
+Рамка | Rectangle | Rechteck
+Область кругом: центр, потом радиус | Circle area: centre, then radius | Kreis: Mittelpunkt, dann Radius
+Круг | Circle | Kreis
+Изменить границы области | Change area boundaries | Bereichsgrenzen ändern
+Изменить область | Edit the area | Bereich ändern
+Границы области ещё не заданы: сначала нарисуйте её | There is no area yet: draw one first | Noch kein Bereich vorhanden: Zeichnen Sie ihn zuerst
+Правка уже включена | Editing is already on | Bearbeitung ist bereits aktiv
+Круг меняют так: нажмите кнопку круга и задайте центр с радиусом заново. Вершин для правки у него нет. | To change a circle, press the circle button and set the centre and radius again. It has no vertices to edit. | Um einen Kreis zu ändern, klicken Sie auf die Kreisschaltfläche und legen Mittelpunkt und Radius neu fest. Er hat keine Eckpunkte.
+Не удалось включить правку: {} | Could not start editing: {} | Bearbeitung konnte nicht gestartet werden: {}
+Не удалось включить удаление: {} | Could not start deletion: {} | Löschen konnte nicht gestartet werden: {}
+Инструмент не загрузился, обновите страницу | The tool did not load, please refresh the page | Das Werkzeug wurde nicht geladen, bitte laden Sie die Seite neu
+Не удалось включить инструмент: {} | Could not start the tool: {} | Werkzeug konnte nicht gestartet werden: {}
+Кликните центр круга | Click the centre of the circle | Klicken Sie auf den Kreismittelpunkt
+Второй клик задаёт радиус | The second click sets the radius | Der zweite Klick legt den Radius fest
+{n} м | {} m | {} m
+{n} км | {} km | {} km
+{n} км² | {} km² | {} km²
+Радиус вышел почти нулевой: второй клик должен стоять дальше от центра. | The radius is almost zero: place the second click further from the centre. | Der Radius ist fast null: Setzen Sie den zweiten Klick weiter vom Mittelpunkt entfernt.
+Круг больше {} не считается: данных будет слишком мало на такую площадь. Поставьте радиус поменьше. | Circles larger than {} are not supported: there would be too little data for the area. Choose a smaller radius. | Kreise über {} werden nicht unterstützt: Für die Fläche gäbe es zu wenig Daten. Wählen Sie einen kleineren Radius.
+Область задана кругом: радиус {}. | Circle area set: radius {}. | Kreis festgelegt: Radius {}.
+Круг отменён. Область не изменилась. | Circle cancelled. The area has not changed. | Kreis abgebrochen. Der Bereich ist unverändert.
+Определяю район по OpenStreetMap... | Identifying the area with OpenStreetMap... | Gegend wird mit OpenStreetMap ermittelt...
+Не удалось проверить область | Could not check the area | Bereich konnte nicht geprüft werden
+Радиус {} | Radius {} | Radius {}
+Город: {} | City: {} | Stadt: {}
+Название места не определилось | The place name could not be determined | Der Ortsname konnte nicht ermittelt werden
+Проверка области не ответила: {} | The area check did not respond: {} | Die Bereichsprüfung hat nicht geantwortet: {}
+Проверить снова | Check again | Erneut prüfen
+Удалить | Delete | Löschen
+Применить | Apply | Übernehmen
+Обзор | Overview | Überblick
+Разбор | Analysis | Analyse
+Область обновлена | Area updated | Bereich aktualisiert
+Изменения отменены | Changes cancelled | Änderungen verworfen
+Область удалена. Теперь можно выбрать новую. | Area deleted. You can now choose a new one. | Bereich gelöscht. Sie können jetzt einen neuen wählen.
+Определяем местоположение… | Finding your location… | Standort wird ermittelt…
+Не удалось определить местоположение. Проверьте разрешение браузера. | Could not find your location. Check the browser permission. | Der Standort konnte nicht ermittelt werden. Prüfen Sie die Browserberechtigung.
+Для этого места пока нет данных. | There is no data for this place yet. | Für diesen Ort liegen noch keine Daten vor.
+Из кеша. | From cache. | Aus dem Cache.
+Готово. | Done. | Fertig.
+карты | maps | Karten
+Индекс: {n}/100 | Score: {}/100 | Index: {}/100
+В выборке для рейтингов: {n} | Rated places in the sample: {} | Bewertete Orte in der Stichprobe: {}
+Средний рейтинг: {} | Average rating: {} | Durchschnittsbewertung: {}
+Топ мест: | Top places: | Beste Orte:
+Разнообразие | Variety | Vielfalt
+рейтинг {n} ({n} отз.) | rating {} ({} reviews) | Bewertung {} ({} Rezensionen)
+закрыто навсегда | permanently closed | dauerhaft geschlossen
+временно закрыто | temporarily closed | vorübergehend geschlossen
+сейчас открыто | open now | jetzt geöffnet
+сейчас закрыто | closed now | jetzt geschlossen
+Еда | Food | Gastronomie
+Здоровье | Health | Gesundheit
+Спорт | Sport | Sport
+Образование | Education | Bildung
+Шопинг | Shopping | Einkaufen
+Досуг | Leisure | Freizeit
+Красота | Beauty | Schönheit
+Авто | Car services | Auto
+Финансы | Finance | Finanzen
+Услуги | Services | Dienstleistungen
+Госучреждения | Public services | Behörden
+Другое | Other | Sonstiges
+Точка интереса | Point of interest | Interessanter Ort
+{n} м по прямой | {} m in a straight line | {} m Luftlinie
+От дома | From home | Vom Haus
+Яндекс.Карты | Yandex Maps | Yandex Maps
+закрылось | closed | geschlossen
+новое место | new place | neuer Ort
+снова открылось | reopened | wieder geöffnet
+пропало из карт | removed from maps | aus den Karten entfernt
+{n} открылось | {} opened | {} eröffnet
+{n} закрылось | {} closed | {} geschlossen
+{n} пропало | {} removed | {} entfernt
+{n} пропало из карт | {} removed from maps | {} aus den Karten entfernt
+Первый слепок зоны, сравнивать пока не с чем. | First snapshot of the area, nothing to compare yet. | Erste Momentaufnahme der Gegend, noch kein Vergleich möglich.
+Первый слепок района — сравнить пока не с чем. | First snapshot of the area, nothing to compare with yet. | Erste Momentaufnahme des Gebiets, ein Vergleich ist noch nicht möglich.
+Следующий анализ этой же зоны покажет, что открылось и закрылось. | The next analysis of the same area will show what opened and closed. | Die nächste Analyse derselben Gegend zeigt, was geöffnet und geschlossen hat.
+Слепок от {n} дн назад | Snapshot from {} days ago | Momentaufnahme von vor {} Tagen
+Слепок от нет данных | Snapshot date unknown | Datum der Momentaufnahme unbekannt
+было {n} мест, стало {n} | {} places before, {} now | vorher {} Orte, jetzt {}
+нет данных | no data | keine Daten
+Нет данных | No data | Keine Daten
+Выберите дом, чтобы увидеть изменения рядом с ним. | Choose a home to see changes around it. | Wählen Sie ein Haus, um Änderungen in der Umgebung zu sehen.
+Что важно знать | Good to know | Wichtig zu wissen
+Что изменилось | What has changed | Was sich geändert hat
+На что обратить внимание | What to watch for | Worauf Sie achten sollten
+Индекс района | Area score | Gegendindex
+{n} мест | {} places | {} Orte
+мест/км² | places/km² | Orte/km²
+Подробнее ▾ | Details ▾ | Details ▾
+Средний рейтинг | Average rating | Durchschnittsbewertung
+по данным карт | based on map data | laut Kartendaten
+Средние оценки по категориям | Average ratings by category | Durchschnittsbewertungen nach Kategorie
+Статус заведений | Place status | Status der Orte
+Открыто: {n} | Open: {} | Geöffnet: {}
+⏸ Временно: {n} | ⏸ Temporarily closed: {} | ⏸ Vorübergehend geschlossen: {}
+Закрыто навсегда: {n} | Permanently closed: {} | Dauerhaft geschlossen: {}
+Метрики | Metrics | Kennzahlen
+Один клик выделяет категорию на карте. Двойной клик возвращает все категории. | One click highlights a category on the map. A double click brings all categories back. | Ein Klick hebt eine Kategorie auf der Karte hervor. Ein Doppelklick zeigt wieder alle Kategorien.
+Плотность по категориям | Density by category | Dichte nach Kategorie
+{n}/км² | {}/km² | {}/km²
+Генерация... | Generating... | Wird erstellt...
+Пустой ответ | Empty response | Leere Antwort
+Превышено время ожидания (>90 сек). AI перегружен, попробуйте ещё раз. | The request timed out. The AI is overloaded, please try again. | Zeitüberschreitung. Die KI ist überlastet, bitte versuchen Sie es erneut.
+City Portrait · Отчёт о районе | City Portrait · Area report | City Portrait · Bericht zur Gegend
+Анализ района | Area analysis | Analyse der Gegend
+Индекс района: {} | Area score: {} | Gegendindex: {}
+Мест: {n} | Places: {} | Orte: {}
+Площадь: {n} км² | Area: {} km² | Fläche: {} km²
+Метрики по категориям | Metrics by category | Kennzahlen nach Kategorie
+Состав района | What the area consists of | Zusammensetzung der Gegend
+Графики | Charts | Diagramme
+Данные собраны скраперами карт и OpenStreetMap, могут устаревать. Проверяйте статус заведений. | Data comes from map services and OpenStreetMap and may be out of date. Check the status of places. | Die Daten stammen aus Kartendiensten und OpenStreetMap und können veraltet sein. Prüfen Sie den Status der Orte.
+стр. {n} из {n} | page {} of {} | Seite {} von {}
+Готовлю файл | Preparing the file | Datei wird vorbereitet
+Сначала сформируйте отчёт: кнопка «Полный отчёт». | Create the report first with the “Full report” button. | Erstellen Sie zuerst den Bericht über „Vollständiger Bericht“.
+Не удалось нарисовать страницы отчёта: canvas вернул пустоту. Обновите страницу и сформируйте отчёт заново. | Could not draw the report pages. Refresh the page and create the report again. | Die Berichtsseiten konnten nicht gezeichnet werden. Laden Sie die Seite neu und erstellen Sie den Bericht erneut.
+PDF готов: {} | PDF ready: {} | PDF fertig: {}
+PDF не собрался: {} | The PDF could not be created: {} | Das PDF konnte nicht erstellt werden: {}
+Проверяем аккаунт… | Checking your account… | Konto wird geprüft…
+Выберите пакет. Запрос придёт нам в Telegram. После подтверждения оплаты разборы появятся в профиле. | Choose a package. We receive the request in Telegram. Analyses appear in your profile once the payment is confirmed. | Wählen Sie ein Paket. Die Anfrage erreicht uns über Telegram. Nach Bestätigung der Zahlung erscheinen die Analysen in Ihrem Profil.
+Хочу приобрести {}. Номер покупателя {}. Пришлите условия оплаты. | I would like to buy {}. Buyer number {}. Please send me the payment details. | Ich möchte {} kaufen. Käufernummer {}. Bitte senden Sie mir die Zahlungsinformationen.
+Номер покупателя | Buyer number | Käufernummer
+Не удалось проверить аккаунт. Войдите заново перед оплатой. | Could not check the account. Sign in again before paying. | Das Konto konnte nicht geprüft werden. Melden Sie sich vor der Zahlung erneut an.
+Войти для оплаты | Sign in to pay | Zum Bezahlen anmelden
+Выбрать адрес | Choose an address | Adresse wählen
+Разбор без оплаты | Analysis without payment | Analyse ohne Zahlung
+Перейти к разбору | Go to the analysis | Zur Analyse
+Сначала найдите адрес или нажмите на дом на карте. | First find an address or tap a building on the map. | Suchen Sie zuerst eine Adresse oder tippen Sie auf ein Haus.
+Категории | Categories | Kategorien
+Чем меньше категорий вы выберете, тем больше мест и отзывов попадёт в отчёт по каждой из них. | The fewer categories you choose, the more places and reviews the report includes for each of them. | Je weniger Kategorien Sie wählen, desto mehr Orte und Rezensionen enthält der Bericht zu jeder davon.
+Запустить без оплаты | Start without payment | Ohne Zahlung starten
+Использовать 1 разбор | Use 1 analysis | 1 Analyse verwenden
+Купить разбор | Buy an analysis | Analyse kaufen
+Открыть готовый разбор | Open a finished analysis | Fertige Analyse öffnen
+Выберите хотя бы одну категорию | Choose at least one category | Wählen Sie mindestens eine Kategorie
+Источник не ответил, повторяем запрос | The source did not respond, retrying | Die Quelle hat nicht geantwortet, neuer Versuch
+Не удалось загрузить список мест. Адрес сохранён. | Could not load the list of places. The address is kept. | Die Liste der Orte konnte nicht geladen werden. Die Adresse bleibt erhalten.
+Ищем магазины, аптеки и остановки | Looking for shops, pharmacies and stops | Wir suchen Geschäfte, Apotheken und Haltestellen
+Анализ... | Analysing... | Analyse läuft...
+Загружаю данные о заведениях | Loading place data | Daten zu Orten werden geladen
+Ждём данные карты. Повторно нажимать не нужно | Waiting for map data. There is no need to press again | Wir warten auf Kartendaten. Sie müssen nicht erneut klicken
+Слишком много запросов. Попробуйте позже. | Too many requests. Try again later. | Zu viele Anfragen. Versuchen Sie es später erneut.
+Мест: {n} (скрыто {n} безымянных) | Places: {} ({} unnamed hidden) | Orte: {} ({} ohne Namen ausgeblendet)
+Сеанс истёк. Войдите в аккаунт заново. | Your session has expired. Please sign in again. | Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.
+Сервис авторизации временно недоступен. Повторите попытку. | The sign-in service is temporarily unavailable. Please try again. | Der Anmeldedienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es erneut.
+Разбор района доступен после входа. | The full analysis is available after you sign in. | Die Vollanalyse ist nach der Anmeldung verfügbar.
+Собираю... | Collecting... | Wird gesammelt...
+Собираю рейтинги и отзывы. Отчёт появится здесь, обычно в течение трёх минут. | Collecting ratings and reviews. The report will appear here, usually within three minutes. | Bewertungen und Rezensionen werden gesammelt. Der Bericht erscheint hier, meist innerhalb von drei Minuten.
+Откройте тот же разбор повторно, чтобы проверить готовность. | Open the same analysis again to check whether it is ready. | Öffnen Sie dieselbe Analyse erneut, um zu prüfen, ob sie fertig ist.
+Собираю | Collecting | Wird gesammelt
+{n} с | {} s | {} s
+Не удалось получить данные | Could not get the data | Daten konnten nicht abgerufen werden
+Отчёт готов. За отведённое время удалось проверить часть мест. | The report is ready. Only some of the places could be checked in time. | Der Bericht ist fertig. In der verfügbaren Zeit konnte nur ein Teil der Orte geprüft werden.
+Полный отчёт готов. | The full report is ready. | Der vollständige Bericht ist fertig.
+Скачайте PDF. | Download the PDF. | Laden Sie das PDF herunter.
+На каждый адрес даём 10 вопросов на 24 часа. | Each address comes with 10 questions for 24 hours. | Zu jeder Adresse gehören 10 Fragen für 24 Stunden.
+Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке. | Press “Compare” to keep the address in this tab. | Klicken Sie auf „Vergleichen“, um die Adresse in diesem Tab zu behalten.
+Выводы по отзывам добавлены в полный отчёт. | Review findings have been added to the full report. | Die Erkenntnisse aus den Rezensionen stehen im vollständigen Bericht.
+Не удалось прочитать результат разбора. | Could not read the analysis result. | Das Analyseergebnis konnte nicht gelesen werden.
+Собираю данные | Collecting data | Daten werden gesammelt
+Школы | Schools | Schulen
+Детские сады | Kindergartens | Kitas
+Кафе и рестораны | Cafés and restaurants | Cafés und Restaurants
+Парковка | Parking | Parken
+в радиусе {n} м | within {} m | im Umkreis von {} m
+Название не указано | Name not given | Name nicht angegeben
+По данным карты | According to the map | Laut Karte
+По вечерам сюда могут приходить гости баров и клубов. | In the evening, guests of bars and clubs may come here. | Abends kommen möglicherweise Gäste von Bars und Clubs hierher.
+В учебные дни рядом могут быть студенты. | There may be students nearby on study days. | An Vorlesungstagen können Studierende in der Nähe sein.
+Утром и после занятий здесь могут встречаться родители с детьми. | You may see parents with children in the morning and after school. | Morgens und nach dem Unterricht sind hier möglicherweise Eltern mit Kindern unterwegs.
+В обед здесь могут собираться посетители кафе и ресторанов. | Café and restaurant guests may gather here at lunchtime. | Mittags können sich hier Gäste von Cafés und Restaurants sammeln.
+Часть прохожих днём, вероятно, приходит за покупками. | Some passers-by during the day are probably shoppers. | Ein Teil der Passanten kommt tagsüber vermutlich zum Einkaufen.
+Рядом — {}. | Nearby: {}. | In der Nähe: {}.
+Кто живёт в самом доме, по заведениям определить нельзя. Загляните во двор в будний вечер, когда соседи возвращаются домой. | Places nearby do not tell you who lives in the building. Visit the courtyard on a weekday evening when neighbours come home. | Aus den Orten lässt sich nicht ableiten, wer im Haus wohnt. Schauen Sie an einem Werktagabend im Hof vorbei, wenn die Nachbarn nach Hause kommen.
+Жители | Residents | Bewohner
+Пробелы | Gaps | Lücken
+Нет данных по категориям: {}. | No data for these categories: {}. | Keine Daten zu diesen Kategorien: {}.
+В выборке есть места всех шести основных категорий. | The sample includes places from all six main categories. | Die Stichprobe enthält Orte aus allen sechs Hauptkategorien.
+Что видно по карте в радиусе {n} м | What the map shows within {} m | Was die Karte im Umkreis von {} m zeigt
+Найдено: {n}. | Found: {}. | Gefunden: {}.
+Расстояния по прямой от дома. | Straight-line distances from the home. | Luftlinie vom Haus.
+Показаны пять ближайших мест. | The five closest places are shown. | Die fünf nächsten Orte werden angezeigt.
+В выборке нет таких мест. Это не исключает их наличия рядом. | The sample has no such places. They may still exist nearby. | Die Stichprobe enthält keine solchen Orte. Es kann sie trotzdem in der Nähe geben.
+В общей строке образования учтены детские сады. | The education row includes kindergartens. | Die Zeile Bildung enthält auch Kitas.
+Ближайший — {}. | The closest is {}. | Am nächsten liegt {}.
+⏱ Таймаут AI | ⏱ AI timeout | ⏱ KI-Zeitüberschreitung
+Найдите адрес или нажмите на дом на карте, укажите радиус и запустите обзор. | Find an address or tap a building on the map, choose a radius and start the overview. | Suchen Sie eine Adresse oder tippen Sie auf ein Haus, wählen Sie einen Radius und starten Sie den Überblick.
+Смена языка обновит страницу. Адрес сохранится, но анализ нужно будет открыть заново. Продолжить? | Changing the language reloads the page. The address is kept, but you will need to open the analysis again. Continue? | Beim Sprachwechsel wird die Seite neu geladen. Die Adresse bleibt erhalten, die Analyse müssen Sie erneut öffnen. Fortfahren?
+Сохранённые данные за последние сутки. | Saved data from the last 24 hours. | Gespeicherte Daten der letzten 24 Stunden.
+Сохранённые данные за последние 20 минут. | Saved data from the last 20 minutes. | Gespeicherte Daten der letzten 20 Minuten.
+Демо-данные (DEMO_ANALYSIS=true): сеть недоступна, показан образец района Убуд. | Demo data: the network is unavailable, a sample of Ubud is shown. | Demodaten: Das Netzwerk ist nicht erreichbar, gezeigt wird ein Beispiel aus Ubud.
+OpenStreetMap (бесплатно). | OpenStreetMap (free). | OpenStreetMap (kostenlos).
+{n} объектов; рейтинги и статусы недоступны — для них нужен ключ Google Places. | {} places; ratings and statuses are not available. | {} Orte; Bewertungen und Status sind nicht verfügbar.
+Для сверенных типов заведений показана выборка Google Maps. Остальные объекты взяты из OpenStreetMap. | For verified place types a Google Maps sample is shown. Other places come from OpenStreetMap. | Für geprüfte Ortstypen wird eine Google-Maps-Stichprobe gezeigt. Die übrigen Orte stammen aus OpenStreetMap.
+Внутри круга {n} мест из {n} найденных по рамке. | {} of the {} places found are inside the circle. | {} von {} gefundenen Orten liegen im Kreis.
+Слишком много запросов, подождите минуту | Too many requests, please wait a minute | Zu viele Anfragen, bitte warten Sie eine Minute
+Слишком много запросов | Too many requests | Zu viele Anfragen
+Подождите минуту | Please wait a minute | Bitte warten Sie eine Minute
+Область слишком большая ({n} км²). | The area is too large ({} km²). | Der Bereich ist zu groß ({} km²).
+Выделите квартал до ~60 км², иначе данные будут выборочными и дорогими. | Select up to about 60 km². | Wählen Sie höchstens etwa 60 km².
+Не удалось загрузить обзор. Попробуйте ещё раз. | Could not load the overview. Please try again. | Der Überblick konnte nicht geladen werden. Bitte versuchen Sie es erneut.
+Вход временно не настроен на сервере. Обратитесь в поддержку. | Sign-in is temporarily not configured on the server. Please contact support. | Die Anmeldung ist auf dem Server vorübergehend nicht eingerichtet. Bitte kontaktieren Sie den Support.
+Для глубокого анализа требуется KV | The full analysis is not configured on the server | Die Vollanalyse ist auf dem Server nicht eingerichtet
+Сбор Google Maps пока не подключён | Google Maps data collection is not connected yet | Die Google-Maps-Abfrage ist noch nicht verbunden
+Ожидается JSON | JSON expected | JSON erwartet
+Укажите область | Specify an area | Geben Sie einen Bereich an
+Выберите радиус до 1200 м | Choose a radius of up to 1200 m | Wählen Sie einen Radius bis 1200 m
+Слишком большая область. Выберите один адрес или уменьшите выделение до 4,53 км² и 2,4 км по каждой стороне. | The area is too large. Choose one address or reduce the selection to 4.53 km² and 2.4 km per side. | Der Bereich ist zu groß. Wählen Sie eine Adresse oder verkleinern Sie die Auswahl auf 4,53 km² und 2,4 km pro Seite.
+Учёт расходов не подключён. Платный сбор заблокирован. | Cost tracking is not connected. Paid collection is blocked. | Die Kostenerfassung ist nicht verbunden. Die kostenpflichtige Abfrage ist gesperrt.
+Выберите категорию | Choose a category | Wählen Sie eine Kategorie
+Недопустимый источник запроса. | The request origin is not allowed. | Die Herkunft der Anfrage ist nicht zulässig.
+Тестовый разбор недоступен для этого аккаунта. | Test analysis is not available for this account. | Die Testanalyse ist für dieses Konto nicht verfügbar.
+Лимит запросов исчерпан. Попробуйте позже. | Request limit reached. Try again later. | Anfragelimit erreicht. Versuchen Sie es später erneut.
+Предыдущий разбор прервался. Новый сбор не запущен. Обратитесь в поддержку. | The previous analysis was interrupted. No new collection was started. Please contact support. | Die vorherige Analyse wurde unterbrochen. Es wurde keine neue Abfrage gestartet. Bitte kontaktieren Sie den Support.
+Сбор прерван. Повторного запуска не было. | Collection was interrupted. It was not restarted. | Die Abfrage wurde unterbrochen. Sie wurde nicht neu gestartet.
+Разбор уже запущен или выдача временно недоступна. Новый разбор не списан. | An analysis is already running or temporarily unavailable. No new analysis was charged. | Eine Analyse läuft bereits oder ist vorübergehend nicht verfügbar. Es wurde keine neue Analyse abgezogen.
+Суточный бюджет сбора исчерпан или запуск приостановлен. Разбор не списан. Лимит обновится в 03:00 UTC+3. | The daily collection budget is used up or launches are paused. No analysis was charged. The limit resets at 03:00 UTC+3. | Das Tagesbudget ist aufgebraucht oder Starts sind pausiert. Es wurde keine Analyse abgezogen. Das Limit wird um 03:00 UTC+3 zurückgesetzt.
+Не удалось завершить этап «{}». | Could not finish the step “{}”. | Der Schritt „{}“ konnte nicht abgeschlossen werden.
+Этап «{}». | Step “{}”. | Schritt „{}“.
+Получен некорректный ответ. | The response was invalid. | Die Antwort war ungültig.
+Истекло время ожидания. | The request timed out. | Zeitüberschreitung.
+Не удалось соединиться с Apify. | Could not connect to Apify. | Keine Verbindung zu Apify.
+Этап не завершён. Подробности в журнале Worker. | The step did not finish. Details are in the Worker log. | Der Schritt wurde nicht beendet. Details stehen im Worker-Protokoll.
+сбор данных Apify | Apify data collection | Apify-Datenabfrage
+резервирование бюджета Apify в D1 | reserving the Apify budget in D1 | Reservierung des Apify-Budgets in D1
+запись запуска Apify в D1 | saving the Apify run to D1 | Speichern des Apify-Laufs in D1
+запись результатов сбора в D1 | saving the collected data to D1 | Speichern der Ergebnisse in D1
+проверка мест в радиусе | checking places within the radius | Prüfung der Orte im Radius
+подготовка отчёта | preparing the report | Vorbereitung des Berichts
+запись расхода DeepSeek в D1 | saving the DeepSeek cost to D1 | Speichern der DeepSeek-Kosten in D1
+сохранение отчёта в KV | saving the report to KV | Speichern des Berichts in KV
+запись готового отчёта в D1 | saving the finished report to D1 | Speichern des fertigen Berichts in D1
+В выбранном радиусе не получено подходящих мест. | No suitable places were received within the selected radius. | Im gewählten Radius wurden keine passenden Orte gefunden.
+Проверьте запуск в админке. | Check the run in the admin panel. | Prüfen Sie den Lauf im Adminbereich.
+Обратитесь в поддержку. | Please contact support. | Bitte kontaktieren Sie den Support.
+Автоматического перезапуска не было. | It was not restarted automatically. | Es gab keinen automatischen Neustart.
+Срок хранения отчёта истёк или результат ещё недоступен. | The report has expired or is not available yet. | Der Bericht ist abgelaufen oder noch nicht verfügbar.
+Чат доступен после платного разбора. | The chat is available after a paid analysis. | Der Chat ist nach einer bezahlten Analyse verfügbar.
+Лимит вопросов исчерпан. Попробуйте позже. | Question limit reached. Try again later. | Fragenlimit erreicht. Versuchen Sie es später erneut.
+Обсуждаю только выбранный район. Спросите про шум, транспорт, магазины, парки, школы или просмотр квартиры. | I only discuss the selected area. Ask about noise, transport, shops, parks, schools or the viewing. | Ich spreche nur über die gewählte Gegend. Fragen Sie nach Lärm, Verkehr, Geschäften, Parks, Schulen oder der Besichtigung.
+Проверьте доступ к отчёту. На один разбор доступны 10 вопросов в течение 24 часов. | Check your access to the report. Each analysis includes 10 questions within 24 hours. | Prüfen Sie Ihren Zugriff auf den Bericht. Jede Analyse enthält 10 Fragen innerhalb von 24 Stunden.
+Проверьте координаты | Check the coordinates | Prüfen Sie die Koordinaten
+Карта домов временно недоступна. | The building map is temporarily unavailable. | Die Gebäudekarte ist vorübergehend nicht verfügbar.
+вход отменён: {} | sign-in cancelled: {} | Anmeldung abgebrochen: {}
+провайдер не вернул код | the provider did not return a code | der Anbieter hat keinen Code zurückgegeben
+ссылка входа устарела, попробуйте ещё раз | the sign-in link has expired, please try again | der Anmeldelink ist abgelaufen, bitte versuchen Sie es erneut
+провайдер не ответил, попробуйте ещё раз | the provider did not respond, please try again | der Anbieter hat nicht geantwortet, bitte versuchen Sie es erneut
+не удалось получить профиль у провайдера | could not get the profile from the provider | das Profil konnte nicht vom Anbieter abgerufen werden
+Вход Telegram пока не настроен | Telegram sign-in is not configured yet | Die Telegram-Anmeldung ist noch nicht eingerichtet
+Недопустимый источник входа | The sign-in origin is not allowed | Die Herkunft der Anmeldung ist nicht zulässig
+Подтвердите вход в Telegram заново | Confirm the Telegram sign-in again | Bestätigen Sie die Telegram-Anmeldung erneut
+подпись Telegram не совпала, попробуйте ещё раз | the Telegram signature did not match, please try again | die Telegram-Signatur stimmt nicht überein, bitte versuchen Sie es erneut
+Выберите тип запроса. | Choose a request type. | Wählen Sie eine Art der Anfrage.
+Опишите вопрос. | Describe your question. | Beschreiben Sie Ihre Frage.
+Отправка в Telegram пока не настроена. Напишите на support@cityportrait.app. | Sending to Telegram is not configured yet. Email support@cityportrait.app. | Das Senden an Telegram ist noch nicht eingerichtet. Schreiben Sie an support@cityportrait.app.
+Вы уже отправили несколько запросов сегодня. Мы ответим на них. | You have already sent several requests today. We will reply to them. | Sie haben heute bereits mehrere Anfragen gesendet. Wir werden sie beantworten.
+Не удалось отправить запрос. Напишите на support@cityportrait.app. | Could not send the request. Email support@cityportrait.app. | Die Anfrage konnte nicht gesendet werden. Schreiben Sie an support@cityportrait.app.
+Войдите перед оплатой. | Sign in before paying. | Melden Sie sich vor der Zahlung an.
+Оформление временно недоступно. | Purchases are temporarily unavailable. | Käufe sind vorübergehend nicht möglich.
+Тест | Test | Test
+Не настроены лимиты расходов. | Spending limits are not configured. | Ausgabenlimits sind nicht eingerichtet.
+Этот разбор уже запущен. Дождитесь результата. | This analysis is already running. Please wait for the result. | Diese Analyse läuft bereits. Bitte warten Sie auf das Ergebnis.
+Использованы все 7 разборов администратора. Лимит обновится в 03:00 UTC+3. | All 7 administrator analyses have been used. The limit resets at 03:00 UTC+3. | Alle 7 Administratoranalysen wurden verwendet. Das Limit wird um 03:00 UTC+3 zurückgesetzt.
+Общий дневной лимит исчерпан ({n} из {n}). | The shared daily limit is reached ({} of {}). | Das gemeinsame Tageslimit ist erreicht ({} von {}).
+Обновление в 03:00 UTC+3. | It resets at 03:00 UTC+3. | Zurücksetzung um 03:00 UTC+3.
+За последние 24 часа нет готового разбора с такими параметрами. | There is no finished analysis with these settings from the last 24 hours. | Aus den letzten 24 Stunden gibt es keine fertige Analyse mit diesen Einstellungen.
+Нет доступных разборов. Выберите тариф. | No analyses available. Choose a plan. | Keine Analysen verfügbar. Wählen Sie einen Tarif.
+Ответы ИИ по этому отчёту приостановлены после повторных сбоев. | AI answers for this report are paused after repeated failures. | KI-Antworten zu diesem Bericht sind nach wiederholten Fehlern pausiert.
+Вопрос не списан. | No question was charged. | Es wurde keine Frage abgezogen.
+ИИ временно недоступен. | The AI is temporarily unavailable. | Die KI ist vorübergehend nicht verfügbar.
+AI недоступен — отчёт собран по данным анализа | The AI is unavailable, the report was built from the analysis data | Die KI ist nicht verfügbar, der Bericht basiert auf den Analysedaten
+Круг слишком большой: {n} км радиуса. | The circle is too large: {} km radius. | Der Kreis ist zu groß: {} km Radius.
+Уменьшите до 4 км, иначе данные будут выборочными. | Reduce it to 4 km. | Verkleinern Sie ihn auf 4 km.
+Похоже, область — открытая вода или пустыня. Выделите жилой квартал. | The area looks like open water or desert. Select a residential area. | Der Bereich scheint offenes Wasser oder Wüste zu sein. Wählen Sie ein Wohngebiet.
+Зона определена: {} | Area identified: {} | Gegend erkannt: {}
+{n} мест в зоне | {} places in the area | {} Orte in der Gegend
+{}: заведений по выбранным категориям не нашлось. | {}: no places in the selected categories. | {}: keine Orte in den gewählten Kategorien.
+Попробуйте расширить область или сменить категории. | Try a larger area or other categories. | Versuchen Sie einen größeren Bereich oder andere Kategorien.
+Заведений не нашлось, и место не опознано. | No places were found and the location was not recognised. | Es wurden keine Orte gefunden und die Lage wurde nicht erkannt.
+Проверьте, что это не вода/пустыня. | Check that it is not water or desert. | Prüfen Sie, dass es nicht Wasser oder Wüste ist.
+Неизвестный маршрут: {} | Unknown route: {} | Unbekannte Route: {}
+OpenStreetMap временно недоступен | OpenStreetMap is temporarily unavailable | OpenStreetMap ist vorübergehend nicht verfügbar
+С прошлого слепка ({n} дн назад) статусы не менялись. | No status changes since the last snapshot ({} days ago). | Keine Statusänderungen seit der letzten Momentaufnahme (vor {} Tagen).
+С прошлого слепка ({n} дн назад): {}. | Since the last snapshot ({} days ago): {}. | Seit der letzten Momentaufnahme (vor {} Tagen): {}.
+Не тратьте дорогу: эти точки помечены закрытыми в картах. | These places are marked as closed on maps. | Diese Orte sind in Karten als geschlossen markiert.
+Закрыто навсегда | Permanently closed | Dauerhaft geschlossen
+Временно не работают | Temporarily closed | Vorübergehend geschlossen
+Может быть ремонт или сезонность — лучше уточнить перед визитом. | It may be renovation or the season. Check before you go. | Grund kann eine Renovierung oder die Saison sein. Fragen Sie vor dem Besuch nach.
+Сейчас закрыто: {n} | Closed now: {} | Jetzt geschlossen: {}
+Часы работы проверены на момент анализа. | Opening hours were checked at the time of the analysis. | Die Öffnungszeiten wurden zum Zeitpunkt der Analyse geprüft.
+Высокий рейтинг без толпы | High rating without the crowds | Hohe Bewertung ohne Andrang
+Отличные оценки при небольшом числе отзывов — часто это локальные места. | Excellent ratings from relatively few reviews, often local favourites. | Hervorragende Bewertungen bei wenigen Rezensionen, oft Geheimtipps der Nachbarschaft.
+Много отзывов, низкий рейтинг | Many reviews, low rating | Viele Rezensionen, niedrige Bewertung
+Толпа есть, а качество хромает — чаще всего это туристические точки. | Busy places with weak ratings, often aimed at tourists. | Gut besucht, aber schwach bewertet, oft Touristenlokale.
+Изменения с прошлого слепка | Changes since the last snapshot | Änderungen seit der letzten Momentaufnahme
+аптека/клиника в пешей доступности | a pharmacy or clinic within walking distance | Apotheke oder Klinik in Gehweite
+школы и садики для семей с детьми | schools and kindergartens for families | Schulen und Kitas für Familien
+спортзалы, йога, бассейны | gyms, yoga, pools | Fitnessstudios, Yoga, Schwimmbäder
+бытовые сервисы: прачечная, почта, химчистка | everyday services: laundry, post, dry cleaning | Alltagsdienste: Wäscherei, Post, Reinigung
+банкоматы и отделения банков | ATMs and bank branches | Geldautomaten und Bankfilialen
+места, куда сходить вечером | places to go in the evening | Orte für den Abend
+в выборке не найдено — {} | none found in the sample: {} | nicht in der Stichprobe gefunden: {}
+мало ({n}) — {} | few ({}): {} | wenige ({}): {}
+Баланс | Balance | Ausgewogenheit
+сильный перекос в еду — для жителей не хватает сервисов не-еда | mostly food places, few other services for residents | überwiegend Gastronomie, wenige andere Dienste für Bewohner
+Плотность | Density | Dichte
+низкая плотность POI — район больше «проездной», чем «жилой» | few places on the map | wenige Orte auf der Karte
+сильный | strong | stark
+средний | average | durchschnittlich
+слабый | weak | schwach
+очень слабый | very weak | sehr schwach
+Индекс {n}/100 — {} городской профиль ({n} мест на {n} км²). | Score {}/100: {} urban profile ({} places in {} km²). | Index {}/100: {} ausgeprägtes städtisches Profil ({} Orte auf {} km²).
+Ядро инфраструктуры: {}. | Main infrastructure: {}. | Wichtigste Infrastruktur: {}.
+Средний рейтинг ★{n} по картам. | Average map rating ★{}. | Durchschnittliche Kartenbewertung ★{}.
+{n} точек закрыто навсегда — уже не в счёт. | Permanently closed and not counted: {}. | Dauerhaft geschlossen und nicht mitgezählt: {}.
+{n} временно не работают. | Temporarily closed: {}. | Vorübergehend geschlossen: {}.
+На карте отмечено мало мест. Проверьте пеший путь до магазина и остановки. | The map shows few places. Check the walk to a shop and a stop. | Die Karte zeigt nur wenige Orte. Prüfen Sie den Fußweg zu Geschäft und Haltestelle.
+Мало мест в выборке: {} | Few places in the sample: {} | Wenige Orte in der Stichprobe: {}
+Проверьте пеший маршрут от дома до нужных мест. | Check the walking route from the home to the places you need. | Prüfen Sie den Fußweg vom Haus zu den Orten, die Sie brauchen.
+Что есть рядом | What is nearby | Was es in der Nähe gibt
+Места с рейтингом | Rated places nearby | Bewertete Orte in der Nähe
+★{n} ({n} отзывов) | ★{} ({} reviews) | ★{} ({} Rezensionen)
+{} ★{n} {n} отз. | {} ★{} · {} reviews | {} ★{} · {} Rezensionen
+{} {n} отз. | {} · {} reviews | {} · {} Rezensionen
+ЗАКРЫТО НАВСЕГДА | PERMANENTLY CLOSED | DAUERHAFT GESCHLOSSEN
+{} ({n} м) | {} ({} m) | {} ({} m)
+бытовые сервисы | everyday services | Alltagsdienste
+Закрытые места | Closed places | Geschlossene Orte
+Чего может не хватать рядом | What may be missing nearby | Was in der Nähe fehlen könnte
+★ {n} из 5 | ★ {} out of 5 | ★ {} von 5
+Что есть вокруг дома | What is around the home | Was es rund ums Haus gibt
+На карте отмечено {n} объектов. | The map shows {} places. | Die Karte zeigt {} Orte.
+Плотность — {n} на км². | The density is {} per km². | Die Dichte beträgt {} pro km².
+Что проверить перед арендой | What to check before you commit | Was Sie vor dem Vertrag prüfen sollten
+остановки | a stop | Haltestelle
+продуктового магазина | a grocery shop | Lebensmittelgeschäft
+аптеки | pharmacies | Apotheken
+бара или клуба | a bar or club | Bar oder Club
+школы | schools | Schulen
+кафе или ресторана | a café or restaurant | Café oder Restaurant
+От дома до аптеки около {n} м по прямой. | It is about {} m in a straight line to a pharmacy. | Bis zur nächsten Apotheke sind es etwa {} m Luftlinie.
+От дома до школы около {n} м по прямой. | It is about {} m in a straight line to a school. | Bis zur nächsten Schule sind es etwa {} m Luftlinie.
+От дома до {} около {n} м по прямой. | It is about {2} m in a straight line to {1}. | Entfernung vom Haus ({1}): etwa {2} m Luftlinie.
+Пройдите этот путь пешком, чтобы понять, сколько времени займут переходы и обходы дворов. | Walk this route to see how long crossings and detours take. | Gehen Sie diesen Weg zu Fuß, um zu sehen, wie lange Übergänge und Umwege dauern.
+Назначьте просмотр на время, когда вы обычно возвращаетесь с работы. | Book the viewing for the time you usually come home. | Vereinbaren Sie die Besichtigung zu der Zeit, zu der Sie gewöhnlich nach Hause kommen.
+По пути от остановки посмотрите, хорошо ли освещены переходы и двор. | On the way from the stop, check whether the crossings and courtyard are well lit. | Achten Sie auf dem Weg von der Haltestelle darauf, ob Übergänge und Hof gut beleuchtet sind.
+В спальне откройте окно на минуту, а затем закройте. Так вы услышите, насколько окна приглушают уличный шум. | Open the bedroom window for a minute, then close it. You will hear how well it blocks street noise. | Öffnen Sie das Schlafzimmerfenster eine Minute lang und schließen Sie es wieder. So hören Sie, wie gut es Straßenlärm dämpft.
+Неполная выборка. | Incomplete sample. | Unvollständige Stichprobe.
+Сбор не завершился. Показаны только полученные места в выбранном радиусе. | Collection did not finish. Only the places received within the selected radius are shown. | Die Abfrage wurde nicht abgeschlossen. Es werden nur die erhaltenen Orte im gewählten Radius angezeigt.
+Заведения в самом доме | Businesses inside the building | Betriebe im Haus selbst
+Места в выборке Google Maps | Places in the Google Maps sample | Orte in der Google-Maps-Stichprobe
+Что отмечают посетители рядом | What visitors nearby mention | Was Besucher in der Nähe erwähnen
+Шум и музыка | Noise and music | Lärm und Musik
+На просмотре попросите минуту тишины и откройте окно в спальне. Если рядом есть бары, вернитесь к дому в пятницу после десяти, когда гости выходят на улицу. | At the viewing, ask for a minute of silence and open the bedroom window. If there are bars nearby, come back on a Friday after ten, when guests step outside. | Bitten Sie bei der Besichtigung um eine Minute Stille und öffnen Sie das Schlafzimmerfenster. Gibt es Bars in der Nähe, kommen Sie an einem Freitag nach zehn Uhr wieder, wenn die Gäste nach draußen gehen.
+Если вы за рулём, попробуйте припарковаться у подъезда в то время, когда обычно возвращаетесь с работы. Спросите у хозяина, входит ли место во дворе в аренду и нужен ли пропуск. | If you drive, try parking near the entrance at the time you usually come home. Ask the owner whether a parking space is included and whether you need a permit. | Wenn Sie Auto fahren, versuchen Sie, zu Ihrer üblichen Heimkehrzeit in der Nähe des Eingangs zu parken. Fragen Sie den Eigentümer, ob ein Stellplatz dazugehört und ob ein Ausweis nötig ist.
+По дороге на просмотр засеките, сколько займёт путь от остановки до подъезда с учётом светофоров. Если часто возвращаетесь поздно, посмотрите, когда уходит последний рейс. | On the way to the viewing, time the walk from the stop to the entrance, including traffic lights. If you often come home late, check when the last service leaves. | Stoppen Sie auf dem Weg zur Besichtigung, wie lange Sie von der Haltestelle bis zum Eingang brauchen, Ampeln eingeschlossen. Wenn Sie oft spät heimkommen, prüfen Sie die letzte Abfahrt.
+Запахи | Smells | Gerüche
+Загляните во двор со стороны спальни. Если под окнами вытяжка кафе, лучше открыть окно во время обеда, когда кухня работает в полную силу. | Look at the courtyard on the bedroom side. If a café vent is below the windows, open them at lunchtime when the kitchen is busiest. | Sehen Sie sich den Hof auf der Schlafzimmerseite an. Liegt der Abzug eines Cafés unter den Fenstern, öffnen Sie sie zur Mittagszeit, wenn die Küche voll läuft.
+Стройка и ремонт | Construction and repairs | Bau und Renovierung
+Если вы работаете из дома, зайдите в квартиру ещё и в будний день до обеда. Так будет проще понять, слышны ли работы за закрытыми окнами. | If you work from home, also visit on a weekday before noon. You will hear whether the works are audible through closed windows. | Wenn Sie zu Hause arbeiten, besuchen Sie die Wohnung auch an einem Werktagvormittag. So merken Sie, ob die Arbeiten bei geschlossenen Fenstern zu hören sind.
+Зелёные зоны | Green spaces | Grünflächen
+Попробуйте дойти до зелёной зоны от подъезда. Вход в парк может оказаться на другой стороне квартала. | Try walking to the green space from the entrance. The park gate may be on the other side of the block. | Gehen Sie vom Eingang zur Grünfläche. Der Parkeingang kann auf der anderen Seite des Blocks liegen.
+В отзывах о заведениях рядом есть жалобы на то, что трудно найти свободное место. Уточните, есть ли у жильцов свой въезд во двор и закреплено ли за квартирой место. | Reviews of nearby places complain that it is hard to find a free space. Ask whether residents have their own courtyard entrance and whether the home has an assigned space. | In Rezensionen zu Orten in der Nähe wird beklagt, dass freie Parkplätze schwer zu finden sind. Fragen Sie, ob Bewohner eine eigene Hofeinfahrt haben und ob zur Wohnung ein fester Stellplatz gehört.
+Об этом пишут посетители разных заведений поблизости. | Visitors to several nearby places mention this. | Besucher mehrerer Orte in der Nähe erwähnen das.
+В отзывах об одном из соседних заведений эту тему поднимают не раз. | Reviews of one nearby place mention this more than once. | In Rezensionen zu einem Ort in der Nähe wird das mehrfach erwähnt.
+{n} ч {n} мин | {} h {} min | {} Std. {} Min.
+{n} ч | {} h | {} Std.
+В день летнего солнцестояния светло около {}, а в день зимнего — {}. | On the summer solstice daylight lasts about {}, on the winter solstice {}. | Zur Sommersonnenwende ist es etwa {} hell, zur Wintersonnenwende {}.
+В равноденствие день длится около {}, высота солнца в полдень — {n}°. | At the equinox the day lasts about {} and the noon sun stands at {}°. | Zur Tagundnachtgleiche dauert der Tag etwa {}, die Mittagssonne steht bei {}°.
+В самый длинный день года здесь светло около {}, в самый короткий — {}, а в дни равноденствия весной и осенью — {}. | The longest day of the year has about {} of daylight here, the shortest {}, and the spring and autumn equinoxes {}. | Am längsten Tag des Jahres ist es hier etwa {} hell, am kürzesten {}, zur Tagundnachtgleiche im Frühling und Herbst {}.
+В полдень у летнего солнцестояния солнце поднимается на {n}°, в равноденствие — на {n}°, у зимнего солнцестояния — всего на {n}°. | At noon the sun rises to {}° around the summer solstice, {}° at the equinox and only {}° around the winter solstice. | Mittags steht die Sonne zur Sommersonnenwende bei {}°, zur Tagundnachtgleiche bei {}° und zur Wintersonnenwende nur bei {}°.
+Если напротив стоит другой дом, зимой он может закрывать свет даже в середине дня. | A building opposite may block the light in winter even at midday. | Ein Gebäude gegenüber kann im Winter selbst mittags das Licht nehmen.
+Обратите внимание, затеняют ли окна соседние дома и деревья. | Check whether nearby buildings and trees shade the windows. | Achten Sie darauf, ob Nachbargebäude und Bäume die Fenster beschatten.
+Солнце. | Sunlight. | Sonne.
+Для утреннего света выбирайте восточные окна, для вечернего — западные. | Choose east-facing windows for morning light and west-facing ones for the evening. | Wählen Sie Ostfenster für Morgenlicht und Westfenster für Abendlicht.
+Ближайший адрес относится к району {}. | The nearest address belongs to the {} district. | Die nächste Adresse gehört zum Stadtteil {}.
+На карте эта часть района обозначена как {}. | The map calls this part {}. | Die Karte bezeichnet diesen Teil als {}.
+Ближайший к дому адрес находится в районе {}. | The nearest address is in {}. | Die nächste Adresse liegt in {}.
+Районы и жилые комплексы рядом | Districts and housing estates nearby | Stadtteile und Wohnanlagen in der Nähe
+Расстояния до меток или центров объектов указаны по прямой в радиусе 2 км. | Straight-line distances to labels or centres within 2 km. | Luftlinie zu Beschriftungen oder Mittelpunkten im Umkreis von 2 km.
+творческая среда | creative scene | Kreativszene
+студенческая жизнь | student life | Studentenleben
+деловой квартал | business district | Geschäftsviertel
+туристические места | tourist spots | touristische Orte
+жилой квартал | residential area | Wohngegend
+дорогое жильё по мнению участников | expensive housing according to contributors | laut Teilnehmern teures Wohnen
+{n} м до метки — {}. | {} m to the label: {}. | {} m bis zur Markierung: {}.
+Характер района по мнению участников Hoodmaps | Character of the area according to Hoodmaps contributors | Charakter der Gegend laut Hoodmaps-Teilnehmern
+Карта города | City map | Stadtkarte
+Листайте таблицу вправо → | Scroll the table to the right → | Tabelle nach rechts scrollen →
+`;
+
+const LANGS = ["en","ru","de"];
+const LANG = (() => {
+    const asked = new URLSearchParams(location.search).get("lang");
+    let saved = null;
+    try {
+        if (LANGS.includes(asked)) localStorage.setItem("cp_lang",asked);
+        saved = localStorage.getItem("cp_lang");
+    } catch { /* storage is optional */ }
+    return [asked,saved].find(l=>LANGS.includes(l)) || "en";
+})();
+const uiLocale = () => ({en:"en-GB",ru:"ru-RU",de:"de-DE"})[LANG];
+
+const phraseBook = new Map(), englishBook = new Map(), templates = [];
+const sentences = text => text.split(/(?<=[.!?…])\s+/);
+for (const line of PHRASES.split("\n")) {
+    const row = line.split(" | ");
+    if (row.length !== 3) continue;
+    const [ru,en] = row;
+    if (!englishBook.has(en)) englishBook.set(en,row);
+    if (/\{n?\}/.test(ru)) {
+        const source = ru.replace(/[.*+?^$()|[\]\\]/g,"\\$&").replace(/\{n\}/g,"([-+−]?\\d[\\d.,\u00a0\u202f]*)").replace(/\{\}/g,"(.+?)");
+        // Specific templates win over the ones made mostly of free text.
+        templates.push({re:new RegExp("^"+source+"$"),row,weight:ru.replace(/\{n?\}/g,"").length,kinds:ru.match(/\{n?\}/g)});
+        continue;
+    }
+    phraseBook.set(ru,row);
+    // Messages are often joined from complete sentences, so each one is known on its own too.
+    const parts = row.map(sentences);
+    if (parts[0].length > 1 && parts.every(p=>p.length===parts[0].length))
+        parts[0].forEach((part,i)=>{ if (!phraseBook.has(part)) phraseBook.set(part,parts.map(p=>p[i])); });
+}
+templates.sort((a,b)=>b.weight-a.weight);
+
+const CYRILLIC = /[А-Яа-яЁё]/;
+const localNumber = value => LANG==="en" ? value.replace(/^(-?\d+),(\d{1,2})$/,"$1.$2") : value;
+function lookup(text) {
+    const column = LANG==="de" ? 2 : 1;
+    const known = phraseBook.get(text);
+    if (known) return known[column];
+    // Category names inside a sentence start with a small letter.
+    const upper = phraseBook.get(text.charAt(0).toUpperCase()+text.slice(1));
+    if (upper) return LANG==="de" ? upper[column] : upper[column].charAt(0).toLowerCase()+upper[column].slice(1);
+    for (const {re,row,kinds} of templates) {
+        const found = text.match(re);
+        if (!found) continue;
+        let next = 0;
+        const values = found.slice(1).map((v,i)=>kinds[i]==="{n}" ? localNumber(v) : tr(v));
+        return row[column].replace(/\{(\d?)\}/g,(_,n)=>values[n ? n-1 : next++]);
+    }
+    return null;
+}
+
+/** Translate one phrase. Unknown text, such as a place name, is returned unchanged. */
+function tr(text) {
+    if (LANG==="ru" || typeof text!=="string" || !CYRILLIC.test(text)) return text;
+    const [,before,body,after] = text.match(/^(\s*(?:#{1,3} |[-—] )?)([\s\S]*?)(\s*)$/);
+    const normal = body.replace(/[ \n\t]+/g," ");
+    let whole = lookup(normal);
+    if (whole==null && /[^.][.:,]$/.test(normal)) {
+        whole = lookup(normal.slice(0,-1));
+        if (whole!=null) whole += normal.slice(-1);
+    }
+    if (whole==null && /[^.]$/.test(normal)) {
+        whole = lookup(normal+".");
+        if (whole!=null) whole = whole.replace(/\.$/,"");
+    }
+    if (whole!=null) return before+whole+after;
+    const lines = sentences(body);
+    if (lines.length > 1) return before+lines.map(tr).join(" ")+after;
+    for (const separator of ["\n"," · ","; ",", "]) {
+        const pieces = body.split(separator);
+        if (pieces.length < 2) continue;
+        const done = pieces.map(tr);
+        // A comma may be part of an address or a name: translate only a fully known list.
+        if (separator!==", " || done.every((p,i)=>p!==pieces[i] || !CYRILLIC.test(p))) return before+done.join(separator)+after;
+    }
+    const pair = body.match(/^(.+?)(: | — )(.+)$/);
+    return pair ? before+tr(pair[1])+pair[2]+tr(pair[3])+after : text;
+}
+/** Markdown reports: keep the bold markers and translate the text between them. */
+function trText(markdown) {
+    if (LANG==="ru" || typeof markdown!=="string") return markdown;
+    return markdown.split("\n").map(line=>line.split("**").map(tr).join("**")).join("\n");
+}
+
+const TEXT_ATTRIBUTES = ["title","aria-label","placeholder","data-label"];
+function translateNode(node) {
+    if (node.nodeType===3) {
+        // Names of places and what the user typed stay as they are.
+        if (node.parentElement?.closest("[data-raw],script,style,textarea")) return;
+        const next = tr(node.data);
+        if (next!==node.data) node.data = next;
+        return;
+    }
+    if (node.nodeType!==1 || node.matches("[data-raw],script,style,textarea")) return;
+    for (const name of TEXT_ATTRIBUTES) {
+        const value = node.getAttribute(name);
+        if (!value) continue;
+        const next = tr(value);
+        if (next!==value) node.setAttribute(name,next);
+    }
+    for (const child of [...node.childNodes]) translateNode(child);
+}
+
+// The markup is English. Turn it into the chosen language once, before other scripts read it.
+function translateMarkup() {
+    document.documentElement.lang = LANG;
+    if (LANG==="en") return;
+    const swap = text => {
+        const [,before,body,after] = text.match(/^(\s*)([\s\S]*?)(\s*)$/);
+        const row = englishBook.get(body.replace(/\s+/g," "));
+        return row ? before+row[LANG==="de" ? 2 : 0]+after : text;
+    };
+    const walker = document.createTreeWalker(document.documentElement,NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+        const node = walker.currentNode;
+        if (node.parentElement?.closest("script,style,[data-raw]")) continue;
+        const next = swap(node.data);
+        if (next!==node.data) node.data = next;
+    }
+    for (const element of document.querySelectorAll("*")) for (const name of [...TEXT_ATTRIBUTES,"content"]) {
+        const value = element.getAttribute(name);
+        if (!value) continue;
+        const next = swap(value);
+        if (next!==value) element.setAttribute(name,next);
+    }
+    // Legal pages exist in Russian and English only.
+    if (LANG==="ru") for (const link of document.querySelectorAll('a[href$="-en.html"]'))
+        link.setAttribute("href",link.getAttribute("href").replace("-en.html",".html"));
+}
+translateMarkup();
+
+if (LANG!=="ru") new MutationObserver(records=>{
+    for (const r of records) {
+        if (r.type==="childList") r.addedNodes.forEach(translateNode);
+        else if (r.type==="characterData") translateNode(r.target);
+        else {
+            const value = r.target.getAttribute(r.attributeName), next = tr(value);
+            if (next!==value) r.target.setAttribute(r.attributeName,next);
+        }
+    }
+}).observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:TEXT_ATTRIBUTES});
+
+// The Worker searches and writes reports in the same language.
+{
+    const send = window.fetch;
+    if (send) window.fetch = (url,options) => typeof url==="string" && url.startsWith("/api/")
+        ? send.call(window,url,{...options,headers:{...options?.headers,"x-lang":LANG}}) : send.call(window,url,options);
+
+    const select = document.getElementById("lang-select");
+    if (select) {
+        select.value = LANG;
+        select.onchange = () => {
+            const open = typeof state!=="undefined" && (state.scores || state.reportCache);
+            if (open && !confirm(tr("Смена языка обновит страницу. Адрес сохранится, но анализ нужно будет открыть заново. Продолжить?"))) {
+                select.value = LANG;
+                return;
+            }
+            try { localStorage.setItem("cp_lang",select.value); } catch { /* storage is optional */ }
+            const url = new URL(location.href);
+            url.searchParams.set("lang",select.value);
+            location.replace(url);
+        };
+    }
+}

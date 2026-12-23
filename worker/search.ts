@@ -26,11 +26,11 @@ async function lookup(env:Env,q:string,url:URL,geo:boolean) {
   if(geo) {
     params.set('text',q)
     params.set('format','json')
-    params.set('lang','ru')
+    params.set('lang',env.UI_LANG||'en')
   } else {
     params.set('q',q)
     params.set('format','jsonv2')
-    params.set('accept-language','ru')
+    params.set('accept-language',env.UI_LANG||'en')
   }
   const lat=Number(url.searchParams.get('lat')), lon=Number(url.searchParams.get('lon'))
   if(url.searchParams.has('lat') && url.searchParams.has('lon') && Math.abs(lat)<=90 && Math.abs(lon)<=180) {

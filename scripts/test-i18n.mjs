@@ -1,0 +1,110 @@
+// Every phrase the interface shows must be translated, English is the default,
+// and the new server routes behave.
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import {JSDOM} from 'jsdom'
+import ts from 'typescript'
+import worker from '../worker/standalone.js'
+
+const cyr=/[А-Яа-яЁё]/
+const html=fs.readFileSync('frontend/index.html','utf8').replace(/<script[^>]*><\/script>/g,'')
+const source=fs.readFileSync('frontend/js/i18n.js','utf8')
+function page(lang) {
+  const dom=new JSDOM(html,{url:'https://atlas.test/'+(lang?'?lang='+lang:''),runScripts:'outside-only'})
+  dom.window.eval(source+'\n;Object.assign(window,{LANG,tr,trText,PHRASES,uiLocale})')
+  return dom.window
+}
+const visible=w=>{
+  const out=[],walk=w.document.createTreeWalker(w.document.documentElement,4)
+  while(walk.nextNode()) if(!/SCRIPT|STYLE/.test(walk.currentNode.parentElement.tagName) && walk.currentNode.data.trim()) out.push(walk.currentNode.data.trim())
+  return out
+}
+const en=page(),ru=page('ru'),de=page('de')
+assert.equal(en.LANG,'en')
+assert.equal(en.document.documentElement.lang,'en')
+assert.deepEqual(visible(en).filter(t=>cyr.test(t)),[])
+assert.deepEqual(visible(de).filter(t=>cyr.test(t)),[])
+for(const w of [ru,de]) assert.equal(w.document.querySelector('#plans th:nth-child(4)').textContent,'Compare')
+assert.equal(ru.document.getElementById('analyze-btn').textContent.replace(/\s+/g,' ').trim(),'Обзор района Бесплатно')
+assert.equal(ru.document.querySelector('.cp-links a').getAttribute('href'),'/terms.html')
+
+const rows=en.PHRASES.split('\n').filter(Boolean).map(l=>l.split(' | '))
+for(const r of rows) {
+  assert.equal(r.length,3,r[0])
+  assert(!cyr.test(r[1]+r[2]),r[0])
+  const count=t=>(t.match(/\{\w?\}/g)||[]).length
+  assert.equal(count(r[1]),count(r[0]),r[0])
+  assert.equal(count(r[2]),count(r[0]),r[0])
+}
+
+// Whole phrases in the code. Fragments joined with values are covered by the samples below.
+const unused=new Set(['openWatchlist','loadDigest','openChanges','exportMapPng'])
+const missing=[]
+for(const file of ['app','rent','search','preferences']) {
+  const tree=ts.createSourceFile(file,fs.readFileSync('frontend/js/'+file+'.js','utf8'),99,true)
+  const visit=node=>{
+    if(ts.isFunctionDeclaration(node) && unused.has(node.name?.text)) return
+    if(ts.isStringLiteral(node) && /^[А-ЯЁ][^<]*[.?!…]$/.test(node.text) && cyr.test(en.tr(node.text))) missing.push(file+': '+node.text)
+    ts.forEachChild(node,visit)
+  }
+  visit(tree)
+}
+assert.deepEqual(missing,[])
+for(const [text,expected] of [
+  ['Радиус 800 м · Город: Rīga · 2.01 км²','Radius 800 m · City: Rīga · 2.01 km²'],
+  ['Заведений в доме: 3. Проверьте, не мешают ли они соседям.','Businesses in the building: 3. Check whether they disturb the residents.'],
+  ['стр. 1 из 3','page 1 of 3'],
+  ['Не удалось завершить этап «сбор данных Apify». Обратитесь в поддержку. Автоматического перезапуска не было.','Could not finish the step “Apify data collection”. Please contact support. It was not restarted automatically.'],
+  ['улица Ленина, 5','улица Ленина, 5']
+]) assert.equal(en.tr(text),expected)
+assert.equal(en.trText('## Что проверить перед арендой\n**Солнце.** Для утреннего света выбирайте восточные окна, для вечернего — западные.'),
+  '## What to check before you commit\n**Sunlight.** Choose east-facing windows for morning light and west-facing ones for the evening.')
+assert.equal(ru.tr('Обзор района'),'Обзор района')
+
+// Workers reject redirect:"error" at run time; Node accepts it, so check the source.
+for(const file of fs.readdirSync('worker').filter(f=>/^(?!inline|standalone).*\.ts$/.test(f)))
+  assert.doesNotMatch(fs.readFileSync('worker/'+file,'utf8'),/redirect\s*:\s*['"]error/,file)
+
+const store=new Map(),sent=[]
+const env={PORTRAIT_KV:{get:async k=>store.get(k)??null,put:async(k,v)=>{store.set(k,v)},delete:async k=>{store.delete(k)}},
+  SUPABASE_URL:'https://db.test',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_KEY:'secret'}
+const box=(a,b,c,d)=>[{lat:a,lon:b},{lat:a,lon:d},{lat:c,lon:d},{lat:c,lon:b},{lat:a,lon:b}]
+let mapDown=false
+global.fetch=async(target,init={})=>{
+  const url=String(target)
+  if(url.includes('api.telegram.org')) { sent.push(JSON.parse(init.body)); return Response.json({ok:true}) }
+  if(url.includes('/auth/v1/user')) return Response.json({id:'user-1',email:'a@b.c'})
+  if(url.includes('db.test')) return Response.json([])
+  if(/overpass|interpreter|ovp/.test(url)) return mapDown?new Response(null,{status:503}):Response.json({elements:[
+    {type:'relation',id:1,tags:{building:'yes',type:'building','addr:street':'Main','addr:housenumber':'5','building:levels':'4'},
+      members:[{type:'way',role:'outline',geometry:box(52.1999,20.9999,52.2001,21.0001)},{type:'way',role:'part',geometry:box(52.1999,20.9999,52.2,21)}]},
+    {type:'node',id:2,lat:52.20005,lon:21,tags:{shop:'bakery',name:'Inside'}},
+    {type:'node',id:3,lat:52.203,lon:21,tags:{amenity:'bar',name:'Outside'}}]})
+  return new Response(null,{status:404})
+}
+const call=(path,init)=>worker.fetch(new Request('https://atlas.test/api/'+path,init),env,{waitUntil(){}})
+const home=await (await call('building?lat=52.2&lon=21&house=5')).json()
+assert.equal(home.building.address,'Main 5')
+assert.deepEqual(home.places.map(p=>p.name),['Inside'])
+assert.equal((await call('building?lat=x&lon=21')).status,400)
+mapDown=true
+assert.equal((await call('building?lat=53.2&lon=21')).status,503)
+
+const support=(body,token='',origin='https://atlas.test')=>call('support',{method:'POST',headers:{origin,'content-type':'application/json',authorization:'Bearer '+token},body:JSON.stringify(body)})
+assert.equal((await support({kind:'delete'})).status,401)
+const {token}=await (await call('auth/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({access_token:'x'})})).json()
+assert(token)
+assert.equal((await support({kind:'delete'},token)).status,503)
+Object.assign(env,{TELEGRAM_BOT_TOKEN:'1:x',ADMIN_TELEGRAM_ID:'42'})
+assert.equal((await support({kind:'delete'},token,'https://evil.test')).status,403)
+assert.equal((await support({kind:'nope'},token)).status,400)
+assert.equal((await (await support({kind:'delete',contact:'@me'},token)).json()).ok,true)
+assert.equal(sent.length,1)
+assert.match(sent[0].text,/Удаление аккаунта[\s\S]*user-1[\s\S]*@me/)
+
+// A signed-in user must never be told to sign in because of a server setting.
+const start=(token)=>call('scrape/start',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+token},body:'{}'})
+assert.equal((await start('')).status,401)
+delete env.SUPABASE_SERVICE_KEY
+assert.equal((await start(token)).status,503)
+console.log('Languages, building, support and sign-in statuses OK')

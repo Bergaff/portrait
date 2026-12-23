@@ -50,7 +50,7 @@
     };
     id("cp-save").onclick = () => save(id("cp-theme").checked,id("cp-history").checked);
     id("cp-clear").onclick = () => {
-        if (!confirm("Удалить недавние места из этого браузера и историю анализов текущего аккаунта?")) return;
+        if (!confirm(tr("Удалить недавние места из этого браузера и историю анализов текущего аккаунта?"))) return;
         localStorage.removeItem("cp_recent_search");
         if(currentUser) {
             localStorage.removeItem(getHistoryKey());

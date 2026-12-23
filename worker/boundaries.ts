@@ -53,7 +53,7 @@ const MAX_ITEMS = 400
 /** Ключ кеша по грубой сетке координат: границы города не зависят от точности до метра. */
 function cacheKey(bbox: BBox): string {
   const round = (n: number) => Math.round(n * 100) / 100
-  return `bounds:v2:${round(bbox.south)},${round(bbox.west)},${round(bbox.north)},${round(bbox.east)}`
+  return `bounds:v3:${round(bbox.south)},${round(bbox.west)},${round(bbox.north)},${round(bbox.east)}`
 }
 
 function bboxAreaKm2(bbox: BBox): number {
@@ -154,7 +154,7 @@ async function fetchFromOverpass(env: Env, bbox: BBox): Promise<BoundaryItem[] |
   const items: BoundaryItem[] = []
   for (const el of elements) {
     const tags = el.tags || {}
-    const name = (tags['name:ru'] || tags.name || '').trim()
+    const name = (tags.name || tags['name:en'] || tags['name:ru'] || '').trim()
     if (!name) continue
     const level = Number(tags.admin_level || 0) || 0
     const kind = kindFor(level, tags)

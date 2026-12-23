@@ -13,7 +13,8 @@ const aliases=new Map(Object.entries({
   амстердам:'amsterdam',будапешт:'budapest',брно:'brno',рига:'riga',таллин:'tallinn',
   вильнюс:'vilnius',минск:'minsk',киев:'kyiv',москва:'moscow',тбилиси:'tbilisi',
   стамбул:'istanbul',мюнхен:'munich',munchen:'munich',гамбург:'hamburg',познань:'poznan',
-  вроцлав:'wroclaw',гданьск:'gdansk',брюссель:'brussels',копенгаген:'copenhagen'
+  вроцлав:'wroclaw',гданьск:'gdansk',брюссель:'brussels',prag:'prague',warschau:'warsaw',krakau:'krakow',lissabon:'lisbon',rom:'rome',
+  kopenhagen:'copenhagen',danzig:'gdansk',posen:'poznan',breslau:'wroclaw',brussel:'brussels',brunn:'brno',mailand:'milan',копенгаген:'copenhagen'
 }))
 const slugify=(name:string)=>name.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/ł/g,'l').replace(/\s+/g,'-')
 type Area={name:string;category:string;at:number[]}
@@ -27,7 +28,7 @@ export async function hoodmaps(env:Env,city:string,shape:AreaShape,lat:number,lo
     let areas:Area[]
     if(raw) areas=JSON.parse(raw)
     else {
-      const res=await fetch('https://hoodmaps.com/api/'+slug,{redirect:'error',signal:AbortSignal.timeout(1800)})
+      const res=await fetch('https://hoodmaps.com/api/'+slug,{redirect:'manual',signal:AbortSignal.timeout(1800)})
       if(!res.ok && res.status!==404) return ''
       const data=res.ok?await res.json() as {areas?:Area[]}:{}
       areas=Array.isArray(data.areas)?data.areas.slice(0,200).filter(a=>a && labels.has(a.category)

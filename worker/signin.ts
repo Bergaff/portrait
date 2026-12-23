@@ -135,7 +135,7 @@ function sessionCookie(value: string, maxAge: number): string {
  * Ставим cookie до редиректа, чтобы первый же запрос страницы уже знал тариф.
  */
 async function finish(env: Env, account: Account, origin: string, telegramLogin=false): Promise<Response> {
-  const token = await signToken(env, { telegramLogin, sub: account.id, email: account.email, plan: 'free' })
+  const token = await signToken(env, { telegramLogin, sub: account.id, email: account.email, plan: 'free', ttlSec: SESSION_TTL_SEC })
   /* Приватный адрес не кешируем и не индексируем: в URL был код обмена. */
   return new Response(null, {
     status: 302,

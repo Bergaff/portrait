@@ -1,6 +1,7 @@
 import {prepareSpend,spendStatus} from './apify-budget'
 import type {Env} from './env'
 import {json, fail} from './http'
+import {writeIn} from './lang'
 
 interface Statement {
   bind(...values:(number|string|null)[]):Statement
@@ -273,7 +274,7 @@ export async function deepReport(env:Env,prompt:string,chat=false){
   if(!key) return fallback('missing')
   try {
     const response=await fetch('https://api.deepseek.com/chat/completions',{
-      method:'POST',redirect:'error',signal:AbortSignal.timeout(25000),
+      method:'POST',redirect:'manual',signal:AbortSignal.timeout(25000),
       headers:{authorization:'Bearer '+key,'content-type':'application/json'},
       body:JSON.stringify({model:'deepseek-flash',thinking:{type:'disabled'},max_tokens:chat?500:1400,
         messages:[{role:'user',content:new TextDecoder().decode(new TextEncoder().encode(prompt.slice(0,6000)).subarray(0,12000))}]})
@@ -313,7 +314,7 @@ export async function followUp(env:Env,run:string,owner:string,question:string,c
     return {text,left:CHAT_LIMIT-(row?.questions??result!.questions-1),ok:false}
   }
   if(!attempt) return refund('Ответы ИИ по этому отчёту приостановлены после повторных сбоев. Обратитесь в поддержку. Вопрос не списан.')
-  const reply=await deepReport(env,'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
+  const reply=await deepReport(env,writeIn(env)+'Ответь арендатору только по данным отчёта, до 120 слов. Вопрос: '+question+'. Не давай код, ссылки и советы вне темы района. Приведи конкретные числа, объясни последствия для арендатора и предложи одну проверку на месте. Не делай выводов о составе жителей. Если данных нет, прямо скажи об этом. Данные выборки: '+facts,true)
   await db.prepare('UPDATE orders SET tokens_in=tokens_in+?, tokens_out=tokens_out+? WHERE run=?')
     .bind(reply.input,reply.output,run).run()
   if(!reply.text || /[<>{}`]|https?:|function\s|import\s|SELECT .+ FROM|def \w+\(/i.test(reply.text)) {

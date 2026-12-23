@@ -56,6 +56,9 @@ import { buildDistrictReport } from './districts'
 import { distanceMeters, parseArea, pointInShape, shapeAreaKm2, shapeBBox } from './area'
 import { canTestReports, clearSessionCookie, oauthCallback, signinConfig, signinMe, startOAuth, telegramCallback } from './signin'
 import type { Provider } from './signin'
+import { buildingAt, insideBuilding } from './building'
+import { requestLang, writeIn } from './lang'
+import { supportRequest } from './support'
 
 const LEGACY_SLUG: Record<string, string> = {
   Еда: 'cafe',
@@ -391,13 +394,14 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
 
 async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   const status = await planStatus(env, req)
-  if (!env.SUPABASE_SERVICE_KEY || !status.user_id)
-    return fail(402, 'Сначала войдите в аккаунт.')
+  // Distinguish a configuration fault from an expired session. Neither is a payment problem.
+  if (!env.SUPABASE_SERVICE_KEY) return fail(503, 'Вход временно не настроен на сервере. Обратитесь в поддержку.')
+  if (!status.user_id) return fail(401, 'Сеанс истёк. Войдите в аккаунт заново.')
   if (!env.PORTRAIT_KV) return fail(503, "Для глубокого анализа требуется KV")
   if (!apifyConfigured(env)) return fail(503, 'Сбор Google Maps пока не подключён')
   if (!req.headers.get('content-type')?.includes('application/json')) return fail(415, 'Ожидается JSON')
   const body = await req.json().catch(() => null) as {
-    test?: boolean; resume?:boolean; reopen?:boolean; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; enrich_data?: boolean
+    test?: boolean; resume?:boolean; reopen?:boolean; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; house?: string
   } | null
   if (!body || typeof body.bbox !== 'string') return fail(400, 'Укажите область')
   const c = body.circle
@@ -414,7 +418,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     ? DEFAULT_CATEGORIES.concat(['Авто','Финансы','Услуги','Госучреждения']).filter(k=>body.categories!.includes(k))
     : DEFAULT_CATEGORIES
   if (!categories.length) return fail(400,'Выберите категорию')
-  const selection=JSON.stringify([area,categories,body.enrich_data===true])
+  const selection=JSON.stringify([area,categories,true])
   if(req.headers.has('cookie') && req.headers.get('origin')!==new URL(req.url).origin)
     return fail(403,'Недопустимый источник запроса.')
   const test=body.test===true
@@ -453,7 +457,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
         stage='сбор данных Apify'
         return reserved
       },
-      reviews:body.enrich_data===true,onUsage:usd=>{charged=usd},
+      reviews:true,onUsage:usd=>{charged=usd},
       resume:active?.stage?.slice(6),elapsed:active?.elapsed})
     if('blocked' in res){
       await releaseUnstarted(env.LEDGER,ticket.run,test)
@@ -516,6 +520,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
         !names.get(norm(p.name))?.some(q=>distanceMeters(p.lat,p.lon,q.lat,q.lon)<60))
     }).catch(()=>[])
     const nearby=nearbyReport(env,bbox,area).catch(()=>'')
+    const house=area.kind==='circle'?buildingAt(env,area.lat,area.lon,typeof body.house==='string'?body.house.slice(0,20):'').catch(()=>null):null
     const extra=await infrastructure
     const inventory=[...classified.filter(p=>p.status!=='CLOSED_PERMANENTLY'),...extra]
     const categoriesAll=categoriesForPlaces(inventory)
@@ -543,7 +548,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       'Назначьте просмотр на время, когда вы обычно возвращаетесь с работы. По пути от остановки посмотрите, хорошо ли освещены переходы и двор. ')+
       'В спальне откройте окно на минуту, а затем закройте. Так вы услышите, насколько окна приглушают уличный шум.\n'
     const routeFacts=routes.map(({label,meters})=>'до '+label+' — '+meters+' м').join(', ')
-    const ai = await deepReport(env, AI_SYSTEM_RULES+
+    const ai = await deepReport(env, writeIn(env)+AI_SYSTEM_RULES+
       '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
       '\nКоличество мест по категориям: '+JSON.stringify(categoriesAll))
     aiCode=ai.code
@@ -552,7 +557,15 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     await env.LEDGER.prepare("UPDATE orders SET tokens_in=?, tokens_out=? WHERE digest=?")
       .bind(ai.input,ai.output,ticket.key).run()
     const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
-    const report = warning + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) +
+    const found=await house
+    const inHouse=new Set<string>()
+    if(found?.building) {
+      for(const p of found.places) inHouse.add(p.name)
+      for(const p of places) if(p.status!=='CLOSED_PERMANENTLY' && insideBuilding(found.building,p.lat,p.lon)) inHouse.add(p.name)
+      inHouse.delete('')
+    }
+    const houseSection=inHouse.size?'## Заведения в самом доме\n'+[...inHouse].slice(0,40).map(name=>'- '+name).join('\n')+'\n\n':''
+    const report = warning + houseSection + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30))
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
@@ -573,7 +586,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     const reason=diagnostic || (error instanceof ApifyFailure ? error.message :
       'Этап «'+stage+'». '+(error instanceof SyntaxError?'Получен некорректный ответ.':
         error instanceof Error && ['AbortError','TimeoutError'].includes(error.name)?'Истекло время ожидания.':
-        error instanceof TypeError && stage==='сбор данных Apify'?'Не удалось выполнить запрос к Apify.':'Этап не завершён. Подробности в журнале Worker.'))
+        error instanceof TypeError && stage==='сбор данных Apify'?'Не удалось соединиться с Apify.':'Этап не завершён. Подробности в журнале Worker.'))
     const failed=await env.LEDGER.prepare("UPDATE orders SET status='failed',actor_usd=?,ai=NULL WHERE digest=? AND status='running' AND ai IS ?").bind(charged,ticket.key,locked?'building':active?.stage??null).run()
     if(failed.meta.changes) await recordReport(env.LEDGER,ticket.run,reason,aiCode)
     console.warn('Report failed',ticket.run,reason)
@@ -618,7 +631,7 @@ async function handleReport(env: Env, req: Request): Promise<Response> {
     circle?: string
   }
   const scores = body.scores || {}
-  let prompt = `${AI_SYSTEM_RULES}\nТы опытный городской эксперт. Пишешь живо, с конкретикой, без воды. На русском.\n\n`
+  let prompt = `${writeIn(env)}${AI_SYSTEM_RULES}\nТы опытный городской эксперт. Пишешь живо, с конкретикой, без воды.\n\n`
   prompt += `=== РАЙОН ===\nГород/место: ${body.city || 'не определено'}\n`
   prompt += `Индекс: ${scores.overall ?? '?'}/100\nПлощадь: ${scores.area_km2 ?? '?'} км², мест: ${scores.total_places ?? '?'}\n`
   prompt += `Метрики: Еда ${scores.food ?? '?'}, Здоровье ${scores.health ?? '?'}, Шопинг ${scores.shopping ?? '?'}, Спорт ${scores.sport ?? '?'}, Образование ${scores.education ?? '?'}, Досуг ${scores.entertainment ?? '?'}, Разнообразие ${scores.diversity ?? '?'}\n`
@@ -721,9 +734,10 @@ async function handleWatchlist(env: Env): Promise<Response> {
 
 export async function handleApi(
   req: Request,
-  env: Env,
+  bindings: Env,
   ctx: WorkerContext,
 ): Promise<Response> {
+  const env: Env = { ...bindings, UI_LANG: requestLang(req) }
   const url = new URL(req.url)
   const path = url.pathname.replace(/\/+$/, '') || '/'
   const method = req.method.toUpperCase()
@@ -827,6 +841,17 @@ export async function handleApi(
     if(!await rateLimit(env,req,'outlines',60,3600)) return fail(429,'Слишком много запросов')
     return json({items:await nearbyAreas(env,lat,lon)})
   }
+
+  // --- заведения внутри дома ---
+  if (path === '/api/building' && method === 'GET') {
+    const lat=Number(url.searchParams.get('lat')||NaN),lon=Number(url.searchParams.get('lon')||NaN)
+    if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>85||Math.abs(lon)>180) return fail(400,'Проверьте координаты')
+    if(!await rateLimit(env,req,'building',60,3600)) return fail(429,'Слишком много запросов')
+    const report=await buildingAt(env,lat,lon,(url.searchParams.get('house')||'').slice(0,20))
+    return report?json(report):fail(503,'Карта домов временно недоступна.')
+  }
+  if (path === '/api/support' && method === 'POST')
+    return supportRequest(env,req,id=>rateLimit(env,req,'support:'+id,5,86400))
 
   // --- кварталы внутри области ---
   if (path === '/api/districts') {

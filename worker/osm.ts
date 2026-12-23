@@ -26,7 +26,7 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   Услуги: ['laundry', 'dry_cleaning', 'tailor', 'post_office'],
 }
 
-function osmCategory(amenity: string): string {
+export function osmCategory(amenity: string): string {
   for (const [cat, list] of Object.entries(CATEGORY_KEYWORDS)) {
     if (list.includes(amenity)) return cat
   }
@@ -104,7 +104,7 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500, endpoint?: string
       const amenity = tags.amenity || tags.shop || tags.leisure || tags.tourism || tags.office || tags.railway || tags.highway || ''
       out.push({
         id: `osm:${el.type}:${el.id}`,
-        name: tags['name:ru'] || tags.name || 'Без названия',
+        name: tags.name || tags['name:en'] || tags['name:ru'] || 'Без названия',
         lat,
         lon,
         category: osmCategory(amenity),

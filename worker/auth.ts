@@ -149,8 +149,9 @@ export async function planStatus(env: Env, req: Request): Promise<{
   const header = req.headers.get('authorization') || ''
   const fromHeader = header.startsWith('Bearer ') ? header.slice(7) : ''
   const fromCookie = readSessionToken(req) || ''
-  const raw = fromHeader || fromCookie
-  if (raw) {
+  // Просроченный заголовок не должен отменять действующую cookie сессии.
+  for (const raw of [fromHeader, fromCookie]) {
+    if (!raw) continue
     const claims = await verifyToken(env, raw)
     if (claims) {
       return {

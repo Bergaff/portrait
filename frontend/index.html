@@ -1,19 +1,19 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <link rel="canonical" href="https://cityportrait.app/">
     <meta property="og:site_name" content="City Portrait">
-    <meta property="og:title" content="City Portrait · Проверьте район перед арендой">
+    <meta property="og:title" content="City Portrait · Check the area before you rent or buy">
     <meta property="og:url" content="https://cityportrait.app/">
-    <title>City Portrait · Проверьте район перед арендой</title>
-    <meta name="description" content="Выберите дом на карте, узнайте, где ближайшие магазины, остановки и парки, и сравните до семи адресов по расстоянию до работы.">
+    <title>City Portrait · Check the area before you rent or buy</title>
+    <meta name="description" content="Pick a home on the map, see which businesses are inside the building and where the nearest shops, stops and parks are, and compare up to seven addresses.">
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=61">
-    <link rel="stylesheet" href="/css/theme-print.css?v=61">
+    <link rel="stylesheet" href="/css/style.css?v=62">
+    <link rel="stylesheet" href="/css/theme-print.css?v=62">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -36,36 +36,36 @@
 
             </div>
 
-            <nav class="header-nav" aria-label="Разделы">
+            <nav class="header-nav" aria-label="Sections">
                 <!-- Только то, что реально работает: разделы подписаны текстом,
                      иконка помогает узнать их с одного взгляда. -->
-                <button class="nav-btn" id="rail-prices" data-label="Тарифы" title="Тарифы" aria-label="Тарифы" onclick="showPlans()"><span aria-hidden="true">€</span></button>
-                <button class="nav-btn" id="rail-districts" data-label="Кварталы" data-icon="layers" title="Кварталы рядом" aria-label="Кварталы рядом" onclick="openDistricts()"></button>
+                <button class="nav-btn" id="rail-prices" data-label="Plans" title="Plans" aria-label="Plans" onclick="showPlans()"><span aria-hidden="true">€</span></button>
             </nav>
 
             <div class="header-right">
-                <button id="help-btn" onclick="toggleHelp()" title="Как пользоваться" aria-label="Как пользоваться">
+                <button id="help-btn" onclick="toggleHelp()" title="How to use" aria-label="How to use">
                     <span data-icon="help"></span>
                 </button>
                 <form class="search-box" role="search" autocomplete="off" onsubmit="return false">
                     <span class="search-icon" data-icon="search"></span>
-                    <input type="search" id="search-input" aria-label="Адрес квартиры" placeholder="Город, улица или дом" class="search-input" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" data-1p-ignore data-lpignore="true" data-bwignore>
-                    <button id="clear-search" type="button" aria-label="Очистить поиск"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 3.5l9 9m0-9l-9 9"/></svg></button>
+                    <input type="search" id="search-input" aria-label="Home address" placeholder="City, street or building" class="search-input" name="q" autocomplete="off" spellcheck="false" enterkeyhint="search" data-1p-ignore data-lpignore="true" data-bwignore>
+                    <button id="clear-search" type="button" aria-label="Clear search"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 3.5l9 9m0-9l-9 9"/></svg></button>
                     <div id="search-results"></div>
                 </form>
-                <button id="theme-toggle" onclick="toggleTheme()" title="Тема" aria-label="Тема">
+                <select id="lang-select" aria-label="Language"><option value="en">EN</option><option value="ru">RU</option><option value="de">DE</option></select>
+                <button id="theme-toggle" onclick="toggleTheme()" title="Theme" aria-label="Theme">
                     <span class="icon-dark" data-icon="moon"></span>
                     <span class="icon-light" data-icon="sun"></span>
                 </button>
                 <div id="user-info" style="display:none;">
                     <span id="user-provider" class="user-provider"></span>
-                    <div id="profile-trigger" onclick="openProfile()" title="Профиль" aria-label="Профиль">
+                    <div id="profile-trigger" onclick="openProfile()" title="Profile" aria-label="Profile">
                         <span data-icon="user"></span>
                     </div>
-                    <a class="btn-ghost" href="/terms.html" title="Условия использования">Условия</a>
-                    <button class="btn-ghost" onclick="confirmSignOut()">Выйти</button>
+                    <a class="btn-ghost" href="/terms-en.html" title="Terms of use">Terms</a>
+                    <button class="btn-ghost" onclick="confirmSignOut()">Sign out</button>
                 </div>
-                <button id="auth-btn" class="btn-primary-sm" onclick="toggleAuth()">Войти</button>
+                <button id="auth-btn" class="btn-primary-sm" onclick="toggleAuth()">Sign in</button>
             </div>
         </header>
 
@@ -75,37 +75,37 @@
             <section id="map-section">
                 <div id="map"></div>
                 <div id="map-actions">
-                    <button id="locate" aria-label="Моё местоположение" title="Моё местоположение">
+                    <button id="locate" aria-label="My location" title="My location">
                         <svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none" aria-hidden="true">
                             <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>
                             <path d="M12 0v4m0 16v4M0 12h4m16 0h4"/>
                         </svg>
                     </button>
-                    <button id="new-analysis" hidden>Новый анализ</button>
+                    <button id="new-analysis" hidden>New analysis</button>
                 </div>
                 <dialog id="nearby-dialog" aria-labelledby="nearby-title">
-                    <header><h2 id="nearby-title">Кварталы рядом</h2><button aria-label="Закрыть" onclick="this.closest('dialog').close()">×</button></header>
+                    <header><h2 id="nearby-title">Neighbourhoods nearby</h2><button aria-label="Close" onclick="this.closest('dialog').close()">×</button></header>
                     <div id="nearby-content" aria-live="polite"></div>
                 </dialog>
-                <aside id="geo-notice" hidden aria-label="Местоположение">
+                <aside id="geo-notice" hidden aria-label="Location">
                     <span data-icon="compass"></span>
-                    <p role="status">Поделитесь местоположением, чтобы увидеть на карте район рядом с вами.</p>
-                    <button id="geo-share" class="btn-primary">Поделиться</button>
-                    <button id="geo-close" aria-label="Закрыть уведомление">×</button>
+                    <p role="status">Share your location to see the area around you on the map.</p>
+                    <button id="geo-share" class="btn-primary">Share</button>
+                    <button id="geo-close" aria-label="Close notice">×</button>
                 </aside>
                 <!-- Один блок на всё управление картой: зум, область, правка,
                      удаление. Кнопки собираются в buildMapControls(), чтобы
                      не дублировать разметку и держать подсветку режима. -->
                 <details class="map-controls" id="map-tools">
-                    <summary title="Инструменты карты" aria-label="Инструменты карты"><span data-icon="layers"></span></summary>
-                    <div id="map-controls" role="toolbar" aria-label="Управление картой"></div>
+                    <summary title="Map tools" aria-label="Map tools"><span data-icon="layers"></span></summary>
+                    <div id="map-controls" role="toolbar" aria-label="Map controls"></div>
                 </details>
                 <div id="map-legend">
-                    <p class="legend-title">Плотность мест</p>
+                    <p class="legend-title">Place density</p>
                     <div class="legend-items">
-                        <span><span class="legend-dot high"></span>Высокая</span>
-                        <span><span class="legend-dot mid"></span>Средняя</span>
-                        <span><span class="legend-dot low"></span>Низкая</span>
+                        <span><span class="legend-dot high"></span>High</span>
+                        <span><span class="legend-dot mid"></span>Medium</span>
+                        <span><span class="legend-dot low"></span>Low</span>
                     </div>
                 </div>
             </section>
@@ -115,15 +115,23 @@
 
             <!-- Правая панель -->
             <aside id="sidebar">
-                <section id="rent" aria-label="Обзор для арендатора">
-                    <div class="rent-label"><span>ПЕРЕД АРЕНДОЙ</span></div>
-                    <h2 id="rent-title">Что рядом с домом?</h2>
-                    <p id="rent-note" role="status">Найдите адрес или нажмите на карту.<br><br><b>Дом</b> — выберите радиус и нажмите «Обзор района», чтобы найти магазины, остановки, аптеки и парки.<br><br><b>Работа</b> — посчитаем расстояние от дома по прямой.<br><br><b>Обзор — бесплатно.</b> Разбор с рейтингами и сводкой доступных отзывов — <b>от €4,99 за один разбор.</b></p>
-                    <button class="plans-link" onclick="showPlans()">Все тарифы и сравнение цен ↗</button>
-                    <div id="work-info"></div>
+                <section id="rent" aria-label="Home overview">
+                    <div class="rent-label"><span>RENTING OR BUYING</span></div>
+                    <h2 id="rent-title">What is around the home?</h2>
+                    <p id="rent-note" role="status">Find an address or tap the map.<br><br>First we show the businesses inside the building, then nearby shops, stops, pharmacies and parks. It works for renting and for buying.<br><br><b>The overview is free.</b> The full analysis with ratings and a review summary starts at €4.99.</p>
+                    <button class="plans-link" onclick="showPlans()">All plans and prices ↗</button>
                     <div id="rent-controls" hidden>
-                        <label>Радиус <select id="rent-radius"><option value="400">400 м</option><option value="800" selected>800 м</option><option value="1200">1,2 км</option></select></label>
-                        <button id="rent-save" hidden disabled>Сравнить</button>
+                        <fieldset id="rent-radius"><legend>Radius, m</legend>
+                            <label><input type="radio" name="radius" value="400"><span>400</span></label>
+                            <label><input type="radio" name="radius" value="800" checked><span>800</span></label>
+                            <label><input type="radio" name="radius" value="1200"><span>1200</span></label>
+                        </fieldset>
+                        <section id="house" aria-live="polite" hidden>
+                            <h3>In this building</h3>
+                            <p id="house-note"></p>
+                            <ul id="house-list"></ul>
+                        </section>
+                        <button id="rent-save" hidden disabled>Compare</button>
                         <div id="area-names" aria-live="polite" hidden></div>
                         <div id="rent-list"></div>
                     </div>
@@ -136,102 +144,102 @@
                 <div id="actions-panel" style="display:none;">
                     <div class="btn-with-info">
                         <button id="analyze-btn" class="btn-primary" onclick="openAnalyzeModal('free')">
-                            <span data-icon="activity"></span> Обзор района
-                            <span class="btn-tag tag-free">Бесплатно</span>
+                            <span data-icon="activity"></span> Area overview
+                            <span class="btn-tag tag-free">Free</span>
                         </button>
-                        <button class="info-tooltip-trigger" aria-label="Что входит в «Обзор района»" aria-expanded="false" aria-controls="details-free">
+                        <button class="info-tooltip-trigger" aria-label="What the area overview includes" aria-expanded="false" aria-controls="details-free">
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-free" class="plan-details" hidden>Бесплатный обзор покажет, сколько рядом магазинов, кафе, аптек и других мест, как плотно они расположены и как далеко до ближайших. Расстояния считаем по прямой. Сведения о некоторых заведениях могут быть устаревшими.</p>
+                    <p id="details-free" class="plan-details" hidden>The free overview shows how many shops, cafés, pharmacies and other places are nearby, how densely they are packed and how far the closest ones are. Distances are in a straight line. Some place details may be out of date.</p>
 
                     <div class="btn-with-info">
                         <button id="analyze-pro-btn" class="btn-outline" onclick="openAnalyzeModal('pro')">
-                            <span data-icon="plus"></span> Разбор района
-                            <span class="btn-tag tag-pro">от €4,99</span>
+                            <span data-icon="plus"></span> Full analysis
+                            <span class="btn-tag tag-pro">from €4.99</span>
                         </button>
-                        <button class="info-tooltip-trigger" aria-label="Что входит в «Разбор района»" aria-expanded="false" aria-controls="details-pro">
+                        <button class="info-tooltip-trigger" aria-label="What the full analysis includes" aria-expanded="false" aria-controls="details-pro">
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-pro" class="plan-details" hidden>В платном разборе вы увидите рейтинги заведений и сможете добавить сводку отзывов без имён и фото, если отзывы есть. В стоимость входят PDF и 10 вопросов по отчёту в течение 24 часов. Один адрес — €4,99, три — €9,79, семь — €19,49. Для запуска войдите в аккаунт.</p>
+                    <p id="details-pro" class="plan-details" hidden>The paid analysis adds place ratings and a review summary without names or photos. The price includes a PDF and 10 questions about the report within 24 hours. One address costs €4.99, three cost €9.79, seven cost €19.49. Sign in to start.</p>
 
                     <button id="report-btn" class="btn-outline" style="display:none;" onclick="generateReport()">
-                        <span data-icon="pdf" id="report-icon"></span> Полный отчёт
+                        <span data-icon="pdf" id="report-icon"></span> Full report
                     </button>
                 </div>
 
                 <!-- Быстрые вопросы -->
                 <div id="quick-questions" style="display:none;">
-                    <button class="btn-chip" onclick="askQuick('Что проверить на просмотре квартиры?')">На просмотре</button>
-                    <button class="btn-chip" onclick="askQuick('Какие есть возможные источники шума?')">Шум</button>
-                    <button class="btn-chip" onclick="askQuick('Подходит для семьи?')">Для семьи?</button>
-                    <button class="btn-chip" onclick="askQuick('Чего не хватает?')">Чего нет?</button>
+                    <button class="btn-chip" onclick="askQuick('What should I check at the viewing?')">At the viewing</button>
+                    <button class="btn-chip" onclick="askQuick('What are the possible sources of noise?')">Noise</button>
+                    <button class="btn-chip" onclick="askQuick('Is the area suitable for a family?')">For families?</button>
+                    <button class="btn-chip" onclick="askQuick('What is missing nearby?')">What is missing?</button>
                 </div>
 
                 <!-- AI Чат -->
                 <div id="chat-section">
                     <div class="chat-section-header">
                         <span class="spark-icon" data-icon="chart"></span>
-                        <span>Вопросы о районе</span>
+                        <span>Questions about the area</span>
 
                     </div>
                     <div id="chat-messages"></div>
-                    <div id="chat-access" role="status">После платного разбора доступны 10 вопросов ИИ в течение 24 часов.</div>
+                    <div id="chat-access" role="status">A paid analysis includes 10 AI questions within 24 hours.</div>
                     <div class="chat-input-box" hidden>
-                        <input type="text" id="chat-input" maxlength="300" placeholder="Спросите про район..." class="chat-input" autocomplete="off" name="question">
-                        <button id="send-btn" onclick="sendMessage()" title="Отправить">
+                        <input type="text" id="chat-input" maxlength="300" placeholder="Ask about the area..." class="chat-input" autocomplete="off" name="question">
+                        <button id="send-btn" onclick="sendMessage()" title="Send">
                             <span data-icon="send"></span>
                         </button>
                     </div>
                 </div>
                 <div class="cp-links">
-                    <a href="/terms.html">Условия</a><a href="/privacy.html">Конфиденциальность</a>
-                    <a href="/refunds.html">Оплата и возвраты</a><a href="/cookies.html">Cookies</a>
-                    <button type="button" data-preferences>Настройки данных</button>
+                    <a href="/terms-en.html">Terms</a><a href="/privacy-en.html">Privacy</a>
+                    <a href="/refunds-en.html">Payments and refunds</a><a href="/cookies-en.html">Cookies</a>
+                    <button type="button" data-preferences>Data settings</button>
                 </div>
             </aside>
         </div>
     </div>
 
     <dialog id="plans" aria-labelledby="plans-heading">
-        <form method="dialog"><button aria-label="Закрыть тарифы">×</button></form>
-        <h2 id="plans-heading">Тарифы</h2>
-        <p>Разовая оплата без подписки. Один анализ охватывает один адрес в радиусе до 1,2 км.</p>
+        <form method="dialog"><button aria-label="Close plans">×</button></form>
+        <h2 id="plans-heading">Plans</h2>
+        <p>One-off payment, no subscription. One analysis covers one address within up to 1.2 km.</p>
         <div class="plans-scroll" tabindex="0">
             <table>
-                <thead><tr><th scope="col">Тариф</th><th>Explorer</th><th>Single</th><th>Compare</th><th>Relocation</th></tr></thead>
+                <thead><tr><th scope="col">Plan</th><th data-raw>Explorer</th><th data-raw>Single</th><th data-raw>Compare</th><th data-raw>Relocation</th></tr></thead>
                 <tbody>
-                    <tr><th>Цена</th><td>Бесплатно</td><td>€4,99</td><td><strong>€9,79</strong></td><td>€19,49</td></tr>
-                    <tr><th>Анализов</th><td>Базовые</td><td>1</td><td>3</td><td>7</td></tr>
-                    <tr><th>Цена за анализ</th><td>—</td><td>€4,99</td><td>€3,26</td><td>€2,78</td></tr>
-                    <tr><th>Анализ отзывов</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-                    <tr><th>Сравнение квартир</th><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
-                    <tr><th>Вопросов ИИ</th><td>—</td><td>10</td><td>30</td><td>70</td></tr>
-                    <tr><th>Чат по каждому адресу</th><td>—</td><td>24 часа</td><td>24 часа</td><td>24 часа</td></tr>
+                    <tr><th>Price</th><td>Free</td><td>€4.99</td><td><strong>€9.79</strong></td><td>€19.49</td></tr>
+                    <tr><th>Analyses</th><td>Basic</td><td>1</td><td>3</td><td>7</td></tr>
+                    <tr><th>Price per analysis</th><td>—</td><td>€4.99</td><td>€3.26</td><td>€2.78</td></tr>
+                    <tr><th>Review analysis</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+                    <tr><th>Home comparison</th><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
+                    <tr><th>AI questions</th><td>—</td><td>10</td><td>30</td><td>70</td></tr>
+                    <tr><th>Chat per address</th><td>—</td><td>24 hours</td><td>24 hours</td><td>24 hours</td></tr>
                     <tr><th>PDF</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
                 </tbody>
             </table>
         </div>
-        <p>На каждый адрес даём 10 вопросов. Отсчёт 24 часов начинается, когда готов отчёт по этому адресу. Сводка отзывов зависит от наличия данных.</p>
-        <p id="purchase-note">Перед оплатой войдите в аккаунт. Оплату подтверждаем вручную. Разборы зачисляются на баланс аккаунта.</p>
-        <p class="cp-notice">В отчёте используются ответы ИИ. Сверяйте важные сведения перед арендой. До оплаты ознакомьтесь с <a href="/terms.html" target="_blank" rel="noopener">условиями</a> и <a href="/refunds.html" target="_blank" rel="noopener">правилами возврата</a>.</p>
+        <p>Each address comes with 10 questions. The 24 hours start when the report for that address is ready. The review summary depends on available data.</p>
+        <p id="purchase-note">Sign in before paying. We confirm payments manually. Analyses are added to your account balance.</p>
+        <p class="cp-notice">The report uses AI-generated text. Check important facts before you commit. Before paying, read the <a href="/terms-en.html" target="_blank" rel="noopener">terms</a> and <a href="/refunds-en.html" target="_blank" rel="noopener">refund policy</a>.</p>
         <p id="buyer-status" role="status" hidden></p>
-        <button class="btn-outline" id="buyer-start" hidden>Оформить покупку</button>
+        <button class="btn-outline" id="buyer-start" hidden>Buy</button>
         <button class="btn-primary" id="plan-next"></button>
     </dialog>
     <div id="auth-modal" style="display:none;">
         <div class="modal-bg" onclick="toggleAuth()"></div>
         <div class="modal-box">
             <button class="modal-close" onclick="toggleAuth()">×</button>
-            <h2>Вход</h2>
-            <p class="modal-sub">Войдите для оплаты и доступа к истории анализов. Бесплатный обзор доступен без входа.</p>
+            <h2>Your account</h2>
+            <p class="modal-sub">Sign in to pay and to see your analysis history. The free overview works without an account.</p>
 
             <div class="auth-providers" id="auth-providers">
                 <button class="btn-social" id="auth-telegram" disabled onclick="loginTelegram()">
                     <svg class="social-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#229ED9"/><path fill="white" d="M5 11.6 18.1 6c.7-.3 1.1.1 1 .8l-2 10.7c-.1.8-.6 1-1.3.6l-5-3.6c-.5-.4-.4-.7 0-1.1l5-4.6c.3-.3.1-.5-.3-.2l-6.7 4.3c-.4.3-.9.3-1.4.2l-2.5-.8c-.5-.2-.5-.5.1-.7Z"/></svg>
                     <span class="social-text">Telegram</span>
-                    <span class="social-note" id="auth-telegram-note">Вход через бота</span>
+                    <span class="social-note" id="auth-telegram-note">Sign in via bot</span>
                 </button>
                 <button class="btn-social" id="auth-google" onclick="socialLogin('google')">
                     <svg class="social-mark" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5 5 0 0 1-2.2 3.3v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.07Z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.68l-3.57-2.76c-.98.66-2.23 1.04-3.71 1.04-2.86 0-5.29-1.93-6.16-4.53H2.16v2.84A11 11 0 0 0 12 23Z"/><path fill="#FBBC05" d="M5.84 14.07a6.6 6.6 0 0 1 0-4.14V7.09H2.16a11 11 0 0 0 0 9.82z"/><path fill="#EA4335" d="M12 5.4c1.62 0 3.07.56 4.22 1.65l3.15-3.15A10.58 10.58 0 0 0 12 1a11 11 0 0 0-9.84 6.09l3.68 2.84C6.71 7.33 9.14 5.4 12 5.4Z"/></svg><span class="social-text">Google</span>
@@ -245,7 +253,7 @@
 
 
             <div id="auth-error" role="alert"></div>
-            <p class="cp-notice">Продолжая вход, вы принимаете <a href="/terms.html">условия использования</a>. Узнайте, <a href="/privacy.html">как мы обрабатываем данные</a>. Сохранение истории можно <button data-preferences>настроить отдельно</button>.</p>
+            <p class="cp-notice">By continuing you accept the <a href="/terms-en.html">terms of use</a>. Learn <a href="/privacy-en.html">how we process data</a>. History storage can be <button data-preferences>set separately</button>.</p>
         </div>
     </div>
 
@@ -254,26 +262,46 @@
         <div class="modal-bg"></div>
         <div class="modal-box">
             <button class="modal-close" onclick="closeProfile()">×</button>
-            <h2>Профиль</h2>
+            <h2>Profile</h2>
             <div id="profile-content"></div>
             <div class="cp-links">
-                <button data-preferences>Настройки данных</button>
-                <button id="export-local">Скачать данные из браузера</button>
-                <a href="mailto:support@cityportrait.app?subject=City%20Portrait%20data%20access">Запросить копию данных с сервера</a>
-                <a href="mailto:support@cityportrait.app?subject=City%20Portrait%20account%20deletion">Запросить удаление аккаунта</a>
+                <button data-preferences>Data settings</button>
+                <button id="export-local">Download browser data</button>
+                <button onclick="openSupport('copy')">Request a copy of server data</button>
+                <button onclick="openSupport('delete')">Request account deletion</button>
+                <button onclick="openSupport()">Contact support</button>
             </div>
         </div>
     </div>
+
+    <dialog id="support-dialog" aria-labelledby="support-title">
+        <form method="dialog"><button aria-label="Close">×</button></form>
+        <h2 id="support-title">Support request</h2>
+        <p>We receive your request in Telegram together with your account number. Do not include passwords or card details.</p>
+        <form id="support-form">
+            <label>Topic <select name="kind">
+                <option value="other">Question</option>
+                <option value="copy">Copy of my data</option>
+                <option value="delete">Account deletion</option>
+                <option value="purchase">Buying analyses</option>
+                <option value="withdrawal">Withdrawal or refund</option>
+            </select></label>
+            <label>Where to reply <input name="contact" required maxlength="120" placeholder="@username or email" autocomplete="off"></label>
+            <label>Message <textarea name="text" rows="5" maxlength="1500"></textarea></label>
+            <button class="btn-primary" name="send">Send to Telegram</button>
+            <p id="support-status" role="status"></p>
+        </form>
+    </dialog>
 
     <!-- Confirm Modal -->
     <div id="confirm-modal" style="display:none;">
         <div class="modal-bg"></div>
         <div class="modal-box" style="max-width:340px">
-            <h2>Выйти из аккаунта?</h2>
+            <h2>Sign out of your account?</h2>
             <!-- Отступ сверху и вертикальное расположение кнопок -->
             <div class="modal-actions" style="margin-top:24px;flex-direction:column;gap:10px">
-                <button class="btn-primary" onclick="doSignOut()">Да, выйти</button>
-                <button class="btn-outline" onclick="closeConfirm()">Отмена</button>
+                <button class="btn-primary" onclick="doSignOut()">Yes, sign out</button>
+                <button class="btn-outline" onclick="closeConfirm()">Cancel</button>
             </div>
         </div>
     </div>
@@ -289,12 +317,12 @@
         <div class="modal-bg"></div>
         <div class="report-content" id="report-export-area">
             <div class="report-header">
-                <button class="btn-outline" id="report-close" onclick="closeReport()"><span data-icon="close"></span> Закрыть</button>
-                <label id="pdf-style" hidden>Тема PDF
+                <button class="btn-outline" id="report-close" onclick="closeReport()"><span data-icon="close"></span> Close</button>
+                <label id="pdf-style" hidden>PDF theme
                     <select id="pdf-theme">
-                        <option value="classic">Классическая</option>
-                        <option value="white">Белая</option>
-                        <option value="dark">Тёмная</option>
+                        <option value="classic">Classic</option>
+                        <option value="white">White</option>
+                        <option value="dark">Dark</option>
                     </select>
                 </label>
                 <button class="btn-outline" id="pdf-btn" onclick="exportPDF()"><span data-icon="download"></span> PDF</button>
@@ -315,30 +343,29 @@
         <div class="modal-bg" onclick="toggleHelp()"></div>
         <div class="modal-box" style="max-width:380px;text-align:left;">
             <button class="modal-close" onclick="toggleHelp()">×</button>
-            <h2>Как пользоваться</h2><div class="cp-links">
-                    <a href="/terms.html">Условия</a><a href="/privacy.html">Конфиденциальность</a>
-                    <a href="/refunds.html">Оплата и возвраты</a><a href="/cookies.html">Cookies</a>
-                    <button type="button" data-preferences>Настройки данных</button>
+            <h2>How to use</h2><div class="cp-links">
+                    <a href="/terms-en.html">Terms</a><a href="/privacy-en.html">Privacy</a>
+                    <a href="/refunds-en.html">Payments and refunds</a><a href="/cookies-en.html">Cookies</a>
+                    <button type="button" data-preferences>Data settings</button>
                 </div>
             <p style="text-align:left;line-height:1.6;">
-                <b>1. Выберите дом.</b> Найдите адрес или нажмите на карту и выберите «Дом». Выберите радиус 400 м, 800 м или 1,2 км. Если границы известны, карта покажет районы, кварталы и ЖК в этом круге. Нажмите «Обзор района». После обзора нажимайте на метки, чтобы узнать больше о местах. Для смены дома нажмите «Новый анализ» и выберите точку.<br><br>
-                <b>2. Отметьте работу.</b> Найдите вторую точку и нажмите «Работа». Расстояние измеряется по прямой. Реальный маршрут может быть длиннее.<br><br>
-                <b>3. Сравните варианты.</b> После разбора нажмите «Сравнить». Compare позволяет сопоставить три квартиры, Relocation — семь.<br><br>
-                <b>Перед просмотром.</b> В разделе «Разбор района» можно дополнить отчёт рейтингами и сводкой отзывов о местах поблизости. Для этого войдите в аккаунт и приобретите разбор.
+                <b>1. Choose a home.</b> Find an address or tap a building on the map. You first see the businesses inside it. Then choose a radius of 400, 800 or 1200 m. Where boundaries are known, the map shows districts, neighbourhoods and housing estates within the circle. Press “Area overview”. Then tap the markers to learn more about each place. To change the home, press “New analysis” and pick another point.<br><br>
+                <b>2. Compare options.</b> After the analysis press “Compare”. The Compare plan covers three homes, Relocation covers seven.<br><br>
+                <b>Before the viewing.</b> The full analysis adds ratings and a review summary for nearby places. Sign in and buy an analysis to use it.
             </p>
         </div>
     </div>
 
     <!-- Mobile chat handle -->
-    <div id="mobile-handle" title="Обзор района" role="button" tabindex="0">Район
+    <div id="mobile-handle" title="Area overview" role="button" tabindex="0">Area
     </div>
 
     <!-- Mobile chat overlay -->
     <div id="mobile-overlay">
         <div id="mobile-content">
             <div id="mobile-header">
-                <span>Вопросы о районе</span>
-                <button id="mobile-close">← Назад к карте</button>
+                <span>Questions about the area</span>
+                <button id="mobile-close">← Back to map</button>
             </div>
             <div id="mobile-body" style="flex:1;overflow-y:auto;padding:0;display:flex;flex-direction:column;"></div>
         </div>
@@ -351,27 +378,28 @@
     const SUPABASE_KEY = "sb_publishable_yj38_Ym2C8_Sm-MN-icfSw_URGS-h-J";
 </script>
 <aside id="cp-consent" hidden aria-labelledby="cp-heading">
-    <strong id="cp-heading">Данные в этом браузере</strong>
-    <p>Для входа и защиты сервиса нужны cookies и локальное хранилище. С вашего разрешения запомним тему, положение карты, последние адреса и анализы. <a target="_blank" rel="noopener" href="/cookies.html">Подробнее</a></p>
-    <div><button data-choice="no">Только необходимые</button><button data-choice="yes">Принять все</button></div>
-    <button data-preferences>Настроить</button>
+    <strong id="cp-heading">Data in this browser</strong>
+    <p>Sign-in and security need cookies and local storage. With your permission we also remember the theme, map position, recent addresses and analyses. <a target="_blank" rel="noopener" href="/cookies-en.html">Learn more</a></p>
+    <div><button data-choice="no">Necessary only</button><button data-choice="yes">Accept all</button></div>
+    <button data-preferences>Customise</button>
 </aside>
 <dialog id="cp-options" aria-labelledby="cp-options-title">
-    <form method="dialog"><button aria-label="Закрыть настройки">×</button></form>
-    <h2 id="cp-options-title">Настройки данных</h2>
-    <p>Выбор действует в этом браузере. Вход, безопасность и запоминание выбора работают всегда.</p>
-    <label><input id="cp-theme" type="checkbox">Запоминать тему, центр и масштаб карты</label>
-    <label><input id="cp-history" type="checkbox">Хранить историю поиска и анализов</label>
-    <p>Шесть недавних мест видны всем пользователям этого браузера. До 20 анализов хранятся отдельно для каждого аккаунта. При отключении истории прежние записи скрываются. Их можно удалить отдельно.</p>
-    <button id="cp-clear">Удалить недавние места и мои анализы из браузера</button>
+    <form method="dialog"><button aria-label="Close settings">×</button></form>
+    <h2 id="cp-options-title">Data settings</h2>
+    <p>Your choice applies to this browser. Sign-in, security and remembering this choice always work.</p>
+    <label><input id="cp-theme" type="checkbox">Remember the theme, map centre and zoom</label>
+    <label><input id="cp-history" type="checkbox">Keep search and analysis history</label>
+    <p>Six recent places are visible to everyone using this browser. Up to 20 analyses are kept per account. Turning history off hides earlier entries. You can delete them separately.</p>
+    <button id="cp-clear">Delete recent places and my analyses from this browser</button>
     <p role="status" id="cp-status"></p>
-    <button id="cp-save">Сохранить выбор</button>
-    <a target="_blank" href="/cookies.html" rel="noopener">О cookies</a>
+    <button id="cp-save">Save choice</button>
+    <a target="_blank" href="/cookies-en.html" rel="noopener">About cookies</a>
 </dialog>
-<script src="/js/preferences.js?v=61"></script>
-<script src="/js/app.js?v=61"></script>
-<script src="/js/rent.js?v=61"></script>
-<script src="/js/search.js?v=61"></script>
+<script src="/js/i18n.js?v=62"></script>
+<script src="/js/preferences.js?v=62"></script>
+<script src="/js/app.js?v=62"></script>
+<script src="/js/rent.js?v=62"></script>
+<script src="/js/search.js?v=62"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

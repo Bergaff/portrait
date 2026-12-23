@@ -96,7 +96,7 @@ async function photonLabels(lat:number,lon:number):Promise<Feature[]> {
 }
 
 export async function nearbyNames(env:Env,lat:number,lon:number) {
-  const key='vicinity:v2:'+lat.toFixed(5)+','+lon.toFixed(5)
+  const key='vicinity:v3:'+lat.toFixed(5)+','+lon.toFixed(5)
   try {
     const cached=await env.PORTRAIT_KV?.get(key)
     if(cached) return cached
@@ -118,7 +118,7 @@ export async function nearbyNames(env:Env,lat:number,lon:number) {
     }
     const groups=new Map<string,Map<string,number>>()
     for(const f of elements) {
-      const t=f.tags||{}, name=(t['name:ru']||t.name||'').replace(/[\r\n*#]/g,' ').slice(0,90).trim()
+      const t=f.tags||{}, name=(t.name||t['name:en']||t['name:ru']||'').replace(/[\r\n*#]/g,' ').slice(0,90).trim()
       const p=f.center||f
       if(!name || typeof p.lat!=='number'||typeof p.lon!=='number') continue
       const meters=Math.round(111320*Math.hypot(p.lat-lat,(p.lon-lon)*Math.cos(lat*Math.PI/180)))

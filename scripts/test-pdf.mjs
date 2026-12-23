@@ -67,6 +67,8 @@ window.HTMLCanvasElement.prototype.getContext = () => context2d
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 0), Buffer.from([0xff, 0xd9])])
 window.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/jpeg;base64,' + JPEG.toString('base64')
 
+window.localStorage.setItem('cp_lang','ru')
+window.eval(fs.readFileSync('frontend/js/i18n.js','utf8')+'\n;Object.assign(window,{LANG,tr,trText,uiLocale})')
 window.eval(fs.readFileSync('frontend/js/preferences.js','utf8'))
 window.eval(app + '\n;window.__t = { pagesToPdf, buildReportPages, inspectPage, stateRef: () => state };')
 await new Promise((r) => setTimeout(r, 200))

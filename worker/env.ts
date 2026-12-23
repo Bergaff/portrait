@@ -2,6 +2,8 @@
  * Типы окружения воркера (bindings, vars, secrets).
  * Секреты задаются через `wrangler secret put ...` — в репозитории их нет.
  */
+export type Lang = 'en' | 'ru' | 'de'
+
 export interface Env {
   LEDGER?: import("./budget").Ledger
   PUBLIC_AI?: string
@@ -21,6 +23,8 @@ export interface Env {
   ALLOWED_ORIGINS: string
   /** Имя бота без @: нужно виджету входа Telegram */
   ADMIN_TELEGRAM_ID?: string
+  /** Язык интерфейса текущего запроса. Проставляет handleApi, в Cloudflare не задаётся. */
+  UI_LANG?: Lang
   TELEGRAM_BOT_NAME?: string
   SNAPSHOT_TTL_DAYS: string
   SNAPSHOT_STORE_NAMES: string

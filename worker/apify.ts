@@ -31,7 +31,7 @@ export const CATEGORY_QUERIES: Record<string, string[]> = {
 }
 
 export function apifyConfigured(env: Env): boolean {
-  return Boolean(env.APIFY_TOKEN && actorId(env) === DEFAULT_ACTOR)
+  return Boolean(apifyToken(env) && actorId(env) === DEFAULT_ACTOR)
 }
 
 function actorId(env: Env): string {
@@ -85,11 +85,16 @@ function incomplete(status:string){
   }
 }
 
+function apifyToken(env:Env):string {
+  return env.APIFY_TOKEN?.trim().replace(/^Bearer\s+/i,'') || ''
+}
+
 async function apifyFetch(env: Env, path: string, init: RequestInit = {}): Promise<Response> {
   const url = `https://api.apify.com/v2${path}`
   return fetch(url, {
-    ...init,redirect:"error",
-    headers: { authorization: `Bearer ${env.APIFY_TOKEN}`, accept: 'application/json', ...(init.headers as Record<string, string> | undefined) },
+    // Workers reject the redirect mode "error" with a TypeError before any request is sent.
+    ...init,redirect:"manual",
+    headers: { authorization: `Bearer ${apifyToken(env)}`, accept: 'application/json', ...(init.headers as Record<string, string> | undefined) },
     signal: AbortSignal.timeout(20_000),
   })
 }
@@ -118,7 +123,7 @@ async function startRun(
     searchStringsArray:queries,
     customGeolocation:{type:'Polygon',coordinates:[[[w,s],[e,s],[e,n],[w,n],[w,s]]]},
     maxCrawledPlacesPerSearch:Math.max(1,Math.floor(limit.places/queries.length)),
-    language:'ru', maxReviews:reviews ? 3 : 0, scrapeReviewsPersonalData:false,
+    language:env.UI_LANG || 'en', maxReviews:reviews ? 3 : 0, scrapeReviewsPersonalData:false,
     maxImages:0, scrapeContacts:false
   }
 
@@ -313,7 +318,7 @@ export async function fetchApifyPlaces(
   const radius=shape.kind==='circle'?shape.radius:Math.max(bbox.north-bbox.south,
     (bbox.east-bbox.west)*Math.cos((bbox.north+bbox.south)*Math.PI/360))*55660
   const limit=policy(env,radius)
-  const key = `google-counts-v3:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
+  const key = `google-counts-v4:${env.UI_LANG || 'en'}:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
 
   // Кеш на 15 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
   if (!opts.refresh && !opts.resume) {
