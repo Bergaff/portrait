@@ -2246,3 +2246,7 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 /* How the metric list works: people missed this line. */
 #scores-panel .metric-hint { margin:8px 0 14px; padding:10px 12px; border-left:3px solid var(--primary); background:color-mix(in oklab, var(--primary) 12%, transparent); font-size:14px; line-height:21px; text-align:left }
 .metric-hint b { color:var(--primary); font-weight:600 }
+
+/* Paid analysis: keep the hint clear of the grid and drop the empty space under it. */
+#analyze-modal-content .opt-hint { margin:14px 0 0; line-height:1.5; }
+#analyze-modal-content .opt-section { padding-bottom:14px; }

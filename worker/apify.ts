@@ -1,5 +1,5 @@
 import {APIFY_CENTS} from './budget'
-import {type AreaShape,shapeBBox} from './area'
+import {type AreaShape,distanceMeters,pointInShape,shapeBBox} from './area'
 import { countTopics } from './rental-report'
 // Google Maps Scraper via Apify. Public previews never call this module.
 import type { Env } from './env'
@@ -11,6 +11,9 @@ const RUN_TTL_SEC = 900 // результат запуска живёт 15 ми�
 
 // The actor bills per place, detail page and review; run time is included in the price.
 // Time limits can therefore be generous, while places and cents bound the cost.
+// Every 4096 MB is one CPU core and the default. Compute is not billed for this actor.
+const FAST_MEMORY_MB=8192
+
 const tiers=[
   {radius:400,places:50,cents:50,seconds:150},
   {radius:800,places:72,cents:60,seconds:240},
@@ -142,11 +145,14 @@ async function startRun(
     maxImages:0, scrapeContacts:false
   }
 
-  const r = await apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=${limit.cents/100}&timeout=${limit.seconds}&restartOnError=false`, {
+  const launch=(memory='')=>apifyFetch(env, `/acts/${actorId(env)}/runs?maxTotalChargeUsd=${limit.cents/100}&timeout=${limit.seconds}&restartOnError=false${memory}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(input),
   })
+  let r = await launch(`&memory=${FAST_MEMORY_MB}`)
+  // Apify refused the request, so no run exists. The account may lack memory for a faster run.
+  if (r.status===400 || r.status===402) r = await launch()
   if (!r.ok) throw httpFailure('запуск',r.status)
   const payload = (await r.json()) as { data?: ApifyRun }
   const run = payload.data
@@ -323,6 +329,42 @@ export type ApifyResult = {
 
 type CachedApify = { at: number; result: ApifyResult }
 
+/* Completed samples are shared between accounts. They hold places and topic counts, not review text. */
+const SAMPLE_DAYS=7
+const SAMPLE_SHIFT=0.12 // centre shift plus radius change, as a share of the radius; about 90% overlap
+type Circle=Extract<AreaShape,{kind:'circle'}>
+type SharedSample={area:Circle;result:ApifyResult}
+const sampleKey=(kind:string,y:number,x:number)=>`gm:v1:${kind}:${y}:${x}`
+const cell=(v:number)=>Math.floor(v*100)
+async function readSamples(env:Env,key:string):Promise<SharedSample[]> {
+  try {
+    const rows=JSON.parse(await env.PORTRAIT_KV.get(key)||'[]') as SharedSample[]
+    return rows.filter(s=>s.result.asOf>Date.now()-SAMPLE_DAYS*86400_000)
+  } catch {return []}
+}
+async function findSample(env:Env,area:Circle,kind:string):Promise<ApifyResult|null> {
+  const reach=area.radius*SAMPLE_SHIFT, dy=reach/111320, dx=dy/Math.max(0.2,Math.cos(area.lat*Math.PI/180))
+  const keys=new Set<string>()
+  for(let y=cell(area.lat-dy);y<=cell(area.lat+dy);y++)
+    for(let x=cell(area.lon-dx);x<=cell(area.lon+dx);x++) keys.add(sampleKey(kind,y,x))
+  const rows=(await Promise.all([...keys].map(k=>readSamples(env,k)))).flat().sort((a,b)=>b.result.asOf-a.result.asOf)
+  const hit=rows.find(s=>{
+    if(distanceMeters(area.lat,area.lon,s.area.lat,s.area.lon)+Math.abs(area.radius-s.area.radius)>reach) return false
+    const inside=(shape:Circle)=>s.result.places.filter(p=>pointInShape(shape,p.lat,p.lon)).length
+    const now=inside(area)
+    return now>0 && now>=inside(s.area)*0.8
+  })
+  if(!hit) return null
+  // "Open now" was true at collection time only.
+  const fresh=Date.now()-hit.result.asOf<RUN_TTL_SEC*1000
+  return {...hit.result,cached:true,places:fresh?hit.result.places:hit.result.places.map(p=>({...p,open_now:null}))}
+}
+async function keepSample(env:Env,area:Circle,kind:string,result:ApifyResult) {
+  const key=sampleKey(kind,cell(area.lat),cell(area.lon))
+  const rows=await readSamples(env,key)
+  await env.PORTRAIT_KV.put(key,JSON.stringify([{area,result},...rows].slice(0,6)),{expirationTtl:SAMPLE_DAYS*86400})
+}
+
 export async function fetchApifyPlaces(
   env: Env,
   shape: AreaShape,
@@ -334,6 +376,8 @@ export async function fetchApifyPlaces(
     (bbox.east-bbox.west)*Math.cos((bbox.north+bbox.south)*Math.PI/360))*55660
   const limit=policy(env,radius)
   const key = `google-counts-v5:${env.UI_LANG || 'en'}:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
+
+  const kind=[env.UI_LANG||'en',limit.radius,+!!opts.reviews,limit.places,runKey({south:0,west:0,north:0,east:0},categories)].join(':')
 
   // Кеш на 15 минут экономит запуски, но кнопка «Обновить» обязана его обходить.
   if (!opts.refresh && !opts.resume) {
@@ -348,6 +392,8 @@ export async function fetchApifyPlaces(
         /* ignore */
       }
     }
+    const shared=shape.kind==='circle' ? await findSample(env,shape,kind).catch(()=>null) : null
+    if(shared) return shared
   }
 
   const started = Date.now()
@@ -400,6 +446,7 @@ export async function fetchApifyPlaces(
   if(!partial && places.length) await env.PORTRAIT_KV.put(key, JSON.stringify({ at: Date.now(), result }), {
     expirationTtl: RUN_TTL_SEC,
   }).catch(() => {})
+  if(!partial && places.length && shape.kind==='circle') await keepSample(env,shape,kind,result).catch(()=>{})
 
   return result
 }

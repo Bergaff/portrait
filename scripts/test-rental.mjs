@@ -330,8 +330,11 @@ for(const list of ['778890,778899','778899; 778890','778890 778899','778890\n778
 env.ADMIN_TELEGRAM_ID='7788990,telegram_778899,0778899'
 assert.equal((await me()).can_test_reports,false)
 env.ADMIN_TELEGRAM_ID='778890,778899'
-const testRun=(radius,site=origin)=>tgCall('scrape/start',{method:'POST',headers:{origin:site,cookie,'content-type':'application/json'},
- body:JSON.stringify({...area,test:true,circle:{...area.circle,radius}})})
+// Neighbouring radii share a sample; most checks below need a real start.
+const dropSamples=()=>{for(const k of [...store.keys()]) if(k.startsWith('gm:')) store.delete(k)}
+const testRun=(radius,site=origin)=>(dropSamples(),nearRun(radius,site))
+const nearRun=(radius,site=origin,shift=0,categories)=>tgCall('scrape/start',{method:'POST',headers:{origin:site,cookie,'content-type':'application/json'},
+ body:JSON.stringify({...area,test:true,categories,circle:{...area.circle,lat:area.circle.lat+shift,radius}})})
 assert.equal((await testRun(810,'https://other.invalid')).status,403)
 env.ADMIN_TELEGRAM_ID='778890'
 assert.equal((await testRun(810)).status,403)
@@ -536,6 +539,48 @@ db.exec("UPDATE orders SET actor_usd=1.05 WHERE run IN (SELECT run FROM apify_ho
 assert.equal((await testRun(399)).status,429)
 assert.equal(attempts.length,3)
 console.log('Radius caps, lost-response holds, daily budget race and overrun stop OK')
+// A finished sample serves close addresses for a week without starting an actor.
+db.exec("UPDATE orders SET started=datetime('now','-2 days'),actor_usd=NULL WHERE started IS NOT NULL; UPDATE apify_holds SET day=date('now','-2 days')")
+for(const k of [...store.keys()]) if(/^(google-counts|gm:|rl:)/.test(k)) store.delete(k)
+assert.equal((await admin({...config,daily:100,apifyCents:null})).status,200)
+const launches=[]
+global.fetch=async (target,init)=>{
+  const url=String(target)
+  if(url.includes('/acts/')){
+    launches.push(new URL(url).searchParams.get('memory'))
+    // An account without spare memory gets the standard run instead of an error.
+    if(launches.length===1) return Response.json({error:{type:'actor-memory-limit-exceeded'}},{status:402})
+    return Response.json({data:{id:'near',defaultDatasetId:'near',status:'SUCCEEDED',usageTotalUsd:0.4}})
+  }
+  if(url.includes('/datasets/near/items')) return Response.json([52.2,52.201,52.203].map((lat,i)=>({
+    location:{lat,lng:21},title:'Near '+i,categoryName:'Cafe',placeId:'near'+i,totalScore:4.5,openNow:true,reviews:[{text:'Secret words, шум'}]})))
+  return beforePartial(target,init)
+}
+const live=await (await nearRun(1000)).json()
+assert.equal(live.from_cache,false)
+assert.deepEqual(launches,['8192',null])
+const samples=[...store].filter(([k])=>k.startsWith('gm:'))
+assert.equal(samples.length,1)
+assert.doesNotMatch(samples[0][1],/Secret|778899/)
+Date.now=()=>now()+3*86400e3
+const aged=await (await nearRun(990,origin,0.0005)).json() // about 56 m north
+Date.now=now
+assert.equal(aged.from_cache,true)
+assert.equal(aged.data.length,3)
+assert(aged.data.every(p=>p.open_now===null))
+assert.match(aged.report,/Рейтинги и отзывы собраны \d{4}-\d\d-\d\d\./)
+assert.doesNotMatch(live.report,/Рейтинги и отзывы собраны/)
+assert.equal(launches.length,2)
+assert.equal((await recentRows())[0].actor_usd,0)
+assert.equal((await nearRun(1000,origin,0.0015)).status,200) // 167 m away: a new run
+assert.equal(launches.length,3)
+assert.equal((await nearRun(1000,origin,0.0002,['Еда'])).status,200) // other categories: a new run
+assert.equal(launches.length,4)
+Date.now=()=>now()+8*86400e3
+await nearRun(1001)
+Date.now=now
+assert.equal(launches.length,5)
+console.log('Neighbouring reports reuse a week-old sample; memory fallback OK')
 assert.equal((await health()).d1_schema,true)
 db.exec('ALTER TABLE orders RENAME COLUMN questions TO unavailable')
 assert.equal((await health()).d1_schema,false)

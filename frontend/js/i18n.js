@@ -690,6 +690,7 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Назначьте просмотр на время, когда вы обычно возвращаетесь с работы. | Book the viewing for the time you usually come home. | Vereinbaren Sie die Besichtigung zu der Zeit, zu der Sie gewöhnlich nach Hause kommen.
 По пути от остановки посмотрите, хорошо ли освещены переходы и двор. | On the way from the stop, check whether the crossings and courtyard are well lit. | Achten Sie auf dem Weg von der Haltestelle darauf, ob Übergänge und Hof gut beleuchtet sind.
 В спальне откройте окно на минуту, а затем закройте. Так вы услышите, насколько окна приглушают уличный шум. | Open the bedroom window for a minute, then close it. You will hear how well it blocks street noise. | Öffnen Sie das Schlafzimmerfenster eine Minute lang und schließen Sie es wieder. So hören Sie, wie gut es Straßenlärm dämpft.
+Рейтинги и отзывы собраны {}. | Ratings and reviews were collected on {}. | Bewertungen und Rezensionen wurden am {} erfasst.
 Неполная выборка. | Incomplete sample. | Unvollständige Stichprobe.
 Сбор не завершился. Показаны только полученные места в выбранном радиусе. | Collection did not finish. Only the places received within the selected radius are shown. | Die Abfrage wurde nicht abgeschlossen. Es werden nur die erhaltenen Orte im gewählten Radius angezeigt.
 Заведения в самом доме | Businesses inside the building | Betriebe im Haus selbst

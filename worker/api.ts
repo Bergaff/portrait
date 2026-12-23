@@ -568,6 +568,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     await env.LEDGER.prepare("UPDATE orders SET tokens_in=?, tokens_out=? WHERE digest=?")
       .bind(ai.input,ai.output,ticket.key).run()
     const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
+    const dated=res.cached && Date.now()-res.asOf>3600_000?'Рейтинги и отзывы собраны '+new Date(res.asOf).toISOString().slice(0,10)+'.\n\n':''
     const found=await house
     const inHouse=new Set<string>()
     if(found?.building) {
@@ -576,7 +577,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       inHouse.delete('')
     }
     const houseSection=inHouse.size?'## Заведения в самом доме\n'+[...inHouse].slice(0,40).map(name=>'- '+name).join('\n')+'\n\n':''
-    const report = tidy(warning + houseSection + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) +
+    const report = tidy(warning + dated + houseSection + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) +
       '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30)))
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
@@ -592,7 +593,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ticket.key).run()
     await recordReport(env.LEDGER,runId,res.incompleteReason||'',aiCode)
     await countLang(env,'report',env.UI_LANG||'en')
-    if(!res.partial) await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
+    if(!res.partial && !res.cached) await saveSample(env,area,places,res.asOf).catch(()=>console.warn('Optional venue cache unavailable'))
     return json(payload)
   } catch (error) {
     const reason=diagnostic || (error instanceof ApifyFailure ? error.message :
