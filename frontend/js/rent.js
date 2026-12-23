@@ -33,6 +33,7 @@ function resetAnalysis() {
         freshness:null,gaps:[],apify:null,dataSource:"",scrapeEnriched:false,
         lastCategories:null,categories:{},activeFilter:null,markersLayer:null,heatLayer:null,scrapedMarkersLayer:null});
     for (const id of ["scores-panel","report-btn","quick-questions"]) rentEl(id).style.display="none";
+    showTeaser(null);
     for (const id of ["rent-list","chat-messages","report-text"]) rentEl(id).replaceChildren();
     rentEl("new-analysis").hidden = true;
     rentEl("search-input").value = rentEl("chat-input").value = "";
@@ -104,6 +105,7 @@ function selectRental(lat,lon,name,quiet=false) {
     drawComparison();
     map.fitBounds(b,{padding:[22,22]});
     rentEl("rent-title").textContent = name.split(",").slice(0,2).join(",");
+    showTeaser(null);
     rentEl("rent-list").replaceChildren();
     rentEl("rent-controls").hidden = false;
     rentEl("rent-save").hidden = true;
@@ -123,22 +125,25 @@ function previewUnavailable(message) {
     rentEl("rent-note").replaceChildren(message + " ", retry);
 }
 
+const FAR = 99999;
 function showRental(places,data) {
     if (!rental || rental.bbox !== state.bbox) return;
-    const rows = {};
-    let nightlife = Infinity;
+    const rows = {}, near = {};
+    let nightlife = Infinity, bars = 0;
     rentEl("rent-list").replaceChildren();
     for (const [label,tags] of Object.entries(needs)) {
         const distances = places.filter(p=>p.status!=="CLOSED_PERMANENTLY" && p.types?.some(t=>tags.includes(t)))
             .map(p=>Math.round(rental.center.distanceTo([p.lat,p.lon])));
         const nearest = Math.min(...distances);
-        if (tags.includes("bar")) nightlife = nearest;
+        // Nothing found means "further than the radius", but only if the wider map answered.
+        near[label] = distances.length ? nearest : data.infrastructure && !data.infrastructure.length ? undefined : FAR;
+        if (tags.includes("bar")) { nightlife = nearest; bars = distances.filter(m=>m<=300).length; }
         rows[label] = distances.length ? distances.length+" · "+nearest+" м" : "—";
         const line = document.createElement("div");
         line.append(label, Object.assign(document.createElement("b"),{textContent:rows[label]}));
         rentEl("rent-list").append(line);
     }
-    rentEl("rent-note").textContent = (nightlife < 250 ?
+    rentEl("rent-note").textContent = (nightlife < 250 && !data.teaser ?
         "Рядом есть ночные заведения. Проверьте шум вечером и уточните, куда выходят окна. " : "") +
         (data.demo ? "Демонстрационные данные. " : "") +
         "В каждой строке — число мест и расстояние по прямой до ближайшего. Прочерк означает, что данных нет.";
@@ -152,6 +157,8 @@ function showRental(places,data) {
         rentEl("rent-note").prepend(name, document.createElement("br"));
     }
     rental.rows = rows;
+    rental.facts = places.length ? {near,bars} : null;
+    showTeaser(currentPaidRun() ? null : data.teaser);
     rental.nearby = places.filter(p=>p.status!=="CLOSED_PERMANENTLY" && Number.isFinite(p.lat) && Number.isFinite(p.lon))
         .map(p=>({...p,meters:Math.round(rental.center.distanceTo([p.lat,p.lon]))}))
         .filter(p=>p.meters<=rental.radius).sort((a,b)=>a.meters-b.meters);
@@ -164,36 +171,149 @@ function showRental(places,data) {
     if (testerOverview() && !currentPaidRun()) rentEl("rent-note").append(" Можно сравнить до семи адресов.");
 }
 
+/** One real finding is open, the rest is only counted. */
+function showTeaser(data) {
+    const box=rentEl("rent-teaser");
+    box.replaceChildren();
+    box.hidden=!data;
+    if (!data) return;
+    const line=(tag,text)=>box.appendChild(Object.assign(document.createElement(tag),{textContent:text}));
+    line("b",data.risk ? "На что обратить внимание" : "Плюсы");
+    line("p",data.open);
+    if (data.more>0) line("p","Ещё выводов об этом адресе в разборе: "+data.more+".").className="teaser-more";
+    const sample=line("button","Пример отчёта");
+    sample.className="plans-link";
+    sample.onclick=openSample;
+}
+
 function comparisonLimit() {
     if(testerOverview()) return 7;
     return currentPaidRun() && state.paidReport.capacity > 1 ? state.paidReport.capacity : 0;
 }
 
-rentEl("rent-save").onclick = () => {
-    if (!rental?.rows || !comparisonLimit() || comparisons.includes(rental)) return;
-    if (comparisons.length >= comparisonLimit()) {
+function addToComparison() {
+    if (!rental?.rows || !comparisonLimit()) return;
+    if(comparisons.length && comparisons[0].owner!==currentUser.id) comparisons.length=0;
+    // A new analysis of a saved address replaces the old numbers.
+    const same = comparisons.findIndex(p=>p.lat===rental.lat && p.lon===rental.lon);
+    if (same<0 && comparisons.length >= comparisonLimit()) {
         addBotMessage("Уберите один адрес из сравнения, чтобы добавить новый.");
         return;
     }
-    if(comparisons.length && comparisons[0].owner!==currentUser.id) comparisons.length=0;
     rental.owner = currentUser.id;
-    comparisons.push(rental);
+    if (same<0) comparisons.push(rental); else comparisons[same]=rental;
     rentEl("rent-save").textContent="Добавлено";
     rentEl("rent-save").disabled=true;
     drawComparison();
-};
+}
+rentEl("rent-save").onclick = addToComparison;
+
+// ---------- Which address is better ----------
+// A lead smaller than the gap is noise: such a line says the addresses are about equal.
+const criteria = [
+    {name:"Меньше баров рядом",value:p=>p.facts?.bars,gap:1,unit:v=>v+" в пределах 300 м"},
+    {name:"Ближе остановка",value:p=>p.facts?.near["Транспорт"],gap:50},
+    {name:"Ближе продукты",value:p=>p.facts?.near["Продукты"],gap:50},
+    {name:"Ближе парк",value:p=>p.facts?.near["Парки"],gap:100},
+    {name:"Ближе школа или сад",value:p=>p.facts?.near["Школы и сады"],gap:100},
+    {name:"Выше рейтинг мест",value:p=>Number(p.rows["Рейтинг мест"])||undefined,gap:.2,high:true,unit:v=>"★ "+v},
+    {name:"Меньше заведений в доме",value:p=>houseCount(p) ?? undefined,gap:1,unit:v=>String(v)}
+];
+const ignored = new Set();
+const shortName = p => p.name.split(",").slice(0,2).join(",").trim();
+const houseCount = p => p.house ? (p.house.building ? houseVenues(p).length : null) : p.houseCount ?? null;
+function compareAddresses(list) {
+    const lines=[], wins=new Map(list.map(p=>[p,0]));
+    let judged=0;
+    for (const c of criteria) {
+        if (ignored.has(c.name)) continue;
+        const values=list.map(c.value);
+        // Unknown is not zero: without data for every address there is no winner.
+        if (values.some(v=>v===undefined)) { lines.push({name:c.name,text:"не хватает данных"}); continue; }
+        const order=list.map((p,i)=>({p,v:values[i]})).sort((a,b)=>c.high ? b.v-a.v : a.v-b.v);
+        const [first,second]=order;
+        // Nothing within 400 m does not prove that the other home's 600 m is closer.
+        if (order.some(o=>o.v===FAR && o.p.radius<first.v && first.v!==FAR)) { lines.push({name:c.name,text:"не хватает данных"}); continue; }
+        if (first.v===second.v || Math.abs(first.v-second.v)<c.gap-1e-9) { lines.push({name:c.name,text:"почти одинаково"}); continue; }
+        judged++;
+        wins.set(first.p,wins.get(first.p)+1);
+        lines.push({name:c.name,winner:shortName(first.p),text:c.unit ? c.unit(first.v) : first.v+" м"});
+    }
+    const best=Math.max(0,...wins.values());
+    return {lines,judged,best,leaders:best ? list.filter(p=>wins.get(p)===best) : []};
+}
+function verdict(result) {
+    if (!result.leaders.length) return ["По этим критериям адреса почти одинаковы."];
+    if (result.leaders.length>1) return ["Явного лидера нет.",result.leaders.map(shortName).join(" / ")];
+    return ["По вашим критериям лучше",shortName(result.leaders[0]),"Впереди по "+result.best+" из "+result.judged+" критериев, где есть разница."];
+}
+
 function drawComparison() {
     const box = rentEl("rent-compare");
     box.replaceChildren();
     if (!comparisons.length || comparisons[0].owner !== currentUser?.id) return;
+    saveComparisons();
+    const add = (parent,tag,text,raw) => {
+        const el=document.createElement(tag);
+        if (raw) el.dataset.raw="";
+        el.textContent=text;
+        parent.append(el);
+        return el;
+    };
+    const top = add(box,"section","");
+    top.className="compare-verdict";
+    add(top,"h3","Сравнение адресов");
+    if (comparisons.length<2) add(top,"p","Добавьте ещё один адрес, чтобы увидеть, какой лучше.");
+    else {
+        const chips=add(top,"fieldset","");
+        add(chips,"legend","Что для вас важно?");
+        for (const c of criteria) {
+            const label=document.createElement("label"),input=document.createElement("input");
+            input.type="checkbox";
+            input.checked=!ignored.has(c.name);
+            input.onchange=()=>{
+                input.checked ? ignored.delete(c.name) : ignored.add(c.name);
+                drawComparison();
+                box.querySelectorAll("input")[criteria.indexOf(c)]?.focus();
+            };
+            label.append(input);
+            add(label,"span",c.name);
+            chips.append(label);
+        }
+        const result=compareAddresses(comparisons), [title,who,why]=verdict(result);
+        const answer=add(top,"div","");
+        answer.className="compare-answer";
+        answer.setAttribute("role","status");
+        add(answer,"span",title);
+        if (who) add(answer,"b",who,true);
+        if (why) add(answer,"small",why);
+        const list=add(top,"ul","");
+        for (const line of result.lines) {
+            const li=add(list,"li","");
+            add(li,"span",line.name);
+            const value=add(li,"span","");
+            if (line.winner) { add(value,"b",line.winner,true); value.append(" · "); }
+            value.append(line.text);
+        }
+        const pdf=add(top,"button","Скачать сравнение");
+        pdf.className="btn-primary";
+        pdf.onclick=()=>openComparison(result);
+    }
+    const scroll=add(box,"div","");
+    scroll.className="compare-table";
     const table = document.createElement("table");
     const header = table.insertRow();
     header.insertCell().textContent = "Адреса";
     comparisons.forEach((p,i)=>{
         const btn = document.createElement("button");
-        btn.textContent = p.name.split(",").slice(0,2).join(",")+" · "+p.radius+" м ×";
+        btn.textContent = shortName(p)+" · "+p.radius+" м ×";
         btn.title = "Убрать из сравнения";
-        btn.onclick = () => { if(p===rental) {rentEl("rent-save").disabled=false;rentEl("rent-save").textContent="Сравнить";} comparisons.splice(i,1); drawComparison(); };
+        btn.onclick = () => {
+            if(p===rental) {rentEl("rent-save").disabled=false;rentEl("rent-save").textContent="Сравнить";}
+            comparisons.splice(i,1);
+            if (!comparisons.length) saveComparisons();
+            drawComparison();
+        };
         header.insertCell().append(btn);
     });
     for (const key of ["Рейтинг мест","Мест в выборке рейтингов",...Object.keys(needs)]) {
@@ -203,8 +323,30 @@ function drawComparison() {
     }
     const inside = table.insertRow();
     inside.insertCell().textContent = "Заведения в доме";
-    comparisons.forEach(p=>inside.insertCell().textContent=p.house?.building ? String(houseVenues(p).length) : "—");
-    box.append(table);
+    comparisons.forEach(p=>inside.insertCell().textContent=houseCount(p) ?? "—");
+    scroll.append(table);
+}
+
+/* Homes are viewed over days, so a paid comparison survives a reload. It needs the same
+   permission as the analysis history and stays in this browser for 30 days. */
+const comparisonKey = () => "cp_compare_"+currentUser.id;
+function saveComparisons() {
+    if (!currentUser) return;
+    const list = comparisons.map(p=>({lat:p.lat,lon:p.lon,name:p.name,radius:p.radius,rows:p.rows,facts:p.facts,
+        houseCount:houseCount(p),at:p.at ??= Date.now()}));
+    try {
+        if (list.length) window.cpData.setItem(comparisonKey(),JSON.stringify(list));
+        else localStorage.removeItem(comparisonKey());
+    } catch { /* storage is optional */ }
+}
+function loadComparisons() {
+    if (!currentUser || comparisons[0]?.owner===currentUser.id) return;
+    comparisons.length=0;
+    try {
+        for (const p of JSON.parse(window.cpData.getItem(comparisonKey()) || "[]"))
+            if (typeof p?.name==="string" && p.rows && p.at>Date.now()-30*86400000) comparisons.push({...p,owner:currentUser.id});
+    } catch { comparisons.length=0; }
+    drawComparison();
 }
 rentEl("rent-radius").onchange = () => {
     if (paidPending) return setRadius(rental?.radius || 800);

@@ -190,6 +190,7 @@ function updateAuthUI() {
     document.getElementById("user-info").style.display = "flex";
     updateReportAccess();
     updateChatInputState();
+    if (typeof loadComparisons === "function") loadComparisons();
 }
 
 function updateAuthUILoggedOut() {
@@ -2448,6 +2449,16 @@ document.addEventListener("click", (e) => {
 });
 
 // ========== REPORT ==========
+/* A report that is not the current analysis: the sample, a shared link or a comparison.
+   It uses the same window, charts and PDF; the analysis in progress stays untouched. */
+let viewing = null;
+function withView(run) {
+    if (!viewing) return run();
+    const kept = {};
+    for (const key of Object.keys(viewing.state)) kept[key] = state[key];
+    Object.assign(state,viewing.state);
+    try { return run(); } finally { Object.assign(state,kept); }
+}
 function displayReport() {
     document.getElementById("report-modal").style.display = "flex";
     document.getElementById("report-export-area").scrollTop = 0;
@@ -2456,6 +2467,8 @@ function displayReport() {
 }
 
 async function generateReport() {
+    viewing = null;
+    reportMode();
     document.getElementById("pdf-style").hidden = !currentPaidRun();
     document.getElementById("pdf-btn").style.display = currentPaidRun() ? "inline-flex" : "none";
     const snapshot = state.organizations;
@@ -2707,7 +2720,12 @@ function renderChartLegend() {
     }));
 }
 
-function closeReport() { document.getElementById("report-modal").style.display = "none"; }
+function closeReport() {
+    document.getElementById("report-modal").style.display = "none";
+    if (viewing) { viewing = null; reportMode(); }
+    // The link stays in the address bar only while the report is open.
+    if (/^#(sample|report=)/.test(location.hash)) history.replaceState(null,"",location.pathname+location.search);
+}
 
 // ========== PDF ==========
 /*
@@ -2811,14 +2829,15 @@ function buildReportPages(theme="classic",printCharts=null) {
     const title = state.areaName || tr("Анализ района");
     ctx0.fillText(title, M, y + 16);
     y += 34;
-    const home = typeof rental!=="undefined" && rental?.bbox===state.bbox ? rental : null;
+    const home = viewing ? viewing.home : typeof rental!=="undefined" && rental?.bbox===state.bbox ? rental : null;
     if (home?.name && home.name!==title) {
         ctx0.font = `${PDF_FONT.body}px Helvetica, Arial, sans-serif`;
-        const lines = wrapTextLines(ctx0,home.name + " · " + tr("Радиус " + home.radius + " м"),W - M * 2);
+        const lines = wrapTextLines(ctx0,home.name + (home.radius ? " · " + tr("Радиус " + home.radius + " м") : ""),W - M * 2);
         lines.forEach(line=>{ ctx0.fillText(line,M,y); y += 14; });
         y += 4;
     }
 
+    if (viewing?.plain) y += 6; else {
     ctx0.font = `${PDF_FONT.small}px Helvetica, Arial, sans-serif`;
     ctx0.fillStyle = muted;
     const meta = [
@@ -2852,6 +2871,7 @@ function buildReportPages(theme="classic",printCharts=null) {
         y += 16;
     });
     y += 10;
+    }
 
     /* Как читается круг: доли мест */
     if (rows.length) {
@@ -2885,8 +2905,8 @@ function buildReportPages(theme="classic",printCharts=null) {
     ctx.fillStyle = ink;
     ctx.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
     y += 12;
-    ctx.fillText(tr("Разбор"), M, y);
-    y += 16;
+    if (!viewing?.plain) ctx.fillText(tr("Разбор"), M, y);
+    y += viewing?.plain ? 0 : 16;
 
     const paragraphs = String(reportText).split("\n");
     paragraphs.forEach((raw) => {
@@ -3076,19 +3096,19 @@ function inspectPage(canvas) {
 }
 
 async function exportPDF() {
-    if (!currentPaidRun()) return showPlans();
+    if (!viewing && !currentPaidRun()) return showPlans();
     const btn = document.getElementById("pdf-btn");
     if (btn) { btn.disabled = true; btn.innerHTML = "Готовлю файл"; }
     try {
-        if (!state.reportCache) {
+        if (!viewing && !state.reportCache) {
             addBotMessage("Сначала сформируйте отчёт: кнопка «Полный отчёт».");
             return;
         }
         const theme=document.getElementById("pdf-theme").value;
-        const printCharts=renderCharts(theme==="dark" ? "#fff7ee" : "#2b2724");
+        const printCharts=viewing?.plain ? {} : withView(()=>renderCharts(theme==="dark" ? "#fff7ee" : "#2b2724"));
         let pages;
         try {
-            pages=buildReportPages(theme,printCharts);
+            pages=withView(()=>buildReportPages(theme,printCharts));
         } finally {
             for (const chart of Object.values(printCharts||{})) chart.destroy();
         }
@@ -3103,7 +3123,7 @@ async function exportPDF() {
         }
         const bytes = pagesToPdf(pages);
         const blob = new Blob([bytes], { type: "application/pdf" });
-        const name = "city-portrait-" + (state.areaName || "report").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".pdf";
+        const name = "city-portrait-" + (viewing?.file || state.areaName || "report").replace(/[^\p{L}\p{N}]+/gu, "-").toLowerCase() + ".pdf";
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -3450,9 +3470,10 @@ async function runProAnalysis(categories, test=false, reopen=false) {
                     rental.rows["Мест в выборке рейтингов"] = d.data.length;
                     document.getElementById("rent-save").disabled = false;
                     document.getElementById("rent-save").hidden = !(d.capacity > 1);
+                    if (d.capacity > 1) addToComparison();
                 }
                 addBotMessage(state.paidReport.plan + (d.partial ? " · Отчёт готов. За отведённое время удалось проверить часть мест." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
-                    (d.capacity > 1 ? " Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке." : ""));
+                    (rental?.bbox === state.bbox && comparisons.includes(rental) ? " Адрес добавлен в сравнение." : ""));
             }
             if (d.summary) addBotMessage("Выводы по отзывам добавлены в полный отчёт.");
             if (d.data.length) saveToHistory("pro+ai",d.data.length,state.scores?.overall);
@@ -3800,7 +3821,8 @@ document.addEventListener("keydown", function (e) {
     ["auth-modal", "profile-modal", "confirm-modal",
      "analyze-modal", "help-popup", "report-modal"].forEach(function (id) {
         const el = document.getElementById(id);
-        if (el && el.style.display === "flex") el.style.display = "none";
+        if (!el || el.style.display !== "flex") return;
+        if (id === "report-modal") closeReport(); else el.style.display = "none";
     });
 });
 
@@ -3841,10 +3863,10 @@ document.addEventListener("cp-language", () => {
     });
     updateReportAccess();
     updateChatInputState();
-    if (state.reportCache) document.getElementById("report-text").innerHTML = markdownToHtml(trText(state.reportCache));
+    if (viewing) renderView();
+    else if (state.reportCache) document.getElementById("report-text").innerHTML = markdownToHtml(trText(state.reportCache));
     if (document.getElementById("report-modal").style.display === "flex") {
-        renderCharts();
-        renderChartLegend();
+        withView(()=>{ renderCharts(); renderChartLegend(); });
     }
     paintSvgIcons();
 });

@@ -500,7 +500,6 @@ PDF не собрался: {} | The PDF could not be created: {} | Das PDF konnt
 Полный отчёт готов. | The full report is ready. | Der vollständige Bericht ist fertig.
 Скачайте PDF. | Download the PDF. | Laden Sie das PDF herunter.
 На каждый адрес даём 10 вопросов на 24 часа. | Each address comes with 10 questions for 24 hours. | Zu jeder Adresse gehören 10 Fragen für 24 Stunden.
-Нажмите «Сравнить», чтобы сохранить адрес в этой вкладке. | Press “Compare” to keep the address in this tab. | Klicken Sie auf „Vergleichen“, um die Adresse in diesem Tab zu behalten.
 Выводы по отзывам добавлены в полный отчёт. | Review findings have been added to the full report. | Die Erkenntnisse aus den Rezensionen stehen im vollständigen Bericht.
 Не удалось прочитать результат разбора. | Could not read the analysis result. | Das Analyseergebnis konnte nicht gelesen werden.
 Собираю данные | Collecting data | Daten werden gesammelt
@@ -791,6 +790,51 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Попросите счета за отопление и коммунальные услуги за зимний месяц. | Ask for the heating and utility bills for a winter month. | Lassen Sie sich die Heiz- und Nebenkosten für einen Wintermonat zeigen.
 Уточните, где можно парковаться и сколько это стоит. | Ask where you can park and what it costs. | Fragen Sie, wo Sie parken können und was es kostet.
 Сфотографируйте счётчики и дефекты до подписания договора. | Photograph the meters and any defects before you sign. | Fotografieren Sie Zähler und Mängel vor der Unterschrift.
+Пример отчёта | Example report | Beispielbericht
+Какой адрес лучше | Which address is better | Welche Adresse besser ist
+Ссылка на отчёт | Link to the report | Link zum Bericht
+Выбираете между квартирами? Compare покажет, какой адрес лучше по тому, что для вас важно: тишина, транспорт, магазины, парки или школы. | Choosing between homes? Compare shows which address is better by what matters to you: quiet, transport, shops, parks or schools. | Sie wählen zwischen Wohnungen? Compare zeigt, welche Adresse nach Ihren Kriterien besser ist: Ruhe, Verkehrsanbindung, Läden, Parks oder Schulen.
+Поделиться ссылкой | Share link | Link teilen
+Копировать | Copy | Kopieren
+Отключить ссылку | Turn off link | Link deaktivieren
+Создаём ссылку… | Creating the link… | Link wird erstellt…
+Отчёт и адрес увидит каждый, у кого есть ссылка. Она действует 30 дней. | Anyone with the link can see the report and the address. It works for 30 days. | Jeder mit dem Link sieht den Bericht und die Adresse. Er gilt 30 Tage.
+Ссылка скопирована. | Link copied. | Link kopiert.
+Скопируйте выделенную ссылку. | Copy the selected link. | Kopieren Sie den markierten Link.
+Ссылка отключена. У тех, кто открыл её недавно, она может проработать ещё минуту. | The link is off. It may work for another minute for those who opened it recently. | Der Link ist deaktiviert. Wer ihn kürzlich geöffnet hat, kann ihn eventuell noch eine Minute nutzen.
+Не удалось создать ссылку. Попробуйте позже. | Could not create the link. Please try later. | Der Link konnte nicht erstellt werden. Bitte versuchen Sie es später.
+Отчёт не найден. | Report not found. | Bericht nicht gefunden.
+Срок хранения отчёта истёк. Ссылку можно создать в течение 24 часов после разбора. | The report is no longer stored. A link can be created within 24 hours of the analysis. | Der Bericht ist nicht mehr gespeichert. Ein Link lässt sich innerhalb von 24 Stunden nach der Analyse erstellen.
+Ссылка больше не работает: срок истёк или владелец её отключил. | This link no longer works: it has expired or the owner turned it off. | Dieser Link funktioniert nicht mehr: Er ist abgelaufen oder wurde deaktiviert.
+Этим отчётом с вами поделились по ссылке. | This report was shared with you by link. | Dieser Bericht wurde per Link mit Ihnen geteilt.
+Проверить свой адрес | Check your own address | Eigene Adresse prüfen
+Пример отчёта. Адрес и заведения вымышлены, структура та же, что в платном разборе. | Example report. The address and businesses are invented, the structure is the same as in the paid analysis. | Beispielbericht. Adresse und Betriebe sind erfunden, der Aufbau entspricht der bezahlten Analyse.
+Не удалось открыть пример отчёта. Попробуйте позже. | Could not open the example report. Please try later. | Der Beispielbericht konnte nicht geöffnet werden. Bitte versuchen Sie es später.
+Ещё выводов об этом адресе в разборе: {n}. | More findings about this address in the full analysis: {}. | Weitere Erkenntnisse zu dieser Adresse in der Vollanalyse: {}.
+Сравнение адресов | Address comparison | Adressvergleich
+Добавьте ещё один адрес, чтобы увидеть, какой лучше. | Add another address to see which one is better. | Fügen Sie eine weitere Adresse hinzu, um zu sehen, welche besser ist.
+Что для вас важно? | What matters to you? | Was ist Ihnen wichtig?
+Меньше баров рядом | Fewer bars nearby | Weniger Bars in der Nähe
+Ближе остановка | Closer stop | Nähere Haltestelle
+Ближе продукты | Closer groceries | Näherer Lebensmittelladen
+Ближе парк | Closer park | Näherer Park
+Ближе школа или сад | Closer school or kindergarten | Nähere Schule oder Kita
+Выше рейтинг мест | Better-rated places | Besser bewertete Orte
+Меньше заведений в доме | Fewer businesses in the building | Weniger Betriebe im Haus
+{n} в пределах 300 м | {} within 300 m | {} im Umkreis von 300 m
+не хватает данных | not enough data | nicht genug Daten
+почти одинаково | about the same | etwa gleich
+По этим критериям адреса почти одинаковы. | The addresses are about equal by these criteria. | Nach diesen Kriterien sind die Adressen etwa gleich.
+Явного лидера нет. | There is no clear leader. | Es gibt keinen klaren Favoriten.
+По вашим критериям лучше | Better by your criteria | Nach Ihren Kriterien besser
+Впереди по {n} из {n} критериев, где есть разница. | Ahead on {} of the {} criteria that differ. | Vorn bei {} von {} Kriterien mit Unterschied.
+Скачать сравнение | Download comparison | Vergleich herunterladen
+Вывод | Verdict | Fazit
+По критериям | By criterion | Nach Kriterien
+Радиус | Radius | Umkreis
+Вывод зависит от выбранных критериев. Окончательное решение принимайте после просмотра. | The verdict depends on the chosen criteria. Make the final decision after a viewing. | Das Fazit hängt von den gewählten Kriterien ab. Entscheiden Sie endgültig erst nach der Besichtigung.
+Адрес добавлен в сравнение. | The address was added to the comparison. | Die Adresse wurde zum Vergleich hinzugefügt.
+Парк | Park | Park
 `;
 
 const LANGS = ["en","ru","de"];

@@ -2012,8 +2012,8 @@ body[data-theme="light"] .combined-card .combined-col .score-big { color:#873b22
 #plans table { border-spacing:0; width:100%; font-variant-numeric:tabular-nums }
 #plans :is(td,th) { padding:10px; text-align:center; border-bottom:1px solid var(--border); white-space:nowrap }
 #plans th:first-child { position:sticky; left:0; text-align:left; background:var(--background); font-weight:500; padding-left:0 }
-#plans tr > :is(:nth-child(2),:nth-child(4)) { background:color-mix(in srgb,var(--primary) 17%,transparent) }
-#plans thead th:is(:nth-child(2),:nth-child(4)) { box-shadow:inset 0 3px var(--primary) }
+#plans tr > :nth-child(4) { background:color-mix(in srgb,var(--primary) 17%,transparent) }
+#plans thead th:nth-child(4) { box-shadow:inset 0 3px var(--primary) }
 #plans tbody :is(td,th) { height:42px; padding-block:0; font-size:15px; line-height:20px; vertical-align:middle }
 @media(max-width:680px) {
     #plans { padding:16px; font-size:13px }
@@ -2140,6 +2140,7 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 @media print { .doc-head,.doc-footer {display:none} .doc-page {height:auto;overflow:visible} }
 
 #rent .rent-label { display:flex; align-items:center; justify-content:space-between; gap:8px }
+#rent #new-analysis[hidden] { display:none }
 #rent #new-analysis { display:block; width:100%; margin:12px 0; min-height:44px; border-color:var(--primary); padding:7px 12px; font-weight:600 }
 #rent #new-analysis:hover { background:var(--primary); color:var(--primary-foreground) }
 .metric-hint { font:13px/1.45 system-ui; margin:4px 0 10px; color:var(--foreground) }
@@ -2258,3 +2259,38 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 #report-btn.ready::after { content:"PDF"; border:1px solid currentColor; padding:1px 6px; font-size:9px; margin-left:8px; }
 #sidebar:has(#report-btn.ready) #analyze-btn, #mobile-body:has(#report-btn.ready) #analyze-btn { background:transparent; color:var(--foreground); border:1px solid var(--border); }
 @media(max-width:540px) { #pdf-btn { flex:1; padding:0 10px; font-size:12px; } }
+
+/* Preview after the free overview, comparison verdict, report links */
+#rent-teaser:not([hidden]) { border:1px solid var(--primary); padding:12px 14px; margin:14px 0; font-size:13px; line-height:1.5; }
+#rent-teaser p { margin:4px 0 0; }
+#rent-teaser .teaser-more { color:var(--muted-foreground); }
+.plans-link + .plans-link { margin-left:16px; }
+.compare-verdict { border-top:1px solid var(--border); margin-top:16px; padding-top:14px; font-size:13px; }
+.compare-verdict h3 { margin:0 0 8px; font-size:15px; }
+.compare-verdict fieldset { border:0; padding:0; margin:0 0 12px; display:flex; flex-wrap:wrap; gap:6px; }
+.compare-verdict legend { margin-bottom:6px; color:var(--muted-foreground); }
+.compare-verdict label { display:flex; align-items:center; gap:6px; min-height:32px; padding:0 9px; border:1px solid var(--border); cursor:pointer; font-size:12px; }
+.compare-verdict label:has(:checked) { border-color:var(--primary); }
+.compare-verdict input { accent-color:var(--primary); margin:0; }
+.compare-answer { background:var(--secondary); padding:12px 14px; display:grid; gap:3px; }
+.compare-answer b { font-size:17px; }
+.compare-answer small { color:var(--muted-foreground); font-size:12px; }
+.compare-verdict ul { list-style:none; padding:0; margin:10px 0; }
+.compare-verdict li { display:flex; justify-content:space-between; gap:14px; padding:6px 0; border-bottom:1px solid var(--border); }
+.compare-verdict li > :last-child { text-align:right; }
+.compare-verdict .btn-primary { width:100%; }
+.compare-table { overflow:auto; margin-top:14px; }
+#share-btn { white-space:nowrap; }
+.report-header #share-btn { min-height:44px; font-size:12px; padding:0 14px; }
+#share-box:not([hidden]) { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+#share-url { flex:1 1 220px; min-width:0; min-height:40px; padding:0 10px; border:1px solid var(--border); background:var(--background); color:var(--foreground); font:12px monospace; }
+#share-box button { width:auto; min-height:40px; padding:0 14px; margin:0; font-size:12px; }
+#share-note { flex-basis:100%; margin:0; font-size:12px; }
+#view-note:not([hidden]) { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; padding:10px 14px; margin-bottom:16px; border:1px solid var(--primary); font-size:12px; line-height:1.5; }
+#view-note b { font-size:15px; flex-basis:100%; }
+#view-note span { flex:1 1 240px; }
+#view-note button { background:transparent; border:0; color:var(--foreground); text-decoration:underline; text-underline-offset:4px; cursor:pointer; font-size:12px; min-height:32px; }
+.report-content.plain #report-charts, .report-content.plain #chart-legend { display:none; }
+#plans .btn-outline { width:auto; }
+#share-btn[hidden] { display:none; }
+#rent .compare-verdict .btn-primary { background:var(--primary); border-color:var(--primary); color:var(--primary-foreground); min-height:44px; font-weight:700; }

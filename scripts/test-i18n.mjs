@@ -41,7 +41,7 @@ for(const r of rows) {
 // Whole phrases in the code. Fragments joined with values are covered by the samples below.
 const unused=new Set(['openWatchlist','loadDigest','openChanges','exportMapPng'])
 const missing=[]
-for(const file of ['app','rent','search','preferences']) {
+for(const file of ['app','rent','search','preferences','view']) {
   const tree=ts.createSourceFile(file,fs.readFileSync('frontend/js/'+file+'.js','utf8'),99,true)
   const visit=node=>{
     if(ts.isFunctionDeclaration(node) && unused.has(node.name?.text)) return
@@ -110,6 +110,35 @@ assert.equal(en.tr("- MORANDI: Women's clothing store · ★4.9 · 71 отз. ·
   assert.doesNotMatch(briefSection(facts([],{mapKnown:false})),/не отмечены/)
   assert.equal(daySection(facts([])),'')
   assert.doesNotMatch(daySection(facts([...all.map(t=>spot(t,300)),{...spot('school',50,'Drive'),category:'Driving school'}])),/Drive/)
+}
+
+// The example report reads fully in every language.
+{
+  const sample=JSON.parse(fs.readFileSync('frontend/sample.json','utf8'))
+  for(const [lang,w] of [['en',en],['de',de]]) assert.doesNotMatch(w.trText(sample.report.replace('{{AI}}',sample.ai[lang])),cyr)
+  assert.match(sample.ai.ru,cyr)
+}
+// The comparison names a winner only for a real difference and never on missing data.
+{
+  const code=fs.readFileSync('frontend/js/rent.js','utf8')
+  const part=code.slice(code.indexOf('const criteria = ['),code.indexOf('function drawComparison()'))
+  const {compareAddresses,verdict,ignored}=new Function('FAR','houseVenues',part+';return {compareAddresses,verdict,ignored}')(99999,()=>[])
+  const home=(name,bars,stop,shop,park,extra={})=>({name,radius:800,rows:{'Рейтинг мест':4.5},houseCount:0,
+    facts:{bars,near:{'Транспорт':stop,'Продукты':shop,'Парки':park,'Школы и сады':300}},...extra})
+  const quiet=home('Quiet, 1',0,400,90,200),busy=home('Busy, 2',6,120,100,99999)
+  const result=compareAddresses([quiet,busy])
+  assert.equal(result.leaders[0],quiet)
+  assert.equal(result.lines.find(l=>l.name==='Ближе продукты').text,'почти одинаково')
+  assert.equal(result.lines.find(l=>l.name==='Ближе остановка').winner,'Busy, 2')
+  ignored.add('Меньше баров рядом'); ignored.add('Ближе парк')
+  assert.equal(compareAddresses([quiet,busy]).leaders[0],busy)
+  ignored.clear()
+  // 400 m around one home says nothing about a park 600 m away.
+  const small=home('Small, 3',0,400,90,99999,{radius:400})
+  assert.equal(compareAddresses([small,home('Far, 4',0,400,90,600)]).lines.find(l=>l.name==='Ближе парк').text,'не хватает данных')
+  assert(compareAddresses([quiet,{...busy,facts:null}]).leaders.length===0)
+  for(const list of [[quiet,busy],[quiet,{...quiet}],[quiet,home('B',0,100,90,900)]])
+    for(const w of [en,de]) for(const t of [...verdict(compareAddresses(list)),...compareAddresses(list).lines.flatMap(l=>[l.name,l.text])]) assert.doesNotMatch(w.tr(t),cyr)
 }
 
 // Workers reject redirect:"error" at run time; Node accepts it, so check the source.

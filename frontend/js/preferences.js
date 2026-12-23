@@ -55,6 +55,9 @@
         if(currentUser) {
             localStorage.removeItem(getHistoryKey());
             localStorage.removeItem("stats_"+currentUser.id);
+            comparisons.length=0;
+            localStorage.removeItem("cp_compare_"+currentUser.id);
+            drawComparison();
             userStats = {requests:0};
         }
         id("cp-status").textContent = "Локальные записи удалены.";
@@ -67,6 +70,7 @@
             email:currentUser.email,
             preferences:choice,
             analyses:JSON.parse(window.cpData.getItem(getHistoryKey()) || "[]"),
+            comparison:JSON.parse(window.cpData.getItem("cp_compare_"+currentUser.id) || "[]"),
             stats:JSON.parse(window.cpData.getItem("stats_"+currentUser.id) || "null")
         };
         const a = document.createElement("a");

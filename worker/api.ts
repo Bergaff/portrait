@@ -3,7 +3,8 @@ import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
 import {recordReport,activeReport,buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
-import { briefSection, collectFacts, daySection, viewingChecklist } from './insights'
+import { briefSection, collectFacts, daySection, ratedPlaces, teaser, viewingChecklist } from './insights'
+import { openShared, shareReport } from './share'
 import { nearbyReport, reviewReport, sunParagraph, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -291,23 +292,6 @@ function toOrgText(places: NormalizedPlace[]): string {
     .join('\n')
 }
 
-/** The report lists the best-supported ratings by category; the raw order was the order of scraping. */
-function ratedPlaces(places: NormalizedPlace[], lat: number, lon: number): string {
-  const groups = new Map<string, NormalizedPlace[]>()
-  for (const p of places) {
-    if (!p.rating || p.status === 'CLOSED_PERMANENTLY') continue
-    const c = categoryOf(p)
-    groups.set(c, [...(groups.get(c) || []), p])
-  }
-  // A few reviews say little: pull such ratings towards the usual 4.2.
-  const trust = (p: NormalizedPlace) => (p.rating * p.reviews_count + 4.2 * 20) / (p.reviews_count + 20)
-  return [...groups].sort((a, b) => b[1].length - a[1].length).map(([name, list]) => '**' + name + '**\n' +
-    list.sort((a, b) => trust(b) - trust(a)).slice(0, 6).map(p => '- ' + p.name + ' — ' + (p.category || 'другое') +
-      ' · ★ ' + p.rating + (p.reviews_count ? ' · ' + p.reviews_count + ' отз.' : '') +
-      ' · ' + Math.round(distanceMeters(lat, lon, p.lat, p.lon)) + ' м' +
-      (p.status === 'CLOSED_TEMPORARILY' ? ' · временно закрыто' : '')).join('\n')).join('\n\n')
-}
-
 function categoriesForPlaces(places: NormalizedPlace[]) {
   return countCategories(places)
 }
@@ -371,7 +355,10 @@ async function handleAnalyze(env: Env, req: Request, url: URL): Promise<Response
         `Внутри круга ${kept.length} мест из ${core.places.length} найденных по рамке.`
     }
 
+    const preview = shape.kind === 'circle' && kept.length ? teaser(collectFacts(kept, shape.lat, shape.lon,
+      { mapKnown: core.source === 'osm' && !core.fallback, radius: Math.round(shape.radius), inHouse: 0, reviews: '' })) : null
     return json({
+      teaser: preview,
       // ---- контракт старого фронта ----
       organizations: toOrganizations(kept),
       synced, fallback:!!core.fallback,
@@ -944,6 +931,13 @@ export async function handleApi(
     return response
   }
   if (path.startsWith('/api/scrape/status/')) return handleScrapeStatus(env, req, path.split('/').pop() || '')
+
+  // --- report by link ---
+  if (path === '/api/share' && method === 'POST') {
+    if (!(await rateLimit(env, req, 'share', 30, 3600))) return fail(429, 'Слишком много запросов, подождите минуту')
+    return shareReport(env, req, (await planStatus(env, req)).user_id)
+  }
+  if (path.startsWith('/api/share/') && method === 'GET') return openShared(env, path.split('/').pop() || '')
 
   // --- AI ---
   if (path === '/api/chat' && method === 'POST') return handleChat(env, req)

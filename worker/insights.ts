@@ -1,4 +1,5 @@
 import { distanceMeters } from './area'
+import { categoryOf } from './analysis'
 import type { NormalizedPlace } from './places'
 
 /* Three report sections built from map facts only: no AI call, no invented claims.
@@ -54,10 +55,10 @@ const within = (f: Facts, kind: Kind, m: number) => f.spots[kind].filter(s => s.
 const mentioned = (f: Facts, topic: string) => f.reviews.includes('**' + topic + '.**')
 const list = (title: string, lines: string[]) => lines.length ? '**' + title + '**\n' + lines.map(l => '- ' + l).join('\n') + '\n\n' : ''
 
-/** Up to three advantages, three risks and the people the place suits. */
-export function briefSection(f: Facts): string {
+/** Advantages and risks, the most telling first. */
+function findings(f: Facts) {
   const s = f.spots
-  const pros: string[] = [], cons: string[] = [], fits: string[] = []
+  const pros: string[] = [], cons: string[] = []
 
   if (near(f, 'food', 400)) pros.push(`Продукты рядом: до ближайшего магазина ${s.food[0].m} м.`)
   if (near(f, 'stop', 400)) pros.push(`Остановка рядом: до неё ${s.stop[0].m} м.`)
@@ -81,13 +82,25 @@ export function briefSection(f: Facts): string {
   }
   if (f.inHouse) cons.push(`В самом доме работают заведения: ${f.inHouse}. Возможны шум, запахи и доставка.`)
   if (mentioned(f, 'Запахи')) cons.push('Посетители мест рядом упоминают запахи.')
+  return { pros: pros.slice(0, 3), cons: cons.slice(0, 3) }
+}
 
+/** After the free overview: one real finding in full and how many more the paid report has. */
+export function teaser(f: Facts) {
+  const { pros, cons } = findings(f)
+  const all = [...cons, ...pros]
+  return all.length ? { open: all[0], risk: cons.length > 0, more: all.length - 1 } : null
+}
+
+/** Up to three advantages, three risks and the people the place suits. */
+export function briefSection(f: Facts): string {
+  const { pros, cons } = findings(f), fits: string[] = []
   if (near(f, 'stop', 400) && near(f, 'food', 500)) fits.push('Тем, кто живёт без машины: остановка и продукты рядом.')
   if (near(f, 'school', 800) && (near(f, 'park', 600) || near(f, 'play', 600))) fits.push('Семье с детьми: рядом учёба и место для прогулок.')
   if (within(f, 'eat', 500) >= 10) fits.push('Тем, кто часто ест вне дома.')
   if (near(f, 'park', 400) && fits.length < 3) fits.push('Владельцам собак и тем, кто любит гулять.')
 
-  const body = list('Плюсы', pros.slice(0, 3)) + list('На что обратить внимание', cons.slice(0, 3)) + list('Кому подойдёт', fits)
+  const body = list('Плюсы', pros) + list('На что обратить внимание', cons) + list('Кому подойдёт', fits)
   return body ? '## Коротко о месте\n' + body : ''
 }
 
@@ -133,4 +146,21 @@ export function viewingChecklist(f: Facts): string {
     'Уточните, где можно парковаться и сколько это стоит.',
     'Сфотографируйте счётчики и дефекты до подписания договора.')
   return '## Чек-лист для просмотра\n' + lines.map(l => '- ' + l).join('\n') + '\n\n'
+}
+
+/** The report lists the best-supported ratings by category; the raw order was the order of scraping. */
+export function ratedPlaces(places: NormalizedPlace[], lat: number, lon: number): string {
+  const groups = new Map<string, NormalizedPlace[]>()
+  for (const p of places) {
+    if (!p.rating || p.status === 'CLOSED_PERMANENTLY') continue
+    const c = categoryOf(p)
+    groups.set(c, [...(groups.get(c) || []), p])
+  }
+  // A few reviews say little: pull such ratings towards the usual 4.2.
+  const trust = (p: NormalizedPlace) => (p.rating * p.reviews_count + 4.2 * 20) / (p.reviews_count + 20)
+  return [...groups].sort((a, b) => b[1].length - a[1].length).map(([name, list]) => '**' + name + '**\n' +
+    list.sort((a, b) => trust(b) - trust(a)).slice(0, 6).map(p => '- ' + p.name + ' — ' + (p.category || 'другое') +
+      ' · ★ ' + p.rating + (p.reviews_count ? ' · ' + p.reviews_count + ' отз.' : '') +
+      ' · ' + Math.round(distanceMeters(lat, lon, p.lat, p.lon)) + ' м' +
+      (p.status === 'CLOSED_TEMPORARILY' ? ' · временно закрыто' : '')).join('\n')).join('\n\n')
 }

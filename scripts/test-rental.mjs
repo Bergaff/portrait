@@ -22,7 +22,7 @@ import worker from '../worker/standalone.js'
 const store = new Map()
 const env = {
   LEDGER:ledger, ADMIN_TOKEN:crypto.randomUUID(), DEEPSEEK_API_KEY:'fake',
-  PORTRAIT_KV:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,v)},
+  PORTRAIT_KV:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,v),delete:async k=>{store.delete(k)}},
   SUPABASE_URL:'https://test.supabase.co', SUPABASE_SERVICE_KEY:'test',
   VIP_EMAILS:'owner@example.org', APIFY_TOKEN:'mock', GOOGLE_PLACES_API_KEY:'mock',
   AI:{run:async()=>({response:'Проверьте шум вечером.'})}
@@ -207,6 +207,10 @@ assert(checked.organizations.some(p=>p.name==='Cafe' && !p.rating))
 assert(checked.organizations.some(p=>p.name==='Apotheke'))
 assert(checked.organizations.some(p=>p.types.includes('bus_stop')))
 assert.doesNotMatch(JSON.stringify(checked),/Old Cafe|PrivateText|Памятка/)
+// The free overview opens one finding and only counts the others.
+assert.equal(typeof checked.teaser.open,'string')
+assert(checked.teaser.more>=1)
+assert.deepEqual(Object.keys(checked.teaser).sort(),['more','open','risk'])
 const larger=await (await post('analyze',{...area,circle:{...area.circle,radius:1200}})).json()
 assert(larger.organizations.some(p=>p.name==='Outside'))
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
@@ -247,6 +251,30 @@ assert.doesNotMatch(pro.report,/hoodmaps/i)
 assert.doesNotMatch(pro.report,/\n{3}/)
 assert.doesNotMatch(pro.report,/Outside circle|Private/)
 assert.equal(requests.filter(x=>x.startsWith('https://hoodmaps.com/')).length,1)
+// A report opens by link without an account; only the owner can create or withdraw the link.
+{
+  const link=id=>worker.fetch(new Request('https://atlas.test/api/share/'+id),env,{waitUntil(){}})
+  const wanted={run_id:pro.run_id,name:'Main 5 <b>',radius:800}
+  assert.equal((await post('share',wanted)).status,401)
+  const made=await (await post('share',wanted,token)).json()
+  assert.match(made.id,/^[a-f0-9-]{36}$/)
+  assert.equal((await (await post('share',wanted,token)).json()).id,made.id)
+  const opened=await link(made.id), copy=await opened.json()
+  assert.equal(opened.headers.get('cache-control'),'no-store')
+  assert.equal(copy.report,pro.report)
+  assert.deepEqual(Object.keys(copy).sort(),['categories','name','radius','report','scores','until'])
+  assert.doesNotMatch(copy.name,/[<>]/)
+  const original=global.fetch
+  global.fetch=async (url,init)=>String(url).includes('/auth/v1/user')?Response.json({id:'thief',email:'t@example.org'}):original(url,init)
+  const thief=(await (await post('auth/session',{access_token:'thief'})).json()).token
+  assert.equal((await post('share',wanted,thief)).status,404)
+  await post('share',{run_id:pro.run_id,off:true},thief)
+  global.fetch=original
+  assert.equal((await link(made.id)).status,200)
+  assert.equal((await post('share',{run_id:pro.run_id,off:true},token)).status,200)
+  assert.equal((await link(made.id)).status,404)
+  assert.equal((await link('../run:x')).status,404)
+}
 const follow={run_id:pro.run_id,question:'Транспорт?'}
 assert.equal(pro.questions_left,10)
 assert(Math.abs(pro.expires-now()-86400000)<60000)

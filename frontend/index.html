@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=68">
-    <link rel="stylesheet" href="/css/theme-print.css?v=68">
+    <link rel="stylesheet" href="/css/style.css?v=69">
+    <link rel="stylesheet" href="/css/theme-print.css?v=69">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -119,6 +119,7 @@
                     <div class="rent-label"><span>RENTING OR BUYING</span></div>
                     <h2 id="rent-title">What is around the home?</h2>
                     <p id="rent-note" role="status">Find an address or tap the map.<br><br>First we show the businesses inside the building, then nearby shops, stops, pharmacies and parks. It works for renting and for buying.<br><br><b>The overview is free.</b> The full analysis with ratings and a review summary starts at €4.99.</p>
+                    <button class="plans-link" onclick="openSample()">Example report</button>
                     <button class="plans-link" onclick="showPlans()">All plans and prices ↗</button>
                     <div id="rent-controls" hidden>
                         <fieldset id="rent-radius"><legend>Radius, m</legend>
@@ -134,6 +135,7 @@
                         <button id="rent-save" hidden disabled>Compare</button>
                         <div id="area-names" aria-live="polite" hidden></div>
                         <div id="rent-list"></div>
+                        <div id="rent-teaser" hidden></div>
                     </div>
                     <div id="rent-compare"></div>
                 </section>
@@ -215,16 +217,20 @@
                     <tr><th>Price per analysis</th><td>—</td><td>€4.99</td><td>€3.26</td><td>€2.78</td></tr>
                     <tr><th>Review analysis</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
                     <tr><th>Home comparison</th><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
+                    <tr><th>Which address is better</th><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
+                    <tr><th>Link to the report</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
                     <tr><th>AI questions</th><td>—</td><td>10</td><td>30</td><td>70</td></tr>
                     <tr><th>Chat per address</th><td>—</td><td>24 hours</td><td>24 hours</td><td>24 hours</td></tr>
                     <tr><th>PDF</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
                 </tbody>
             </table>
         </div>
+        <p>Choosing between homes? Compare shows which address is better by what matters to you: quiet, transport, shops, parks or schools.</p>
         <p>Each address comes with 10 questions. The 24 hours start when the report for that address is ready. The review summary depends on available data.</p>
         <p id="purchase-note">Sign in before paying. We confirm payments manually. Analyses are added to your account balance.</p>
         <p class="cp-notice">The report uses AI-generated text. Check important facts before you commit. Before paying, read the <a href="/terms-en.html" target="_blank" rel="noopener">terms</a> and <a href="/refunds-en.html" target="_blank" rel="noopener">refund policy</a>.</p>
         <p id="buyer-status" role="status" hidden></p>
+        <button class="btn-outline" onclick="this.closest('dialog').close();openSample()">Example report</button>
         <button class="btn-outline" id="buyer-start" hidden>Buy</button>
         <button class="btn-primary" id="plan-next"></button>
     </dialog>
@@ -325,8 +331,16 @@
                         <option value="dark">Dark</option>
                     </select>
                 </label>
+                <button class="btn-outline" id="share-btn" hidden>Share link</button>
                 <button class="btn-primary" id="pdf-btn" onclick="exportPDF()"><span data-icon="download"></span> Download PDF</button>
             </div>
+            <div id="share-box" hidden>
+                <input id="share-url" readonly aria-label="Link to the report">
+                <button class="btn-primary" id="share-copy">Copy</button>
+                <button class="btn-outline" id="share-off">Turn off link</button>
+                <p id="share-note" role="status"></p>
+            </div>
+            <div id="view-note" hidden></div>
             <div id="report-changes"></div>
             <div id="report-charts">
                 <div class="chart-box"><canvas id="pieChart"></canvas></div>
@@ -395,11 +409,12 @@
     <button id="cp-save">Save choice</button>
     <a target="_blank" href="/cookies-en.html" rel="noopener">About cookies</a>
 </dialog>
-<script src="/js/i18n.js?v=68"></script>
-<script src="/js/preferences.js?v=68"></script>
-<script src="/js/app.js?v=68"></script>
-<script src="/js/rent.js?v=68"></script>
-<script src="/js/search.js?v=68"></script>
+<script src="/js/i18n.js?v=69"></script>
+<script src="/js/preferences.js?v=69"></script>
+<script src="/js/app.js?v=69"></script>
+<script src="/js/rent.js?v=69"></script>
+<script src="/js/search.js?v=69"></script>
+<script src="/js/view.js?v=69"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>
