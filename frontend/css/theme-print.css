@@ -2225,3 +2225,16 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 @media(max-width:500px) { #header #lang-select { width:46px; padding:0 } }
 :is(#sidebar,#mobile-body) .metric-row :is(span,b,div) { font-size:14px }
 :is(#sidebar,#mobile-body) .alert-card * { font-size:13px; line-height:18px }
+
+/* Density legend: readable from a distance. */
+#map-legend { padding:14px 18px; font-family:system-ui,sans-serif }
+#map-legend .legend-title { margin-bottom:10px; font-size:15px; font-weight:600; line-height:20px; letter-spacing:normal; text-transform:none; color:var(--foreground) }
+#map-legend .legend-items { gap:8px 18px; font-size:15px; line-height:20px }
+#map-legend .legend-items > span { gap:8px }
+#map-legend .legend-dot { width:14px; height:14px }
+@media(max-width:920px) {
+    #map-legend { padding:10px 12px; bottom:calc(84px + env(safe-area-inset-bottom)); max-width:calc(100% - 136px); box-sizing:border-box }
+    #map-legend .legend-title { margin-bottom:6px }
+    #map-legend .legend-items { gap:4px 12px; font-size:14px }
+    #map-legend .legend-dot { width:12px; height:12px }
+}

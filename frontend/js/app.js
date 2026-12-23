@@ -695,7 +695,7 @@ function loadFromHistory(idx) {
     if (state.organizations.length > 0) {
         state.heatLayer = L.heatLayer(
             state.organizations.filter(o => o.lat && o.lon).map(o => [o.lat, o.lon, 1]),
-            { radius: 22, blur: 20, gradient: { 0.2: "rgba(150,86,56,0.34)", 0.6: "rgba(184,92,52,0.50)", 1: "rgba(206,88,44,0.66)" } }
+            { radius: 22, blur: 20, gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" } }
         ).addTo(map);
     }
     if (h.mode && h.mode.startsWith("pro")) renderApifyMarkers();
@@ -1871,8 +1871,8 @@ function processApifyResults(items, fromCache, freshness, changes, alerts, ratin
     applyFreshness({ freshness: freshness || null, changes: changes || null, alerts: alerts || [], source: (freshness && freshness.source) || "apify" });
     if (state.heatLayer) map.removeLayer(state.heatLayer);
     state.heatLayer = L.heatLayer(state.organizations.map(o => [o.lat, o.lon, 1]), {
-        radius: 30, blur: 20,
-        gradient: { 0.2: "rgba(150,86,56,0.34)", 0.6: "rgba(184,92,52,0.50)", 1: "rgba(206,88,44,0.66)" }
+        radius: 22, blur: 18,
+        gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
     }).addTo(map);
     renderApifyMarkers();
     showScores(state.scores);
@@ -3325,8 +3325,8 @@ async function runFreeAnalysis(categories) {
         showRental(filtered, data);
         if (filtered.length > 0) {
             state.heatLayer = L.heatLayer(filtered.map(o => [o.lat, o.lon, 1]), {
-                radius: 30, blur: 20,
-                gradient: { 0.2: "rgba(150,86,56,0.34)", 0.6: "rgba(184,92,52,0.50)", 1: "rgba(206,88,44,0.66)" }
+                radius: 22, blur: 18,
+                gradient: { 0.2: "rgba(120,86,66,0.18)", 0.6: "rgba(150,96,62,0.26)", 1: "rgba(168,106,62,0.34)" }
             }).addTo(map);
         }
         renderFilteredMarkers();
