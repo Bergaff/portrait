@@ -3426,7 +3426,7 @@ async function runProAnalysis(categories, test=false, reopen=false) {
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
-    addBotMessage("Собираю рейтинги и отзывы. Отчёт появится здесь. Это может занять до шести минут.");
+    addLoading("Собираю рейтинги и отзывы. Отчёт появится здесь. Это может занять до шести минут", "paid-loading");
     try {
         const selection=Object.assign(areaBody(),{categories,test,reopen,house:houseNumber(rental?.name)});
         const owner=currentUser.id;
@@ -3483,6 +3483,7 @@ async function runProAnalysis(categories, test=false, reopen=false) {
     } catch (e) { addBotMessage("Ошибка: " + e.message); }
     finally {
         paidPending=false;
+        removeLoading("paid-loading");
         rentEl("new-analysis").disabled=false;
         document.getElementById("analyze-btn").disabled=false;
         btn.disabled = false;
@@ -3557,18 +3558,20 @@ function loadingText(el, label) {
     el.replaceChildren(label, dots);
 }
 
-function addLoading(label = "Собираю данные") {
-    removeLoading();
+// The paid run has its own id: a chat answer must not remove its indicator.
+function addLoading(label = "Собираю данные", id = "loading-msg") {
+    removeLoading(id);
+    ensureChatIntro();
     const c = document.getElementById("chat-messages");
     const d = document.createElement("div");
-    d.className = "message msg-loading"; d.id = "loading-msg";
+    d.className = "message msg-loading"; d.id = id;
     d.setAttribute("role", "status");
     loadingText(d, label);
     c.appendChild(d); c.scrollTop = c.scrollHeight;
     return d;
 }
 
-function removeLoading() { const el = document.getElementById("loading-msg"); if (el) el.remove(); }
+function removeLoading(id = "loading-msg") { document.getElementById(id)?.remove(); }
 
 
 function setChatBusy(b) {
