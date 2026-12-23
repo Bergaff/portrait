@@ -26,6 +26,15 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
   Услуги: ['laundry', 'dry_cleaning', 'tailor', 'post_office'],
 }
 
+/* Street furniture and parking bays are map objects, not places people go to. They used to
+   inflate the count, the density and, through the total, lower the food and shopping scores. */
+const FURNITURE=new Set(['bench','waste_basket','waste_disposal','recycling','bicycle_parking','motorcycle_parking','parking_space','parking_entrance',
+  'vending_machine','post_box','parcel_locker','telephone','toilets','drinking_water','fountain','clock','shelter','information','artwork','picnic_table',
+  'picnic_site','outdoor_seating','lounger','smoking_area','loading_dock','grit_bin','letter_box','give_box','charging_station','bicycle_rental',
+  'bicycle_repair_station','compressed_air','hunting_stand','bird_hide','firepit','bbq','water_point','watering_place','ticket_validator','garden',
+  'slipway','bleachers','security_booth','yes','no','vacant','disused'])
+export const isPlace=(types:string[]=[])=>!types[0] || !FURNITURE.has(types[0])
+
 export function osmCategory(amenity: string): string {
   for (const [cat, list] of Object.entries(CATEGORY_KEYWORDS)) {
     if (list.includes(amenity)) return cat
@@ -102,6 +111,7 @@ export async function fetchOsmPlaces(bbox: BBox, limit = 1500, endpoint?: string
       if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue
       const tags = el.tags || {}
       const amenity = tags.amenity || tags.shop || tags.leisure || tags.tourism || tags.office || tags.railway || tags.highway || ''
+      if (!isPlace([amenity])) continue
       out.push({
         id: `osm:${el.type}:${el.id}`,
         name: tags.name || tags['name:en'] || tags['name:ru'] || 'Без названия',

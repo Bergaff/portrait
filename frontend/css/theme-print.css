@@ -2250,3 +2250,11 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 /* Paid analysis: keep the hint clear of the grid and drop the empty space under it. */
 #analyze-modal-content .opt-hint { margin:14px 0 0; line-height:1.5; }
 #analyze-modal-content .opt-section { padding-bottom:14px; }
+
+/* The PDF is what people pay for: a filled button that stays in view while the report scrolls. */
+.report-header { position:sticky; top:-28px; z-index:3; background:var(--popover); margin:-28px -28px 14px; padding:16px 28px 12px; }
+#pdf-btn { width:auto; height:auto; min-height:44px; margin:0; padding:0 22px; align-items:center; justify-content:center; gap:8px; font-size:14px; white-space:nowrap; }
+#report-btn.ready { background:var(--primary); border-color:var(--primary); color:var(--primary-foreground); font-weight:700; }
+#report-btn.ready::after { content:"PDF"; border:1px solid currentColor; padding:1px 6px; font-size:9px; margin-left:8px; }
+#sidebar:has(#report-btn.ready) #analyze-btn, #mobile-body:has(#report-btn.ready) #analyze-btn { background:transparent; color:var(--foreground); border:1px solid var(--border); }
+@media(max-width:540px) { #pdf-btn { flex:1; padding:0 10px; font-size:12px; } }

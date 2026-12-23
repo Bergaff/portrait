@@ -24,11 +24,11 @@ const tiers=[
 export const CATEGORY_QUERIES: Record<string, string> = {
   Еда: 'cafe',
   Здоровье: 'pharmacy',
-  Шопинг: 'shop',
+  Шопинг: 'supermarket', // 'shop' returned vape and fashion stores first
   Красота: 'beauty salon',
   Спорт: 'gym',
   Образование: 'school',
-  Досуг: 'tourist attraction',
+  Досуг: 'park', // 'tourist attraction' returned murals and plaques
   Авто: 'car repair',
   Финансы: 'bank',
   Услуги: 'laundry',
@@ -285,6 +285,7 @@ export function normalizeApifyItem(raw: unknown): NormalizedPlace | null {
   const categories = Array.isArray(categoriesRaw) ? categoriesRaw.map(String) : []
   const primary = categories[0] || String(categoriesRaw || 'другое')
 
+  const searchedFor = Object.keys(CATEGORY_QUERIES).find(k => CATEGORY_QUERIES[k] === r.searchString)
   const rating = num(pick(r, ['totalScore','rating', 'score', 'avgRating', 'ratingValue', 'aggregateRating']))
   const reviews = num(pick(r, ['reviewsCount', 'reviews', 'numReviews', 'reviewCount', 'reviewCountAll']))
 
@@ -294,7 +295,7 @@ export function normalizeApifyItem(raw: unknown): NormalizedPlace | null {
     lat: coords.lat,
     lon: coords.lon,
     category: primary,
-    types: categories,
+    types: searchedFor ? [...categories, 'found:' + searchedFor] : categories,
     rating: Math.min(5, Math.max(0, rating)),
     reviews_count: Math.max(0, Math.round(reviews)),
     status: extractStatus(r),
@@ -334,7 +335,7 @@ const SAMPLE_DAYS=7
 const SAMPLE_SHIFT=0.12 // centre shift plus radius change, as a share of the radius; about 90% overlap
 type Circle=Extract<AreaShape,{kind:'circle'}>
 type SharedSample={area:Circle;result:ApifyResult}
-const sampleKey=(kind:string,y:number,x:number)=>`gm:v1:${kind}:${y}:${x}`
+const sampleKey=(kind:string,y:number,x:number)=>`gm:v2:${kind}:${y}:${x}`
 const cell=(v:number)=>Math.floor(v*100)
 async function readSamples(env:Env,key:string):Promise<SharedSample[]> {
   try {
@@ -375,7 +376,7 @@ export async function fetchApifyPlaces(
   const radius=shape.kind==='circle'?shape.radius:Math.max(bbox.north-bbox.south,
     (bbox.east-bbox.west)*Math.cos((bbox.north+bbox.south)*Math.PI/360))*55660
   const limit=policy(env,radius)
-  const key = `google-counts-v5:${env.UI_LANG || 'en'}:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
+  const key = `google-counts-v6:${env.UI_LANG || 'en'}:${limit.radius}:${!!opts.reviews}:${limit.places}:${runKey(bbox, categories)}`
 
   const kind=[env.UI_LANG||'en',limit.radius,+!!opts.reviews,limit.places,runKey({south:0,west:0,north:0,east:0},categories)].join(':')
 

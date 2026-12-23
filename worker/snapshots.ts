@@ -14,6 +14,7 @@
 import type { Env } from './env'
 import type { NormalizedPlace } from './places'
 import type { BBox } from './geo'
+import { isPlace } from './osm'
 
 export type SnapshotPlace = {
   id: string
@@ -155,6 +156,8 @@ export function diffSnapshots(prev: Snapshot | null, places: NormalizedPlace[]):
       headline: 'Первый слепок района — сравнить пока не с чем.',
     }
   }
+  // Older snapshots still hold benches and bins; they have not "disappeared".
+  prev = {...prev, places: prev.places.filter(p=>prev!.source!=='osm' || isPlace(p.types))}
   const before = new Map(prev.places.map((p) => [p.id, p]))
   const after = new Map(places.map((p) => [p.id, p]))
   const items: SnapshotDiff['items'] = []

@@ -59,6 +59,7 @@ global.fetch = async (target,init) => {
     if (url.includes('overpass-api.de')) return Response.json({remark:'runtime error: timeout',elements:[]})
     if (query.includes(']();')) return new Response(null,{status:400})
     return Response.json({elements:[{id:1,type:'node',lat:52.2,lon:21,tags:{highway:'bus_stop'}},
+      {id:9,type:'node',lat:52.2005,lon:21,tags:{amenity:'bench'}},{id:10,type:'node',lat:52.2006,lon:21,tags:{amenity:'waste_basket'}},
       {id:2,type:'node',lat:52.201,lon:21,tags:{name:'Old Cafe',amenity:'cafe'}},
       {id:3,type:'node',lat:52.202,lon:21,tags:{name:'Apotheke',amenity:'pharmacy'}},
       {id:4,type:'node',lat:52.209,lon:21,tags:{name:'Outside',amenity:'cafe'}}]})
@@ -165,6 +166,10 @@ assert.equal(pro.data.length,1)
 assert(pro.infrastructure.some(p=>p.types.includes('bus_stop')))
 assert.equal(pro.scores.total_places,pro.data.length+pro.infrastructure.length)
 assert.equal(pro.scores.avg_rating,4.7)
+// Benches and bins are not places, and must not dilute the scores.
+assert(!pro.infrastructure.some(p=>['bench','waste_basket'].includes(p.types[0])))
+assert.equal(pro.scores.food,Math.min(100,Math.round(pro.categories['Еда']/(Math.PI*0.64)/30*100)))
+assert.match(pro.report,/## Лучшие места рядом по отзывам\n\*\*Еда\*\*\n- Cafe — Кафе · ★ 4\.7 · \d+ м/)
 assert.equal(pro.scores.area_km2,2.011)
 assert.doesNotMatch(pro.report,/мест с оценкой|В выборке для проверки рейтингов/)
 assert(!pro.infrastructure.some(p=>p.name==='Outside'))
@@ -229,7 +234,7 @@ console.log('Report with and without AI, nearby areas and privacy OK')
 
 const neutral=await (await post('report',{bbox:area.bbox,scraped_data:[{reviewStats:{count:3,hits:[0,0,0,0,0,0]}}]})).json()
 assert.doesNotMatch(neutral.report,/посетители рядом|выборке не удалось/)
-assert.match(pro.report,/Солнце.*16 ч.*7 ч.*12 ч/)
+assert.match(pro.report,/## Солнце\n.*16 ч.*7 ч.*12 ч/)
 assert.match(pro.report,/## Характер района\n\*\*Mokotów\*\* · 111 м от дома\nСтуденческий район\./)
 assert.doesNotMatch(pro.report,/hoodmaps/i)
 assert.doesNotMatch(pro.report,/\n{3}/)

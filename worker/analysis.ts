@@ -34,6 +34,11 @@ export const TYPE_TO_CATEGORY: Record<string, UiCategory> = {
   convenience: 'Шопинг', clothes:'Шопинг', clinic:'Здоровье', fitness_centre:'Спорт',
   beauty:'Красота', hairdresser:'Красота', kindergarten:'Образование', cinema:'Досуг',
   nightclub:'Досуг', pub:'Еда', fast_food:'Еда',
+  ice_cream:'Еда', food_court:'Еда', grocery_store:'Шопинг', shopping_mall:'Шопинг',
+  shoes:'Шопинг', jewelry:'Шопинг', books:'Шопинг', gift:'Шопинг', electronics:'Шопинг', mobile_phone:'Шопинг',
+  florist:'Шопинг', kiosk:'Шопинг', mall:'Шопинг', department_store:'Шопинг',
+  doctors:'Здоровье', optician:'Здоровье', veterinary:'Здоровье', sports_centre:'Спорт', yoga:'Спорт',
+  theatre:'Досуг', playground:'Досуг', arts_centre:'Досуг', fuel:'Авто', dry_cleaning:'Услуги', tailor:'Услуги',
   // Еда
   cafe: 'Еда',
   coffee_shop: 'Еда',
@@ -105,10 +110,15 @@ export const TYPE_TO_CATEGORY: Record<string, UiCategory> = {
 
 export function categoryOf(place: { types?: string[]; category?: string }): UiCategory | 'Другое' {
   for (const t of place.types || []) {
-    const c = Object.hasOwn(TYPE_TO_CATEGORY,t) ? TYPE_TO_CATEGORY[t] : undefined
+    // Google returns "Tourist attraction", OSM "tourist_attraction".
+    const tag = t.toLowerCase().replace(/\s+/g,'_')
+    const c = Object.hasOwn(TYPE_TO_CATEGORY,tag) ? TYPE_TO_CATEGORY[tag] : undefined
     if (c) return c
   }
   if (/магазин|супермаркет|шопинг|\bstore\b/i.test(place.category||'')) return 'Шопинг'
+  // Any other card belongs to the category it was searched for, whatever its language.
+  const found = place.types?.find((t) => t.startsWith('found:'))?.slice(6)
+  if (found && (UI_CATEGORIES as readonly string[]).includes(found)) return found as UiCategory
   return 'Другое'
 }
 
@@ -144,7 +154,8 @@ export function countCategories(places: NormalizedPlace[]): Record<string, numbe
 }
 
 /**
- * Индекс квартала. Ровно те же веса, что были в JS/Python-версии:
+ * Индекс квартала. Веса из JS/Python-версии, но еда и магазины считаются на км²,
+ * как остальные категории: доля от всех объектов занижала их в плотном центре.
  * плотность 15, еда 15-20, здоровье 15, шопинг 15, спорт/образование/досуг
  * по 10, разнообразие 15 + бонус за средний рейтинг.
  * Считаем только по «живым» точкам: закрытые навсегда не должны раздувать
@@ -160,12 +171,12 @@ export function calculateScores(places: NormalizedPlace[], bbox: BBox, withRatin
     ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 10) / 10
     : 0
 
-  const food = Math.min(100, Math.round(((cats['Еда'] || 0) / total) * 280))
+  const food = Math.min(100, Math.round(((cats['Еда'] || 0) / area / 30) * 100))
   const health = Math.min(100, Math.round(((cats['Здоровье'] || 0) / area / 5) * 100))
   const sport = Math.min(100, Math.round(((cats['Спорт'] || 0) / area / 3) * 100))
   const beauty = Math.min(100, Math.round(((cats['Красота'] || 0) / area / 5) * 100))
   const edu = Math.min(100, Math.round(((cats['Образование'] || 0) / area / 2) * 100))
-  const shop = Math.min(100, Math.round(((cats['Шопинг'] || 0) / total) * 220))
+  const shop = Math.min(100, Math.round(((cats['Шопинг'] || 0) / area / 20) * 100))
   const fun = Math.min(100, Math.round(((cats['Досуг'] || 0) / area / 3) * 100))
   const density = Math.min(100, Math.round((total / area / 150) * 100))
   const diversity = Math.min(100, Math.round((Object.keys(cats).length / 10) * 100))

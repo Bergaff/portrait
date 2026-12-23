@@ -206,6 +206,7 @@ function testerOverview() {
     return telegramTester() && typeof rental !== "undefined" && rental?.rows && rental.bbox===state.bbox;
 }
 function updateReportAccess() {
+    document.getElementById("report-btn").classList.toggle("ready",!!currentPaidRun());
     const admin=telegramTester();
     document.querySelectorAll(".btn-tag.tag-pro").forEach(tag=>tag.textContent=admin?"Бесплатно":"от €4,99");
     const details=document.getElementById("details-pro");
@@ -1968,11 +1969,11 @@ function calculateApifyScores(items) {
     const cats = countApifyCategories(aliveItems);
     const ratings = aliveItems.filter(x => x.rating > 0 && x.rating<=5).map(x => Number(x.rating));
     const avgRating = ratings.length ? Math.round(ratings.reduce((a,b)=>a+b,0)/ratings.length * 10) / 10 : 0;
-    const food = Math.min(100, Math.round((cats["Еда"]||0)/total*280));
+    const food = Math.min(100, Math.round((cats["Еда"]||0)/area/30*100));
     const health = Math.min(100, Math.round((cats["Здоровье"]||0)/area/5*100));
     const sport = Math.min(100, Math.round((cats["Спорт"]||0)/area/3*100));
     const edu = Math.min(100, Math.round((cats["Образование"]||0)/area/2*100));
-    const shop = Math.min(100, Math.round((cats["Шопинг"]||0)/total*220));
+    const shop = Math.min(100, Math.round((cats["Шопинг"]||0)/area/20*100));
     const fun = Math.min(100, Math.round((cats["Досуг"]||0)/area/3*100));
     const density = Math.min(100, Math.round(total/area/150*100));
     const div = Math.min(100, Math.round(Object.keys(cats).length/10*100));
@@ -2543,7 +2544,7 @@ function reportShares() {
         return {
             name: name,
             value: Number(cats[name]) || 0,
-            share: total ? Math.round((Number(cats[name]) || 0) / total * 100) : 0,
+            share: !total || !Number(cats[name]) ? 0 : Math.round(cats[name] / total * 100) || "<1",
             color: meta ? meta.color : "#a89484"
         };
     });
@@ -2679,7 +2680,7 @@ function renderCharts(pdfInk) {
                         grid: { color: "rgba(128,128,128,0.32)" },
                         angleLines: { color: "rgba(128,128,128,0.32)" },
                         pointLabels: { color: ink, font: { size: 10 } },
-                        ticks: { color: ink, backdropColor: "transparent", stepSize: 25 }
+                        ticks: { display: false, stepSize: 25 }
                     }
                 },
                 plugins: { legend: { display: false } }
@@ -2889,6 +2890,7 @@ function buildReportPages(theme="classic",printCharts=null) {
 
     const paragraphs = String(reportText).split("\n");
     paragraphs.forEach((raw) => {
+        if (!raw.trim() && y < 70) return;
         const line = raw.trim().replace(/\*\*/g,"");
         const isHeading = /^#{1,3}\s/.test(line);
         const text = isHeading ? line.replace(/^#{1,3}\s*/, "") : line;
@@ -2900,7 +2902,8 @@ function buildReportPages(theme="classic",printCharts=null) {
         const lineHeight = isHeading ? 18 : 14;
         const wrapped = text ? wrapTextLines(ctx, text, W - M * 2) : [""];
         wrapped.forEach((w) => {
-            const need = lineHeight + (isHeading ? 6 : 0);
+            // A heading never stays alone at the bottom of a page.
+            const need = isHeading ? 54 : lineHeight;
             if (y + need > H - M) {
                 startPage(false);
                 ctx = page.getContext("2d");
@@ -2915,13 +2918,15 @@ function buildReportPages(theme="classic",printCharts=null) {
     });
 
     /* Export at a fixed print resolution independent of viewport and device pixel ratio. */
-    const chartIds = ["pieChart", "barChart", "radarChart"];
+    // The bars already open the report, so the file does not repeat them.
+    const chartIds = ["pieChart", "radarChart"];
     const charts = printCharts ? chartIds.map(id=>printCharts[id]?.canvas).filter(Boolean) : chartIds
         .map((id) => document.getElementById(id))
         .filter((el) => el && el.width > 0 && el.height > 0 && state[el.id]);
 
     if (charts.length) {
-        startPage(true);
+        y += 14;
+        ensure(230);
         const ctx2 = page.getContext("2d");
         ctx2.font = `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`;
         ctx2.fillStyle = ink;
@@ -3110,7 +3115,7 @@ async function exportPDF() {
     } catch (e) {
         addBotMessage("PDF не собрался: " + e.message);
     } finally {
-        if (btn) { btn.disabled = false; btn.innerHTML = '<span data-icon="download"></span> PDF'; paintSvgIcons(); }
+        if (btn) { btn.disabled = false; btn.innerHTML = '<span data-icon="download"></span> Скачать PDF'; paintSvgIcons(); }
     }
 }
 

@@ -36,7 +36,7 @@ import {
 import { geocodeSearch } from "./search"
 import { bboxAreaKm2, bboxToString, parseBbox, reversePlace, localityNames } from './geo'
 import { verifyArea } from './geo-verify'
-import { fetchOsmPlaces } from './osm'
+import { fetchOsmPlaces, isPlace } from './osm'
 import { placesConfigured, type NormalizedPlace } from './places'
 import {
   diffSnapshots,
@@ -144,7 +144,7 @@ async function analyzeCore(
   async function fromSnapshot(prev:NonNullable<typeof stored>,fallback:boolean):Promise<AnalyzeCore> {
     const place=await location
     source = prev.source === "osm" ? "osm" : "apify"
-    places = prev.places.map((p) => ({
+    places = prev.places.filter(p=>prev.source!=='osm' || isPlace(p.types)).map((p) => ({
       id: p.id,
       name: p.name || 'Без названия',
       lat: p.lat,
@@ -288,6 +288,23 @@ function toOrgText(places: NormalizedPlace[]): string {
       return bits.join(' · ')
     })
     .join('\n')
+}
+
+/** The report lists the best-supported ratings by category; the raw order was the order of scraping. */
+function ratedPlaces(places: NormalizedPlace[], lat: number, lon: number): string {
+  const groups = new Map<string, NormalizedPlace[]>()
+  for (const p of places) {
+    if (!p.rating || p.status === 'CLOSED_PERMANENTLY') continue
+    const c = categoryOf(p)
+    groups.set(c, [...(groups.get(c) || []), p])
+  }
+  // A few reviews say little: pull such ratings towards the usual 4.2.
+  const trust = (p: NormalizedPlace) => (p.rating * p.reviews_count + 4.2 * 20) / (p.reviews_count + 20)
+  return [...groups].sort((a, b) => b[1].length - a[1].length).map(([name, list]) => '**' + name + '**\n' +
+    list.sort((a, b) => trust(b) - trust(a)).slice(0, 6).map(p => '- ' + p.name + ' — ' + (p.category || 'другое') +
+      ' · ★ ' + p.rating + (p.reviews_count ? ' · ' + p.reviews_count + ' отз.' : '') +
+      ' · ' + Math.round(distanceMeters(lat, lon, p.lat, p.lon)) + ' м' +
+      (p.status === 'CLOSED_TEMPORARILY' ? ' · временно закрыто' : '')).join('\n')).join('\n\n')
 }
 
 function categoriesForPlaces(places: NormalizedPlace[]) {
@@ -499,7 +516,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     const ratingsByCategory=[...groups].map(([category,values])=>({
       category,count:values.length,average:Math.round(10*values.reduce((sum,v)=>sum+v,0)/values.length)/10
     })).sort((a,b)=>b.count-a.count)
-    const ratingSection=ratingsByCategory.length?'\n\n## Средние оценки по категориям\n'+ratingsByCategory.map(g=>
+    const ratingSection=ratingsByCategory.some(g=>g.category!=='Другое')?'\n\n## Средние оценки по категориям\n'+ratingsByCategory.filter(g=>g.category!=='Другое').map(g=>
       '- '+g.category+' — ★ '+g.average.toFixed(1).replace('.',',')+' из 5').join('\n')+'\n\n':''
     const summary = reviewReport(data)
     const review_count = data.reduce((n,p)=>n+(p.reviewStats?.count||0),0)
@@ -560,7 +577,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     }))
     const routeFacts=routes.map(({label,meters})=>'до '+label+' — '+meters+' м').join(', ')
     const ai = await deepReport(env, writeIn(env)+AI_SYSTEM_RULES+
-      '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
+      '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Не описывай поведение посетителей и дела двора, которых нет в данных. Не переводи метры в минуты. Пиши без первого лица, без оговорок о данных и без вступления к советам. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
       '\nКоличество мест по категориям: '+JSON.stringify(categoriesAll))
     aiCode=ai.code
     stage="запись расхода DeepSeek в D1"
@@ -577,8 +594,9 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       inHouse.delete('')
     }
     const houseSection=inHouse.size?'## Заведения в самом доме\n'+[...inHouse].slice(0,40).map(name=>'- '+name).join('\n')+'\n\n':''
-    const report = tidy(warning + dated + houseSection + overview + summary + ratingSection + sunParagraph(bbox) + await nearby + (ai.text || viewing) +
-      '\n\n## Места в выборке Google Maps\n'+toOrgText(places.slice(0,30)))
+    const rated=ratedPlaces(classified,center[0],center[1])
+    const report = tidy(warning + dated + houseSection + overview + summary + ratingSection + sunParagraph(bbox).replace('**Солнце.** ','## Солнце\n') + await nearby + (ai.text || viewing) +
+      (rated?'\n\n## Лучшие места рядом по отзывам\n'+rated:''))
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       infrastructure:toOrganizations(extra),scores,categories:categoriesAll,

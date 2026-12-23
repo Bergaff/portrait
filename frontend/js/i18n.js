@@ -456,6 +456,7 @@ City Portrait · Отчёт о районе | City Portrait · Area report | Cit
 Графики | Charts | Diagramme
 Данные собраны скраперами карт и OpenStreetMap, могут устаревать. Проверяйте статус заведений. | Data comes from map services and OpenStreetMap and may be out of date. Check the status of places. | Die Daten stammen aus Kartendiensten und OpenStreetMap und können veraltet sein. Prüfen Sie den Status der Orte.
 стр. {n} из {n} | page {} of {} | Seite {} von {}
+Скачать PDF | Download PDF | PDF herunterladen
 Готовлю файл | Preparing the file | Datei wird vorbereitet
 Сначала сформируйте отчёт: кнопка «Полный отчёт». | Create the report first with the “Full report” button. | Erstellen Sie zuerst den Bericht über „Vollständiger Bericht“.
 Не удалось нарисовать страницы отчёта: canvas вернул пустоту. Обновите страницу и сформируйте отчёт заново. | Could not draw the report pages. Refresh the page and create the report again. | Die Berichtsseiten konnten nicht gezeichnet werden. Laden Sie die Seite neu und erstellen Sie den Bericht erneut.
@@ -694,6 +695,7 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Неполная выборка. | Incomplete sample. | Unvollständige Stichprobe.
 Сбор не завершился. Показаны только полученные места в выбранном радиусе. | Collection did not finish. Only the places received within the selected radius are shown. | Die Abfrage wurde nicht abgeschlossen. Es werden nur die erhaltenen Orte im gewählten Radius angezeigt.
 Заведения в самом доме | Businesses inside the building | Betriebe im Haus selbst
+Лучшие места рядом по отзывам | Best-reviewed places nearby | Am besten bewertete Orte in der Nähe
 Места в выборке Google Maps | Places in the Google Maps sample | Orte in der Google-Maps-Stichprobe
 Что отмечают посетители рядом | What visitors nearby mention | Was Besucher in der Nähe erwähnen
 Шум и музыка | Noise and music | Lärm und Musik
@@ -717,6 +719,7 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 В полдень у летнего солнцестояния солнце поднимается на {n}°, в равноденствие — на {n}°, у зимнего солнцестояния — всего на {n}°. | At noon the sun rises to {}° around the summer solstice, {}° at the equinox and only {}° around the winter solstice. | Mittags steht die Sonne zur Sommersonnenwende bei {}°, zur Tagundnachtgleiche bei {}° und zur Wintersonnenwende nur bei {}°.
 Если напротив стоит другой дом, зимой он может закрывать свет даже в середине дня. | A building opposite may block the light in winter even at midday. | Ein Gebäude gegenüber kann im Winter selbst mittags das Licht nehmen.
 Обратите внимание, затеняют ли окна соседние дома и деревья. | Check whether nearby buildings and trees shade the windows. | Achten Sie darauf, ob Nachbargebäude und Bäume die Fenster beschatten.
+Солнце | Sunlight | Sonne
 Солнце. | Sunlight. | Sonne.
 Для утреннего света выбирайте восточные окна, для вечернего — западные. | Choose east-facing windows for morning light and west-facing ones for the evening. | Wählen Sie Ostfenster für Morgenlicht und Westfenster für Abendlicht.
 Ближайший адрес относится к району {}. | The nearest address belongs to the {} district. | Die nächste Adresse gehört zum Stadtteil {}.
