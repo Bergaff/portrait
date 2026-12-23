@@ -434,7 +434,8 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     return fail(429,'Лимит запросов исчерпан. Попробуйте позже.')
   const pending=(run:string,elapsed:number)=>json({status:'RUNNING',run_id:run,elapsed},{status:202,headers:{'cache-control':'no-store'}})
   if(active && !(active.stage?.startsWith('apify:') && active.stage.length>6)){
-    if(active.elapsed<210) return pending(active.run,active.elapsed)
+    // Up to 320 s of collection plus the report itself.
+    if(active.elapsed<440) return pending(active.run,active.elapsed)
     return fail(409,'Предыдущий разбор прервался. Новый сбор не запущен. Обратитесь в поддержку.')
   }
   if(body.resume===true && !active){

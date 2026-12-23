@@ -104,7 +104,7 @@ export async function admin(req:Request,env:Env) {
     const recent=await db.prepare(`SELECT ref,issued,started,status,cached,places,reviews,actor_usd,
       (SELECT cents FROM apify_holds WHERE run=orders.run) reserved,tokens_in tin,tokens_out tout,
       CASE WHEN ai LIKE 'apify:%' THEN 'Apify' WHEN ai='building' THEN 'Подготовка' ELSE ai END ai,
-      status='running' AND started<datetime('now','-5 minutes') stale,
+      status='running' AND started<datetime('now','-8 minutes') stale,
       d.reason,d.ai_code FROM orders LEFT JOIN report_diagnostics d ON d.run=orders.run
       ORDER BY orders.rowid DESC LIMIT 25`).all()
     const aiStatus=(await db.prepare('SELECT channel,code,updated FROM ai_status').all()).results

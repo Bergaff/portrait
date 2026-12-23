@@ -151,7 +151,7 @@ assert.equal((await post('scrape/start',{...area,circle:null,bbox:'55.3,36.8,56.
 assert.equal((await post('scrape/start',{...area,circle:{lat:55.75,lon:37.62,radius:1201}},token)).status,400)
 assert.equal((await post('scrape/start',{...area,reopen:true},token)).status,409)
 assert.equal(await balance(),1)
-assert.equal((await admin({...config,apifyCents:79})).status,200)
+assert.equal((await admin({...config,apifyCents:59})).status,200)
 assert.equal((await post('scrape/start',{...area,maxTotalChargeUsd:0.1},token)).status,429)
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,0)
 assert.equal(await balance(),1)
@@ -182,8 +182,8 @@ const stats=await (await worker.fetch(new Request('https://atlas.test/api/admin'
 assert.equal(stats.days[0].done,1)
 assert.equal(stats.days[0].sales,2)
 assert.equal(stats.days[0].tin,160)
-assert.equal(stats.spend.reserved,80)
-assert.equal(stats.recent.find(r=>r.status==='done').reserved,80)
+assert.equal(stats.spend.reserved,60)
+assert.equal(stats.recent.find(r=>r.status==='done').reserved,60)
 assert(!JSON.stringify(stats).includes(buyer))
 assert.equal(requests.filter(x=>x.includes('deepseek.com')).length,1)
 assert.equal(requests.filter(x=>x.includes('/acts/')).length,1)
@@ -368,7 +368,7 @@ env.APIFY_SYNC_WAIT_SEC='55'
 global.fetch=async (target,init)=>{
   const url=String(target)
   if(url.includes('/acts/')){
-    assert(url.includes('maxTotalChargeUsd=1&timeout=135&restartOnError=false'))
+    assert(url.includes('maxTotalChargeUsd=1&timeout=300&restartOnError=false'))
     starts++
     return Response.json({data:{id:'slow',status:'RUNNING',defaultDatasetId:'dataset'}})
   }
@@ -391,6 +391,11 @@ const resume=radius=>tgCall('scrape/start',{method:'POST',headers:{origin,cookie
  body:JSON.stringify({...area,test:true,resume:true,circle:{...area.circle,radius}})})
 assert.equal((await resume(821)).status,409)
 assert.equal((await testRun(820)).status,202)
+// While the report is being written after a long collection, the client must keep waiting.
+const slow=db.prepare("SELECT digest,ai,started FROM orders WHERE status='running' AND ai='apify:slow'").get()
+db.prepare("UPDATE orders SET ai='building',started=datetime('now','-330 seconds') WHERE digest=?").run(slow.digest)
+assert.equal((await resume(820)).status,202)
+db.prepare('UPDATE orders SET ai=?,started=? WHERE digest=?').run(slow.ai,slow.started,slow.digest)
 const partial=await (await resume(820)).json()
 assert.equal((await (await resume(820)).json()).run_id,partial.run_id)
 assert.equal(partial.partial,true)
@@ -489,7 +494,7 @@ console.log('Signed Telegram tests, origin, role revocation, idempotency, spendi
 const health = async () => (await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()).checks
 const diagnostic=await (await worker.fetch(new Request('https://atlas.test/api/health'),env,{})).json()
 assert.deepEqual(diagnostic.apify_policy.limits.map(p=>[p.radius_m,p.max_places,p.max_charge_usd,p.actor_timeout_sec,p.wait_sec]),
- [[400,50,0.5,75,90],[800,90,0.8,105,120],[1200,120,1,135,150]])
+ [[400,50,0.5,150,165],[800,72,0.6,240,255],[1200,120,1,300,315]])
 assert.equal((await admin({...config,daily:100,apifyCents:50})).status,200)
 db.exec("UPDATE orders SET started=datetime('now','-2 days') WHERE started IS NOT NULL; UPDATE apify_holds SET day=date('now','-2 days')")
 for(const k of store.keys()) if(k.startsWith('rl:pro:')) store.delete(k)
@@ -512,19 +517,21 @@ const race=await Promise.all([testRun(400),testRun(390)])
 assert.deepEqual(race.map(r=>r.status).sort(),[202,429])
 assert.equal(attempts.length,1)
 assert.equal(db.prepare("SELECT sum(cents) n FROM apify_holds WHERE day=date('now')").get().n,50)
-assert.equal((await admin({...config,daily:100,apifyCents:230})).status,200)
+assert.equal((await admin({...config,daily:100,apifyCents:210})).status,200)
 assert.equal((await testRun(795)).status,202)
 assert.equal((await testRun(1200)).status,202)
-for(const [i,[cost,seconds,places]] of [[0.5,75,50],[0.8,105,90],[1,135,120]].entries()){
+for(const [i,[cost,seconds,places]] of [[0.5,150,50],[0.6,240,72],[1,300,120]].entries()){
   const [q,input]=attempts[i]
   assert.equal(+q.get('maxTotalChargeUsd'),cost)
   assert.equal(+q.get('timeout'),seconds)
   assert.equal(q.get('restartOnError'),'false')
   assert.equal(input.maxCrawledPlacesPerSearch,Math.floor(places/input.searchStringsArray.length))
   assert.equal(input.maxReviews,3)
+  // Free-plan price: place, detail page and three reviews. A full run must fit its cap.
+  assert(input.maxCrawledPlacesPerSearch*input.searchStringsArray.length*0.0075<=cost)
 }
 assert.equal((await testRun(399)).status,429)
-assert.equal((await admin({...config,daily:100,apifyCents:300})).status,200)
+assert.equal((await admin({...config,daily:100,apifyCents:260})).status,200)
 db.exec("UPDATE orders SET actor_usd=1.05 WHERE run IN (SELECT run FROM apify_holds WHERE day=date('now'))")
 assert.equal((await testRun(399)).status,429)
 assert.equal(attempts.length,3)

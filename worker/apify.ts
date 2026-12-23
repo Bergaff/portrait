@@ -9,10 +9,12 @@ import type { NormalizedPlace } from './places'
 const DEFAULT_ACTOR = 'nwua9Gu5YrADL7ZDj'
 const RUN_TTL_SEC = 900 // результат запуска живёт 15 минут
 
+// The actor bills per place, detail page and review; run time is included in the price.
+// Time limits can therefore be generous, while places and cents bound the cost.
 const tiers=[
-  {radius:400,places:50,cents:50,seconds:75},
-  {radius:800,places:90,cents:80,seconds:105},
-  {radius:1200,places:120,cents:100,seconds:135},
+  {radius:400,places:50,cents:50,seconds:150},
+  {radius:800,places:72,cents:60,seconds:240},
+  {radius:1200,places:120,cents:100,seconds:300},
 ] as const
 
 /** Search terms for the actor. English works in every country; Russian ones gave weak matches abroad. */
@@ -44,7 +46,7 @@ function policy(env:Env,radius:number) {
   const wait=Number(env.APIFY_SYNC_WAIT_SEC)
   return {...tier,places:Math.min(tier.places,Number.isInteger(n)&&n>0?n:50),
     cents:Math.min(APIFY_CENTS,tier.cents),
-    wait:Math.min(150,Math.max(tier.seconds+15,Number.isFinite(wait)?wait:0))}
+    wait:Math.min(320,Math.max(tier.seconds+15,Number.isFinite(wait)?wait:0))}
 }
 type Policy=ReturnType<typeof policy>
 export function apifyPolicy(env:Env) {

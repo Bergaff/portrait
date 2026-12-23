@@ -3400,7 +3400,7 @@ async function runProAnalysis(categories, test=false, reopen=false) {
     btn.disabled = true;
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
-    addBotMessage("Собираю рейтинги и отзывы. Отчёт появится здесь, обычно в течение трёх минут.");
+    addBotMessage("Собираю рейтинги и отзывы. Отчёт появится здесь. Это может занять до шести минут.");
     try {
         const selection=Object.assign(areaBody(),{categories,test,reopen,house:houseNumber(rental?.name)});
         const owner=currentUser.id;
@@ -3422,7 +3422,7 @@ async function runProAnalysis(categories, test=false, reopen=false) {
             // Even after a lost response, subsequent requests can only resume.
             selection.resume=true;
             const elapsed=Math.round((Date.now()-started)/1000);
-            if(elapsed>210) {addBotMessage("Откройте тот же разбор повторно, чтобы проверить готовность.");return;}
+            if(elapsed>440) {addBotMessage("Откройте тот же разбор повторно, чтобы проверить готовность.");return;}
             btn.textContent="Собираю · "+Math.max(elapsed,d?.elapsed||0)+" с";
             await new Promise(resolve=>setTimeout(resolve,2000));
         }

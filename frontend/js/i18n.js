@@ -490,7 +490,7 @@ PDF не собрался: {} | The PDF could not be created: {} | Das PDF konnt
 Сервис авторизации временно недоступен. Повторите попытку. | The sign-in service is temporarily unavailable. Please try again. | Der Anmeldedienst ist vorübergehend nicht verfügbar. Bitte versuchen Sie es erneut.
 Разбор района доступен после входа. | The full analysis is available after you sign in. | Die Vollanalyse ist nach der Anmeldung verfügbar.
 Собираю... | Collecting... | Wird gesammelt...
-Собираю рейтинги и отзывы. Отчёт появится здесь, обычно в течение трёх минут. | Collecting ratings and reviews. The report will appear here, usually within three minutes. | Bewertungen und Rezensionen werden gesammelt. Der Bericht erscheint hier, meist innerhalb von drei Minuten.
+Собираю рейтинги и отзывы. Отчёт появится здесь. Это может занять до шести минут. | Collecting ratings and reviews. The report will appear here. It can take up to six minutes. | Bewertungen und Rezensionen werden gesammelt. Der Bericht erscheint hier. Das kann bis zu sechs Minuten dauern.
 Откройте тот же разбор повторно, чтобы проверить готовность. | Open the same analysis again to check whether it is ready. | Öffnen Sie dieselbe Analyse erneut, um zu prüfen, ob sie fertig ist.
 Собираю | Collecting | Wird gesammelt
 {n} с | {} s | {} s
