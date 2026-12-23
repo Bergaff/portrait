@@ -2303,8 +2303,9 @@ body { --frame:color-mix(in srgb,var(--foreground) 55%,var(--background)) }
 #reset-dock { position:sticky; top:0; height:0; z-index:6 }
 #reset-dock[hidden] { display:none }
 #reset-dock button { position:absolute; top:8px; left:16px; right:16px; min-height:44px; background:var(--background); color:var(--foreground);
-    border:1px solid var(--primary); font-weight:600; cursor:pointer; box-shadow:0 -9px 0 1px var(--background),0 4px 14px #0007 }
+    border:1px solid var(--primary); font-weight:600; cursor:pointer; }
 #reset-dock button:hover { background:var(--primary); color:var(--primary-foreground) }
 .compare-verdict > .btn-outline { width:100%; min-height:44px; margin-top:8px; border-color:var(--frame) }
 .compare-verdict > .btn-primary { width:100%; min-height:44px }
 .history-empty + .btn-primary { margin-top:10px }
+#reset-dock::before { content:""; position:absolute; top:0; left:0; right:0; height:60px; background:var(--background); border-bottom:1px solid var(--border) }
