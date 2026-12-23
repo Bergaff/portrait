@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import {JSDOM} from 'jsdom'
 import ts from 'typescript'
+import {buildSync} from 'esbuild'
 import worker from '../worker/standalone.js'
 
 const cyr=/[А-Яа-яЁё]/
@@ -88,6 +89,28 @@ assert.equal(en.tr('Ближайший адрес относится к райо
   'The nearest address belongs to the Śródmieście district. The map calls this part Mokotów.')
 assert.equal(en.trText('**Бары и клубы** · в радиусе 800 м'),'**Bars and clubs** · within 800 m')
 assert.equal(en.tr("- MORANDI: Women's clothing store · ★4.9 · 71 отз. · временно закрыто"),"- MORANDI: Women's clothing store · ★4.9 · 71 reviews · temporarily closed")
+
+// The map-based report sections: a rich centre, a bare suburb and an empty map, in every language.
+{
+  const {outputFiles}=buildSync({entryPoints:['worker/insights.ts'],bundle:true,format:'esm',write:false})
+  const {briefSection,collectFacts,daySection,viewingChecklist}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+  const spot=(types,m,name='Place '+types+m)=>({name,category:'',types:[types],rating:4.5,reviews_count:50,status:'OPERATIONAL',lat:52.2+m/111320,lon:21})
+  const facts=(places,rest={})=>collectFacts(places,52.2,21,{mapKnown:true,radius:800,inHouse:0,reviews:'',...rest})
+  const all=['bus_stop','supermarket','pharmacy','cafe','restaurant','park','school','fitness_centre','clinic']
+  const topics=['Шум и музыка','Стройка и ремонт','Запахи']
+  const runs=[
+    facts([...all.map((t,i)=>spot(t,100+i*10)),...Array.from({length:12},(_,i)=>spot('cafe',200+i)),spot('bar',150)],{inHouse:3}),
+    ...topics.map(t=>facts([],{mapKnown:false,reviews:'- **'+t+'.** трудно найти свободное место'})),
+    facts([spot('pub',290),spot('pub',300),spot('pub',310),spot('pub',320),spot('pub',330)]),
+    facts(['pharmacy','school','park'].map(t=>spot(t,390))),facts(all.map(t=>spot(t,750)))]
+  for(const f of runs) for(const text of [briefSection(f),daySection(f),viewingChecklist(f)])
+    for(const w of [en,de]) assert.doesNotMatch(w.trText(text),cyr)
+  assert.match(briefSection(runs[0]),/Плюсы[\s\S]*ближайший бар или клуб в 150 м[\s\S]*без машины/)
+  // A failed map request must not turn into "there are no shops here".
+  assert.doesNotMatch(briefSection(facts([],{mapKnown:false})),/не отмечены/)
+  assert.equal(daySection(facts([])),'')
+  assert.doesNotMatch(daySection(facts([...all.map(t=>spot(t,300)),{...spot('school',50,'Drive'),category:'Driving school'}])),/Drive/)
+}
 
 // Workers reject redirect:"error" at run time; Node accepts it, so check the source.
 for(const file of fs.readdirSync('worker').filter(f=>/^(?!inline|standalone).*\.ts$/.test(f)))

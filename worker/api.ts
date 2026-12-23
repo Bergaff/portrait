@@ -3,6 +3,7 @@ import { topicFor } from './chat'
 import {nearbyAreas} from './nearby-areas'
 import {saveSample,syncVenues,venueKind} from './venue-sync'
 import {recordReport,activeReport,buyerReference,claimTest,claim,metric,deepReport,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
+import { briefSection, collectFacts, daySection, viewingChecklist } from './insights'
 import { nearbyReport, reviewReport, sunParagraph, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -577,7 +578,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     }))
     const routeFacts=routes.map(({label,meters})=>'до '+label+' — '+meters+' м').join(', ')
     const ai = await deepReport(env, writeIn(env)+AI_SYSTEM_RULES+
-      '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Не описывай поведение посетителей и дела двора, которых нет в данных. Не переводи метры в минуты. Пиши без первого лица, без оговорок о данных и без вступления к советам. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
+      '\nНапиши раздел «Что проверить перед арендой» для человека, который идёт на просмотр. Свяжи местные особенности с повседневными ситуациями. Дай два конкретных совета простым языком. Без описания методики, объёма выборки и повторения раздела отзывов. Не придумывай факты. Не описывай поведение посетителей и дела двора, которых нет в данных. Не переводи метры в минуты. Не перечисляй все расстояния и не пиши чек-лист: они уже есть в отчёте. Пиши без первого лица, без оговорок о данных и без вступления к советам. Упоминания не доказывают проблему. Не называй людей. Расстояния по прямой: '+routeFacts+'\n'+summary+
       '\nКоличество мест по категориям: '+JSON.stringify(categoriesAll))
     aiCode=ai.code
     stage="запись расхода DeepSeek в D1"
@@ -585,7 +586,6 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     await env.LEDGER.prepare("UPDATE orders SET tokens_in=?, tokens_out=? WHERE digest=?")
       .bind(ai.input,ai.output,ticket.key).run()
     const warning=res.partial?'**Неполная выборка.** Сбор не завершился. Показаны только полученные места в выбранном радиусе.\n\n':''
-    const dated=res.cached && Date.now()-res.asOf>3600_000?'Рейтинги и отзывы собраны '+new Date(res.asOf).toISOString().slice(0,10)+'.\n\n':''
     const found=await house
     const inHouse=new Set<string>()
     if(found?.building) {
@@ -595,7 +595,10 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     }
     const houseSection=inHouse.size?'## Заведения в самом доме\n'+[...inHouse].slice(0,40).map(name=>'- '+name).join('\n')+'\n\n':''
     const rated=ratedPlaces(classified,center[0],center[1])
-    const report = tidy(warning + dated + houseSection + overview + summary + ratingSection + sunParagraph(bbox).replace('**Солнце.** ','## Солнце\n') + await nearby + (ai.text || viewing) +
+    const facts=collectFacts(inventory,center[0],center[1],{mapKnown:extra.length>0,inHouse:inHouse.size,reviews:summary,
+      radius:area.kind==='circle'?Math.round(area.radius):0})
+    if(!facts.radius) facts.mapKnown=false
+    const report = tidy(warning + briefSection(facts) + houseSection + overview + summary + ratingSection + sunParagraph(bbox).replace('**Солнце.** ','## Солнце\n') + daySection(facts) + await nearby + (ai.text || viewing) + '\n\n' + viewingChecklist(facts) +
       (rated?'\n\n## Лучшие места рядом по отзывам\n'+rated:''))
     const payload = {
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,

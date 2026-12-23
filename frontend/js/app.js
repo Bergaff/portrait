@@ -2893,17 +2893,18 @@ function buildReportPages(theme="classic",printCharts=null) {
         if (!raw.trim() && y < 70) return;
         const line = raw.trim().replace(/\*\*/g,"");
         const isHeading = /^#{1,3}\s/.test(line);
+        const isLabel = /^\*\*[^*]+\*\*$/.test(raw.trim());
         const text = isHeading ? line.replace(/^#{1,3}\s*/, "") : line;
         const font = isHeading
             ? `600 ${PDF_FONT.h2}px Helvetica, Arial, sans-serif`
-            : `${PDF_FONT.body}px Helvetica, Arial, sans-serif`;
+            : `${isLabel ? "600 " : ""}${PDF_FONT.body}px Helvetica, Arial, sans-serif`;
         ctx = page.getContext("2d");
         ctx.font = font;
         const lineHeight = isHeading ? 18 : 14;
         const wrapped = text ? wrapTextLines(ctx, text, W - M * 2) : [""];
         wrapped.forEach((w) => {
             // A heading never stays alone at the bottom of a page.
-            const need = isHeading ? 54 : lineHeight;
+            const need = isHeading ? 54 : isLabel ? 30 : lineHeight;
             if (y + need > H - M) {
                 startPage(false);
                 ctx = page.getContext("2d");

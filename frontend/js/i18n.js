@@ -691,7 +691,6 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Назначьте просмотр на время, когда вы обычно возвращаетесь с работы. | Book the viewing for the time you usually come home. | Vereinbaren Sie die Besichtigung zu der Zeit, zu der Sie gewöhnlich nach Hause kommen.
 По пути от остановки посмотрите, хорошо ли освещены переходы и двор. | On the way from the stop, check whether the crossings and courtyard are well lit. | Achten Sie auf dem Weg von der Haltestelle darauf, ob Übergänge und Hof gut beleuchtet sind.
 В спальне откройте окно на минуту, а затем закройте. Так вы услышите, насколько окна приглушают уличный шум. | Open the bedroom window for a minute, then close it. You will hear how well it blocks street noise. | Öffnen Sie das Schlafzimmerfenster eine Minute lang und schließen Sie es wieder. So hören Sie, wie gut es Straßenlärm dämpft.
-Рейтинги и отзывы собраны {}. | Ratings and reviews were collected on {}. | Bewertungen und Rezensionen wurden am {} erfasst.
 Неполная выборка. | Incomplete sample. | Unvollständige Stichprobe.
 Сбор не завершился. Показаны только полученные места в выбранном радиусе. | Collection did not finish. Only the places received within the selected radius are shown. | Die Abfrage wurde nicht abgeschlossen. Es werden nur die erhaltenen Orte im gewählten Radius angezeigt.
 Заведения в самом доме | Businesses inside the building | Betriebe im Haus selbst
@@ -741,6 +740,57 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Двойной клик | Double click | Doppelklick
 выделяет категорию на карте | highlights a category on the map | hebt eine Kategorie auf der Karte hervor
 возвращает все категории | brings all categories back | zeigt wieder alle Kategorien
+Коротко о месте | The place in brief | Der Ort in Kürze
+Плюсы | Advantages | Vorteile
+Кому подойдёт | Who it suits | Für wen es passt
+Продукты рядом: до ближайшего магазина {n} м. | Groceries close by: the nearest shop is {} m away. | Lebensmittel in der Nähe: Der nächste Laden ist {} m entfernt.
+Остановка рядом: до неё {n} м. | Public transport close by: the stop is {} m away. | Haltestelle in der Nähe: Sie ist {} m entfernt.
+Есть где гулять: до ближайшего парка {n} м. | Somewhere to walk: the nearest park is {} m away. | Platz zum Spazieren: Der nächste Park ist {} m entfernt.
+Аптека рядом: до неё {n} м. | Pharmacy close by: it is {} m away. | Apotheke in der Nähe: Sie ist {} m entfernt.
+Большой выбор кафе и ресторанов: {n} в пределах 500 м. | Plenty of cafés and restaurants: {} within 500 m. | Viele Cafés und Restaurants: {} im Umkreis von 500 m.
+Школа или детский сад недалеко: до ближайшего {n} м. | School or kindergarten not far: the nearest is {} m away. | Schule oder Kindergarten nicht weit: {} m bis zur nächsten Einrichtung.
+Возможен шум вечером: ближайший бар или клуб в {n} м. | Possible evening noise: the nearest bar or club is {} m away. | Abends möglicherweise laut: Die nächste Bar oder der nächste Club ist {} m entfernt.
+Возможен шум вечером: баров и клубов в пределах 500 м — {n}. | Possible evening noise: {} bars and clubs within 500 m. | Abends möglicherweise laut: {} Bars und Clubs im Umkreis von 500 m.
+Посетители мест рядом упоминают шум или музыку. | Visitors to nearby places mention noise or music. | Besucher von Orten in der Nähe erwähnen Lärm oder Musik.
+Посетители мест рядом упоминают стройку или ремонт. | Visitors to nearby places mention construction or renovation. | Besucher von Orten in der Nähe erwähnen Baustellen oder Renovierungen.
+Посетители мест рядом жалуются на парковку. | Visitors to nearby places complain about parking. | Besucher von Orten in der Nähe beklagen die Parksituation.
+Посетители мест рядом упоминают запахи. | Visitors to nearby places mention smells. | Besucher von Orten in der Nähe erwähnen Gerüche.
+Далеко за продуктами: ближайший вариант в {n} м. | Groceries are far: the nearest option is {} m away. | Weiter Weg zum Einkaufen: Die nächste Möglichkeit ist {} m entfernt.
+Далеко до остановки: ближайший вариант в {n} м. | The stop is far: the nearest option is {} m away. | Weiter Weg zur Haltestelle: Die nächste Möglichkeit ist {} m entfernt.
+Далеко до аптеки: ближайший вариант в {n} м. | The pharmacy is far: the nearest option is {} m away. | Weiter Weg zur Apotheke: Die nächste Möglichkeit ist {} m entfernt.
+Продуктовые магазины в радиусе {n} м на карте не отмечены. | No grocery shops are marked on the map within {} m. | Im Umkreis von {} m sind auf der Karte keine Lebensmittelläden verzeichnet.
+Остановки в радиусе {n} м на карте не отмечены. | No stops are marked on the map within {} m. | Im Umkreis von {} m sind auf der Karte keine Haltestellen verzeichnet.
+Аптеки в радиусе {n} м на карте не отмечены. | No pharmacies are marked on the map within {} m. | Im Umkreis von {} m sind auf der Karte keine Apotheken verzeichnet.
+В самом доме работают заведения: {n}. | Businesses in the building itself: {}. | Betriebe im Haus selbst: {}.
+Возможны шум, запахи и доставка. | Noise, smells and deliveries are possible. | Lärm, Gerüche und Lieferverkehr sind möglich.
+Тем, кто живёт без машины: остановка и продукты рядом. | People without a car: a stop and groceries are close by. | Menschen ohne Auto: Haltestelle und Lebensmittel sind in der Nähe.
+Семье с детьми: рядом учёба и место для прогулок. | Families with children: a school or kindergarten and somewhere to walk are close by. | Familien mit Kindern: Schule oder Kindergarten und Platz zum Spazieren sind in der Nähe.
+Тем, кто часто ест вне дома. | People who often eat out. | Menschen, die oft auswärts essen.
+Владельцам собак и тем, кто любит гулять. | Dog owners and people who like walking. | Hundebesitzer und alle, die gern spazieren gehen.
+Обычный день пешком | An ordinary day on foot | Ein normaler Tag zu Fuß
+Остановка, продукты и аптека — всё в пределах {n} м от дома. | A stop, groceries and a pharmacy are all within {} m of the home. | Haltestelle, Lebensmittel und Apotheke liegen alle höchstens {} m vom Haus entfernt.
+Расстояния по прямой, реальный путь длиннее. | Distances are in a straight line, the real walk is longer. | Entfernungen in Luftlinie, der tatsächliche Weg ist länger.
+Утро | Morning | Morgens
+День | Daytime | Tagsüber
+Вечер | Evening | Abends
+Кофе и выпечка | Coffee and pastries | Kaffee und Gebäck
+Остановка | Stop | Haltestelle
+Школа или сад | School or kindergarten | Schule oder Kindergarten
+Ужин | Dinner | Abendessen
+Прогулка | Walk | Spaziergang
+Чек-лист для просмотра | Viewing checklist | Checkliste für die Besichtigung
+Вернитесь к дому в пятницу после 22:00: бар или клуб в {n} м. | Come back on a Friday after 10 pm: there is a bar or club {} m away. | Kommen Sie an einem Freitag nach 22 Uhr wieder: Eine Bar oder ein Club ist {} m entfernt.
+Вернитесь к дому вечером, когда соседи уже дома. | Come back in the evening when the neighbours are home. | Kommen Sie abends wieder, wenn die Nachbarn zu Hause sind.
+Спросите, до какого часа работают заведения в доме, где у них вытяжка и куда приезжает доставка. | Ask how late the businesses in the building stay open, where their extractor vents out and where deliveries arrive. | Fragen Sie, wie lange die Betriebe im Haus geöffnet sind, wo ihre Abluft austritt und wo Lieferungen ankommen.
+Пройдите от остановки до подъезда с часами в руках. | Walk from the stop to the entrance and time it. | Gehen Sie von der Haltestelle zum Eingang und stoppen Sie die Zeit.
+Закройте окна в спальне и минуту послушайте. | Close the bedroom windows and listen for a minute. | Schließen Sie die Schlafzimmerfenster und hören Sie eine Minute hin.
+Определите по компасу, куда выходят окна. | Use a compass to see which way the windows face. | Prüfen Sie mit einem Kompass, in welche Richtung die Fenster zeigen.
+Включите воду на кухне и в ванной: проверьте напор и как быстро идёт горячая. | Run the kitchen and bathroom taps: check the pressure and how quickly hot water comes. | Drehen Sie das Wasser in Küche und Bad auf: Prüfen Sie den Druck und wie schnell es warm wird.
+Осмотрите углы, откосы и потолок в ванной: нет ли плесени и следов протечек. | Look at the corners, window reveals and bathroom ceiling for mould and leak marks. | Sehen Sie sich Ecken, Fensterlaibungen und die Badezimmerdecke auf Schimmel und Wasserflecken an.
+Проверьте мобильную связь в каждой комнате. | Check the mobile signal in every room. | Prüfen Sie den Handyempfang in jedem Zimmer.
+Попросите счета за отопление и коммунальные услуги за зимний месяц. | Ask for the heating and utility bills for a winter month. | Lassen Sie sich die Heiz- und Nebenkosten für einen Wintermonat zeigen.
+Уточните, где можно парковаться и сколько это стоит. | Ask where you can park and what it costs. | Fragen Sie, wo Sie parken können und was es kostet.
+Сфотографируйте счётчики и дефекты до подписания договора. | Photograph the meters and any defects before you sign. | Fotografieren Sie Zähler und Mängel vor der Unterschrift.
 `;
 
 const LANGS = ["en","ru","de"];
