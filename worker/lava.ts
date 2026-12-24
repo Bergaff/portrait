@@ -16,14 +16,17 @@ const table=(db:Ledger)=>db.prepare(`CREATE TABLE IF NOT EXISTS payments (
   invoice TEXT PRIMARY KEY, owner TEXT NOT NULL, plan TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'new', created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)`).run()
 
+class LavaError extends Error { constructor(public code:number,public reason:string) { super('HTTP '+code) } }
 async function lava<T>(env:Env,path:string,body?:unknown):Promise<T> {
-  const r=await fetch(API+path,{method:body?'POST':'GET',redirect:'manual',signal:AbortSignal.timeout(7000),
+  const r=await fetch(API+path,{method:body?'POST':'GET',redirect:'manual',signal:AbortSignal.timeout(body?20000:7000),
     headers:{accept:'application/json','content-type':'application/json','x-api-key':env.LAVA_API_KEY!.trim()},
     ...(body?{body:JSON.stringify(body)}:{})})
   if(!r.ok) {
     // The reply may repeat the buyer's email, so only the code reaches the log.
     console.error('lava.top '+path.split('?')[0].replace(/[a-f0-9-]{36}/,'ID')+' HTTP '+r.status)
-    throw Error('HTTP '+r.status)
+    const reply=await r.json().catch(()=>null) as {error?:unknown;details?:unknown}|null
+    throw new LavaError(r.status,[reply?.error,reply?.details && JSON.stringify(reply.details)].filter(x=>x && x!=='{}').join(' · ')
+      .replace(/[^\s"'<>=:]+@[^\s"'<>,}]+/g,'(почта)').slice(0,300))
   }
   return await r.json() as T
 }
@@ -61,11 +64,20 @@ async function findOffers(env:Env) {
     const same=found.filter(o=>o.cents===plan.eur),own=same.filter(o=>o.own)
     return [plan.name,own[0]?.id || (same.length===1?same[0].id:'')]
   }))
+  // Reading the products takes seconds, so the buyer should not wait for it.
+  await env.PORTRAIT_KV.put('lava:offers',JSON.stringify({at:Date.now(),offers}),{expirationTtl:86400}).catch(()=>{})
   return {offers,products,seen:seen.slice(0,20)}
+}
+const savedOffers=async(env:Env)=>JSON.parse(await env.PORTRAIT_KV.get('lava:offers').catch(()=>null)||'null') as {at:number;offers:Record<string,string>}|null
+/** Runs when the plans are opened: by the time of the payment the offers are known and fresh. */
+export async function warmOffers(env:Env) {
+  if(!lavaReady(env)) return
+  const saved=await savedOffers(env)
+  if(!saved || Date.now()-saved.at>600000) await findOffers(env).catch(()=>{})
 }
 
 const BAD_PROMO='Промокод не подошёл. Проверьте код или оставьте поле пустым.'
-export async function checkout(env:Env,req:Request,user:string):Promise<Response> {
+export async function checkout(env:Env,req:Request,user:string,ctx:WorkerContext):Promise<Response> {
   const origin=new URL(req.url).origin
   if(req.headers.get('origin')!==origin) return fail(403,'Недопустимый источник запроса.')
   if(!user) return fail(401,'Войдите перед оплатой.')
@@ -76,26 +88,41 @@ export async function checkout(env:Env,req:Request,user:string):Promise<Response
   const promo=typeof body?.promo==='string'?body.promo.trim():''
   if(!plan) return fail(400,'Неизвестный тариф')
   if(email.length>120 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) return fail(400,'Проверьте адрес почты.')
-  if(promo && !/^[\w-]{3,36}$/.test(promo)) return fail(400,BAD_PROMO)
-  const db=env.LEDGER!
+  if(promo && !/^[\w-]{3,36}$/.test(promo)) return fail(400,'В промокоде могут быть только латинские буквы, цифры, дефис и подчёркивание.')
+  const db=env.LEDGER!,started=Date.now()
+  // The last attempt is shown in the admin check: what lava.top answered and how long it took.
+  let asked=0
+  const log=(result:string)=>ctx.waitUntil(env.PORTRAIT_KV.put('lava:last',JSON.stringify({at:new Date().toISOString(),plan:plan.name,promo:!!promo,result,
+    prepare:(asked||Date.now())-started,invoice:asked?Date.now()-asked:0})).catch(()=>{}))
   // Stop before the payment, never after it.
-  if(!await salesOpen(db,plan)) return fail(503,'Продажи временно остановлены. Деньги не списаны.')
+  const [sales,saved]=await Promise.all([salesOpen(db,plan),savedOffers(env),table(db)])
+  if(!sales) return fail(503,'Продажи временно остановлены. Деньги не списаны.')
   try {
-    const offerId=(await findOffers(env)).offers[plan.name]
-    if(!offerId) throw Error('no offer '+plan.name)
+    const known=saved?.offers[plan.name]
+    const offer=known || (await findOffers(env)).offers[plan.name]
+    if(!offer) throw Error('no offer '+plan.name)
     const back=origin.replace(/^http:/,'https:')+'/?lang='+(env.UI_LANG||'en')+'&payment='
-    const invoice=await lava<{id?:string;paymentUrl?:string|null}>(env,'/api/v3/invoice',{email,offerId,currency:'EUR',...(promo?{promoCode:promo}:{}),
+    const create=(offerId:string)=>lava<{id?:string;paymentUrl?:string|null}>(env,'/api/v3/invoice',{email,offerId,currency:'EUR',...(promo?{promoCode:promo}:{}),
       buyerLanguage:env.UI_LANG==='ru'?'RU':'EN',successful_return_url:back+'done',failure_return_url:back+'failed',cancel_return_url:back+'cancelled'})
+    asked=Date.now()
+    const invoice=await create(offer).catch(async e=>{
+      // The price may have been created again in the cabinet since it was saved.
+      if(!known || !(e instanceof LavaError) || e.code!==404) throw e
+      const fresh=(await findOffers(env)).offers[plan.name]
+      if(!fresh || fresh===known) throw e
+      return create(fresh)
+    })
     if(!invoice.id || !ID.test(invoice.id)) throw Error('bad invoice')
     // There is nothing to pay after a 100% code, so lava.top gives no payment page.
     const url=invoice.paymentUrl || (promo?back+'done&invoiceId='+invoice.id:'')
     if(!url || new URL(url).protocol!=='https:') throw Error('bad invoice')
-    await table(db)
     // The buyer gets the payment address only after the invoice is tied to the account.
     await db.prepare('INSERT INTO payments(invoice,owner,plan) VALUES(?,?,?)').bind(invoice.id,await digest(user),plan.name).run()
+    log('')
     return json({url},{headers:{'cache-control':'no-store'}})
   } catch(e) {
-    if(promo && e instanceof Error && /^HTTP (400|404|409|422)$/.test(e.message)) return fail(400,BAD_PROMO)
+    log(e instanceof LavaError?e.message+(e.reason?' · '+e.reason:''):e instanceof Error?e.name+': '+e.message.slice(0,100):'error')
+    if(promo && e instanceof LavaError && [400,403,404,409,422].includes(e.code)) return fail(400,/already|exceeded/i.test(e.reason)?'Этот промокод уже использован для этой почты.':BAD_PROMO)
     console.error('checkout failed: '+(e instanceof Error?e.message:'error'))
     return fail(502,'Не удалось открыть оплату. Деньги не списаны. Попробуйте позже или напишите на support@cityportrait.app.')
   }
@@ -204,5 +231,6 @@ export async function lavaCheck(env:Env,ctx:WorkerContext) {
   const open=(await Promise.all(plans.map(async p=>await salesOpen(db,p)?p.name:''))).filter(Boolean)
   const payments=(await db.prepare('SELECT invoice,plan,status,created FROM payments ORDER BY created DESC,rowid DESC LIMIT 15').all()).results
   const hook=JSON.parse(await env.PORTRAIT_KV.get('lava:hook')||'null') as {type:string;at:string}|null
-  return {api,webhook,error,hint,mode,hook,products:catalog.products,seen:catalog.seen,offers:plans.filter(p=>catalog.offers[p.name]).map(p=>p.name),open,payments}
+  const last=JSON.parse(await env.PORTRAIT_KV.get('lava:last')||'null') as unknown
+  return {api,webhook,error,hint,mode,hook,last,products:catalog.products,seen:catalog.seen,offers:plans.filter(p=>catalog.offers[p.name]).map(p=>p.name),open,payments}
 }

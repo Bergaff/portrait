@@ -61,7 +61,7 @@ import type { Provider } from './signin'
 import { buildingAt, insideBuilding } from './building'
 import { langNames, namedCategories, questionLang, requestLang, writeIn } from './lang'
 import { countLang, logQuestion, visit } from './stats'
-import {checkout,checkoutStatus,lavaWebhook} from './lava'
+import {checkout,checkoutStatus,lavaWebhook,warmOffers} from './lava'
 import { supportRequest } from './support'
 
 const LEGACY_SLUG: Record<string, string> = {
@@ -961,10 +961,15 @@ export async function handleApi(
   if (path === '/api/visit' && method === 'POST') return visit(env,req)
 
   // --- auth / plans ---
-  if (path === '/api/buyer' && method === 'POST') return buyerReference(env,(await planStatus(env,req)).user_id)
+  if (path === '/api/buyer' && method === 'POST') {
+    const user = (await planStatus(env, req)).user_id
+    if (user) ctx.waitUntil(warmOffers(env))
+    return buyerReference(env, user)
+  }
   if (path === '/api/checkout' && method === 'POST') {
-    if (!(await rateLimit(env, req, 'checkout', 15, 3600))) return fail(429, 'Слишком много запросов')
-    return checkout(env, req, (await planStatus(env, req)).user_id)
+    const [allowed, account] = await Promise.all([rateLimit(env, req, 'checkout', 15, 3600), planStatus(env, req)])
+    if (!allowed) return fail(429, 'Слишком много запросов')
+    return checkout(env, req, account.user_id, ctx)
   }
   if (path === '/api/checkout/status' && method === 'POST') {
     if (!(await rateLimit(env, req, 'checkout-status', 120, 3600))) return fail(429, 'Слишком много запросов')

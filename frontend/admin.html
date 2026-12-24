@@ -248,6 +248,8 @@ bind('lava','click',async()=>{
   [!stopped.length,'Продажа пакетов разрешена',d.mode!==1?'Продажи выключены. В «Экономике пакета» выберите режим «Продажи и тесты» и нажмите «Сохранить лимиты».':'Не проходит по расчёту: '+stopped.join(', ')+'. Уменьшите «Прочие расходы»: для всех пакетов подходит до '+usd(Math.min(...stats.plans.map(p=>p.maxOther)))+'.']
  ]
  if(d.webhook) lines.push([!!d.hook,'Уведомления от Lava приходят. Последнее: '+(d.hook&&d.hook.type+' · '+localTime(d.hook.at.slice(0,19).replace('T',' '))+' UTC+3'),'От Lava ещё не было ни одного уведомления. Оно придёт после первой покупки, в том числе бесплатной по промокоду.'])
+ if(d.last){const sec=ms=>(ms/1000).toFixed(1)+' с',l=d.last,about=l.plan+(l.promo?' с промокодом':'')+' · '+localTime(l.at.slice(0,19).replace('T',' '))+' UTC+3 · подготовка '+sec(l.prepare)+', ответ Lava '+sec(l.invoice)
+  lines.push([!l.result,'Последнее оформление прошло: '+about,'Последнее оформление не прошло: '+about+'. Причина: '+l.result])}
  el('lava-state').replaceChildren(...lines.map(([ok,yes,no])=>Object.assign(document.createElement('p'),{textContent:(ok?'✓ '+yes:'✗ '+no)})))
  const states={new:'Не завершён',paid:'Оплачен',review:'Проверьте сумму',refunded:'Возврат'}
  table('lava-payments',['Создан','Пакет','Состояние','Номер в Lava'],d.payments.map(p=>[localTime(p.created),p.plan,states[p.status]||p.status,p.invoice]))

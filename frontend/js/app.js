@@ -3219,6 +3219,8 @@ function showPlans(paid=false) {
         title();
         next.onclick=start;
         if (currentUser) {
+            // Opens the connection early, so the payment page itself appears sooner.
+            if (!document.getElementById("pay-host")) document.head.append(Object.assign(document.createElement("link"),{id:"pay-host",rel:"preconnect",href:"https://app.lava.top"}));
             const field=(text,options)=>{
                 const label=document.createElement("label"),input=document.createElement("input");
                 label.textContent=text;

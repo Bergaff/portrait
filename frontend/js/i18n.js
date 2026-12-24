@@ -475,6 +475,8 @@ PDF не собрался: {} | The PDF could not be created: {} | Das PDF konnt
 3 разбора · по €3,26 | 3 analyses · €3.26 each | 3 Analysen · je 3,26 €
 7 разборов · по €2,78 | 7 analyses · €2.78 each | 7 Analysen · je 2,78 €
 Промокод, если есть | Promo code, if you have one | Aktionscode, falls vorhanden
+Этот промокод уже использован для этой почты. | This promo code has already been used with this email. | Dieser Aktionscode wurde mit dieser E-Mail bereits verwendet.
+В промокоде могут быть только латинские буквы, цифры, дефис и подчёркивание. | A promo code can only contain Latin letters, digits, hyphens and underscores. | Ein Aktionscode darf nur lateinische Buchstaben, Ziffern, Binde- und Unterstriche enthalten.
 Промокод не подошёл. Проверьте код или оставьте поле пустым. | This promo code does not work. Check it or leave the field empty. | Dieser Aktionscode funktioniert nicht. Prüfen Sie ihn oder lassen Sie das Feld leer.
 Оплата пройдёт на странице lava.top. Потом вы вернётесь сюда, и разборы появятся на балансе. | You pay on the lava.top page. Then you come back here and the analyses appear in your balance. | Sie zahlen auf der Seite von lava.top. Danach kehren Sie hierher zurück und die Analysen erscheinen in Ihrem Guthaben.
 Запрос придёт нам в Telegram. После подтверждения оплаты разборы появятся в профиле. | We receive the request in Telegram. Analyses appear in your profile once the payment is confirmed. | Die Anfrage erreicht uns über Telegram. Nach Bestätigung der Zahlung erscheinen die Analysen in Ihrem Profil.

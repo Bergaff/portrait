@@ -14,7 +14,7 @@ const env={LEDGER,ADMIN_TOKEN:crypto.randomUUID(),LAVA_API_KEY:'lava-key',LAVA_W
 const offers={Single:crypto.randomUUID(),Compare:crypto.randomUUID(),Relocation:crypto.randomUUID()}
 const product=(title,id,amount,currency='EUR')=>({type:'PRODUCT',data:{title,offers:[{id,name:title,prices:[{amount,currency,periodicity:'ONE_TIME'}]}]}})
 const invoices=new Map(),messages=[],sent=[]
-let down=false,who='buyer',strange='',old=false
+let down=false,who='buyer',strange='',old=false,listed=0
 global.fetch=async(target,init={})=>{
   const url=new URL(target)
   if(url.hostname==='api.telegram.org') { messages.push(JSON.parse(init.body).text); return Response.json({ok:true}) }
@@ -23,13 +23,15 @@ global.fetch=async(target,init={})=>{
     if(init.headers['x-api-key']!=='lava-key') return new Response(null,{status:401})
     if(down) return new Response(null,{status:500})
     // The second page proves that paging works; another product has the same price.
-    if(url.pathname==='/api/v2/products') return Response.json(url.searchParams.has('beforeCreatedAt')
+    if(url.pathname==='/api/v2/products' && ++listed) return Response.json(url.searchParams.has('beforeCreatedAt')
       ?{items:[product('City Portrait Relocation',offers.Relocation,19.49)],nextPage:null}
       :{items:[product('Other course',crypto.randomUUID(),5),product('City Portrait Single',offers.Single,5),product('City Portrait Compare',offers.Compare,9.79).data,{type:'POST',data:{title:'News'}}],
         nextPage:strange||'https://gate.lava.top/api/v2/products?beforeCreatedAt=2026-01-01'})
     if(url.pathname==='/api/v3/invoice') {
       const body=JSON.parse(init.body),id=crypto.randomUUID()
-      if(body.promoCode==='WRONG') return Response.json({error:'x'},{status:400})
+      if(body.offerId==='11111111-1111-4111-8111-111111111111') return Response.json({error:'Product not found'},{status:404})
+      if(body.promoCode==='WRONG') return Response.json({error:'Invalid promo code',details:{email:'pay@example.org'}},{status:400})
+      if(body.promoCode==='USED') return Response.json({error:'Usage limit exceeded'},{status:400})
       sent.push(body)
       if(body.promoCode==='FREE100') {
         invoices.set(id,{id,status:'COMPLETED',receipt:{amount:0,currency:'EUR',fee:0}})
@@ -102,7 +104,11 @@ db.exec('UPDATE limits_config SET enabled=1')
 
 // A promo code goes with the order. After free access there is no payment page.
 assert.equal((await post('checkout',{...order,promo:'a b'},user)).status,400)
+assert.match((await (await post('checkout',{...order,promo:'USED'},user)).json()).error,/уже использован/)
 assert.match((await (await post('checkout',{...order,promo:'WRONG'},user)).json()).error,/Промокод/)
+let last=JSON.parse(store.get('lava:last')) // the owner sees the reason, without the buyer's email
+assert.match(last.result,/HTTP 400 · Invalid promo code/)
+assert(!store.get('lava:last').includes('example.org'))
 const freeUrl=new URL((await (await post('checkout',{...order,plan:'Single',promo:'FREE100'},user)).json()).url)
 assert.equal(freeUrl.origin,origin)
 assert.equal(freeUrl.searchParams.get('payment'),'done')
@@ -111,6 +117,16 @@ assert.equal(await status(freeUrl.searchParams.get('invoiceId')),'paid')
 old=false
 assert.equal(await credits(user),11)
 await hook({event_type:'refund.success',data:{parent_invoice_id:freeUrl.searchParams.get('invoiceId'),refund_type:'full'}})
+// Saved offers: no product list on the way to the payment, but a replaced price is found again
+listed=0
+await buy('Single')
+assert.equal(listed,0)
+store.set('lava:offers',JSON.stringify({at:Date.now(),offers:{...offers,Single:'11111111-1111-4111-8111-111111111111'}}))
+await buy('Single')
+assert.equal(sent.at(-1).offerId,offers.Single)
+assert.equal(JSON.parse(store.get('lava:last')).result,'')
+listed=0; await post('buyer',{},user); assert.equal(listed,0)
+store.delete('lava:offers'); await post('buyer',{},user); assert(listed>0)
 // Seller's promo codes entered on the lava.top page: free access and a discount
 const gift=await buy('Single')
 Object.assign(invoices.get(gift),{status:'COMPLETED',receipt:{amount:0,currency:'EUR',fee:0}})
