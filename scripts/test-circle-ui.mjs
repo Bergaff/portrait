@@ -152,7 +152,7 @@ check('адрес не является полем пароля', d.querySelecto
 const plan = d.querySelector('#details-pro')
 plan.scrollIntoView = () => {}
 d.querySelector('[aria-controls="details-pro"]').click()
-check('подсказка показывает цену', !plan.hidden && plan.textContent.includes('€4,99'))
+check('подсказка показывает цену', !plan.hidden && plan.textContent.includes('€5'))
 
 /* 1. Кнопка появилась в общей панели, рядом с рамкой и многоугольником. */
 const btn = d.getElementById('tool-circle')

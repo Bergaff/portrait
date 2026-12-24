@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=72">
-    <link rel="stylesheet" href="/css/theme-print.css?v=72">
+    <link rel="stylesheet" href="/css/style.css?v=73">
+    <link rel="stylesheet" href="/css/theme-print.css?v=73">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -119,7 +119,7 @@
                 <section id="rent" aria-label="Home overview">
                     <div class="rent-label"><span>RENTING OR BUYING</span></div>
                     <h2 id="rent-title">What is around the home?</h2>
-                    <p id="rent-note" role="status">Find an address or tap the map.<br><br>First we show the businesses inside the building, then nearby shops, stops, pharmacies and parks. It works for renting and for buying.<br><br><b>The overview is free.</b> The full analysis with ratings and a review summary starts at €4.99.</p>
+                    <p id="rent-note" role="status">Find an address or tap the map.<br><br>First we show the businesses inside the building, then nearby shops, stops, pharmacies and parks. It works for renting and for buying.<br><br><b>The overview is free.</b> The full analysis with ratings and a review summary starts at €5.</p>
                     <button class="plans-link" onclick="openSample()">Example report</button>
                     <button class="plans-link" onclick="showPlans()">All plans and prices ↗</button>
                     <div id="rent-controls" hidden>
@@ -159,13 +159,13 @@
                     <div class="btn-with-info">
                         <button id="analyze-pro-btn" class="btn-outline" onclick="openAnalyzeModal('pro')">
                             <span data-icon="plus"></span> Full analysis
-                            <span class="btn-tag tag-pro">from €4.99</span>
+                            <span class="btn-tag tag-pro">from €5</span>
                         </button>
                         <button class="info-tooltip-trigger" aria-label="What the full analysis includes" aria-expanded="false" aria-controls="details-pro">
                             <span data-icon="help"></span>
                         </button>
                     </div>
-                    <p id="details-pro" class="plan-details" hidden>The paid analysis adds place ratings and a review summary without names or photos. The price includes a PDF and 10 questions about the report within 24 hours. One address costs €4.99, three cost €9.79, seven cost €19.49. Sign in to start.</p>
+                    <p id="details-pro" class="plan-details" hidden>The paid analysis adds place ratings and a review summary without names or photos. The price includes a PDF and 10 questions about the report within 24 hours. One address costs €5, three cost €9.79, seven cost €19.49. Sign in to start.</p>
 
                     <button id="report-btn" class="btn-outline" style="display:none;" onclick="generateReport()">
                         <span data-icon="pdf" id="report-icon"></span> Full report
@@ -213,9 +213,9 @@
             <table>
                 <thead><tr><th scope="col">Plan</th><th data-raw>Explorer</th><th data-raw>Single</th><th data-raw>Compare</th><th data-raw>Relocation</th></tr></thead>
                 <tbody>
-                    <tr><th>Price</th><td>Free</td><td>€4.99</td><td><strong>€9.79</strong></td><td>€19.49</td></tr>
+                    <tr><th>Price</th><td>Free</td><td>€5</td><td><strong>€9.79</strong></td><td>€19.49</td></tr>
                     <tr><th>Analyses</th><td>Basic</td><td>1</td><td>3</td><td>7</td></tr>
-                    <tr><th>Price per analysis</th><td>—</td><td>€4.99</td><td>€3.26</td><td>€2.78</td></tr>
+                    <tr><th>Price per analysis</th><td>—</td><td>€5</td><td>€3.26</td><td>€2.78</td></tr>
                     <tr><th>Review analysis</th><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
                     <tr><th>Home comparison</th><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
                     <tr><th>Which address is better</th><td>—</td><td>—</td><td>✓</td><td>✓</td></tr>
@@ -410,12 +410,12 @@
     <button id="cp-save">Save choice</button>
     <a target="_blank" href="/cookies-en.html" rel="noopener">About cookies</a>
 </dialog>
-<script src="/js/i18n.js?v=72"></script>
-<script src="/js/preferences.js?v=72"></script>
-<script src="/js/app.js?v=72"></script>
-<script src="/js/rent.js?v=72"></script>
-<script src="/js/search.js?v=72"></script>
-<script src="/js/view.js?v=72"></script>
+<script src="/js/i18n.js?v=73"></script>
+<script src="/js/preferences.js?v=73"></script>
+<script src="/js/app.js?v=73"></script>
+<script src="/js/rent.js?v=73"></script>
+<script src="/js/search.js?v=73"></script>
+<script src="/js/view.js?v=73"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

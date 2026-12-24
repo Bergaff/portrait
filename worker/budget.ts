@@ -20,7 +20,7 @@ const AI_CENTS=10, remaining=195
 // first credit and zero on subsequent credits. No additional D1 columns.
 const FX=101 // minimum USD cents received per euro, checked at manual issue
 export const plans = [
-  {name:'Single',count:1,eur:499,target:198},
+  {name:'Single',count:1,eur:500,target:198},
   {name:'Compare',count:3,eur:979,target:150},
   {name:'Relocation',count:7,eur:1949,target:175}
 ].map(plan=>({...plan,price:Math.floor(plan.eur*FX/100)}))
@@ -111,7 +111,7 @@ export async function admin(req:Request,env:Env,ctx:WorkerContext) {
       SELECT day FROM traffic UNION SELECT date(started) FROM orders WHERE started IS NOT NULL
       UNION SELECT date(issued) FROM orders UNION SELECT date('now')
     ), sales AS (SELECT date(issued) day,sum(price>0) sales,count(*) credits,sum(ref LIKE 'test:%') tests,
-      sum(CASE WHEN price=500 THEN price ELSE price*${FX}/100 END) revenue,sum(fee+other) expenses
+      sum(CASE WHEN price=500 AND issued<'2026-12-23' THEN price ELSE price*${FX}/100 END) revenue,sum(fee+other) expenses
       FROM orders GROUP BY 1), work AS (
       SELECT date(started) day,count(*) attempts,sum(status='done') done,sum(status='failed') failed,
       sum(status='running') running,sum(cached) hits,sum(places) places,sum(reviews) reviews,

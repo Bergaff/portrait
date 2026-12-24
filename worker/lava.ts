@@ -28,27 +28,40 @@ async function lava<T>(env:Env,path:string,body?:unknown):Promise<T> {
   return await r.json() as T
 }
 
-interface Page {
-  items?:{data?:{title?:string|null;offers?:{id:string;name?:string|null;prices?:{amount?:number|null;currency:string;periodicity?:string}[]}[]|null}}[]
-  nextPage?:string|null
+interface Product {
+  title?:string|null
+  offers?:{id?:string;name?:string|null;prices?:{amount?:number|string|null;currency?:string;periodicity?:string|null}[]|null}[]|null
 }
+interface Page {items?:(Product & {data?:Product|null})[];nextPage?:string|null}
 /** Finds the three plans among the seller's products by their exact euro price. */
 async function findOffers(env:Env) {
-  const found:{id:string;own:boolean;cents:number}[]=[]
-  let path='/api/v2/products?contentCategories=PRODUCT&feedVisibility=ALL'
+  const found:{id:string;own:boolean;cents:number}[]=[],seen:string[]=[]
+  let path='/api/v2/products?feedVisibility=ALL',products=0
   for(let page=0;path && page<5;page++) {
     const list=await lava<Page>(env,path)
-    for(const {data} of list.items||[]) for(const offer of data?.offers||[]) for(const price of offer.prices||[])
-      if(price.currency==='EUR' && price.amount && (!price.periodicity || price.periodicity==='ONE_TIME') && ID.test(offer.id))
-        found.push({id:offer.id,own:/city\s*portrait/i.test(data?.title+' '+offer.name),cents:Math.round(price.amount*100)})
+    for(const item of list.items||[]) {
+      // The documentation wraps a product in `data`, but the API may also return it as is.
+      const product=item.data?.offers?item.data:item
+      if(!product.offers) continue
+      products++
+      for(const offer of product.offers) {
+        const prices=(offer.prices||[]).filter(p=>p.amount!=null)
+        seen.push([product.title,offer.name,prices.map(p=>p.amount+' '+p.currency+(p.periodicity && p.periodicity!=='ONE_TIME'?' '+p.periodicity:'')).join(', ')||'без цены'].filter(Boolean).join(' · ').slice(0,200))
+        const id=(offer.id||'').toLowerCase()
+        for(const price of prices)
+          if(price.currency==='EUR' && (!price.periodicity || price.periodicity==='ONE_TIME') && ID.test(id))
+            found.push({id,own:/city\s*portrait/i.test(product.title+' '+offer.name),cents:Math.round(Number(price.amount)*100)})
+      }
+    }
     // Never send the key to an address taken from the reply.
     const next=list.nextPage?new URL(list.nextPage,API):null
     path=next && next.origin===API?next.pathname+next.search:''
   }
-  return Object.fromEntries(plans.map(plan=>{
+  const offers:Record<string,string>=Object.fromEntries(plans.map(plan=>{
     const same=found.filter(o=>o.cents===plan.eur),own=same.filter(o=>o.own)
     return [plan.name,own[0]?.id || (same.length===1?same[0].id:'')]
   }))
+  return {offers,products,seen:seen.slice(0,20)}
 }
 
 export async function checkout(env:Env,req:Request,user:string):Promise<Response> {
@@ -65,7 +78,7 @@ export async function checkout(env:Env,req:Request,user:string):Promise<Response
   // Stop before the payment, never after it.
   if(!await salesOpen(db,plan)) return fail(503,'Продажи временно остановлены. Деньги не списаны.')
   try {
-    const offerId=(await findOffers(env))[plan.name]
+    const offerId=(await findOffers(env)).offers[plan.name]
     if(!offerId) throw Error('no offer '+plan.name)
     const back=origin.replace(/^http:/,'https:')+'/?lang='+(env.UI_LANG||'en')+'&payment='
     const invoice=await lava<{id?:string;paymentUrl?:string|null}>(env,'/api/v3/invoice',{email,offerId,currency:'EUR',
@@ -164,8 +177,8 @@ export async function lavaCheck(env:Env,ctx:WorkerContext) {
   const key=(env.LAVA_API_KEY||'').trim()
   const hint=!key?'':key===(env.LAVA_WEBHOOK_KEY||'').trim()?'same':/^x-api-key|^bearer|["'\s:={}]/i.test(key)?'extra':key.length<40?'short':''
   const mode=(await db.prepare('SELECT enabled FROM limits_config WHERE id=1').first<{enabled:number}>())?.enabled??0
-  let error='',offers:Record<string,string>={}
-  if(api) try { offers=await findOffers(env) } catch(e) { error=e instanceof Error?e.message:'error' }
+  let error='',catalog:Awaited<ReturnType<typeof findOffers>>={offers:{},products:0,seen:[]}
+  if(api) try { catalog=await findOffers(env) } catch(e) { error=e instanceof Error?e.message:'error' }
   await table(db)
   if(api && !error) {
     const open=(await db.prepare("SELECT invoice,owner,plan,status FROM payments WHERE status='new' AND created>=datetime('now','-7 days') ORDER BY created DESC LIMIT 10").all()).results as Payment[]
@@ -173,5 +186,5 @@ export async function lavaCheck(env:Env,ctx:WorkerContext) {
   }
   const open=(await Promise.all(plans.map(async p=>await salesOpen(db,p)?p.name:''))).filter(Boolean)
   const payments=(await db.prepare('SELECT invoice,plan,status,created FROM payments ORDER BY created DESC,rowid DESC LIMIT 15').all()).results
-  return {api,webhook,error,hint,mode,offers:plans.filter(p=>offers[p.name]).map(p=>p.name),open,payments}
+  return {api,webhook,error,hint,mode,products:catalog.products,seen:catalog.seen,offers:plans.filter(p=>catalog.offers[p.name]).map(p=>p.name),open,payments}
 }

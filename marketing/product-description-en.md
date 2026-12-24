@@ -28,7 +28,7 @@ You can also ask 10 follow-up questions about each address within 24 hours of it
 
 **Choose your package**
 
-- **Single, €4.99:** 1 address
+- **Single, €5:** 1 address
 - **Compare, €9.79:** 3 addresses and a comparison based on what matters to you
 - **Relocation, €19.49:** 7 addresses and a comparison based on what matters to you
 

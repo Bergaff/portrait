@@ -209,7 +209,7 @@ function testerOverview() {
 function updateReportAccess() {
     document.getElementById("report-btn").classList.toggle("ready",!!currentPaidRun());
     const admin=telegramTester();
-    document.querySelectorAll(".btn-tag.tag-pro").forEach(tag=>tag.textContent=admin?"Бесплатно":"от €4,99");
+    document.querySelectorAll(".btn-tag.tag-pro").forEach(tag=>tag.textContent=admin?"Бесплатно":"от €5");
     const details=document.getElementById("details-pro");
     if (details) {
         details.dataset.standard ??= details.textContent;
@@ -1435,13 +1435,13 @@ function showAnalyzeToolbar() {
         <button class="btn-outline" onclick="openAnalyzeModal('pro')">
             <span data-icon="chart"></span>
             Разбор
-            <span class="btn-tag tag-pro">от €4,99</span>
+            <span class="btn-tag tag-pro">от €5</span>
         </button>
 
         <button class="btn-ghost analyze-close-btn" onclick="clearDrawnArea()" aria-label="Закрыть"><span data-icon="close"></span></button>
     `;
 
-    analyzeToolbar.querySelector(".tag-pro").textContent=telegramTester()?"Бесплатно":"от €4,99";
+    analyzeToolbar.querySelector(".tag-pro").textContent=telegramTester()?"Бесплатно":"от €5";
     analyzeToolbar.addEventListener("click", function(e) { e.stopPropagation(); });
     analyzeToolbar.addEventListener("mousedown", function(e) { e.stopPropagation(); });
 
@@ -3215,7 +3215,7 @@ function showPlans() {
     dialog.showModal();
 }
 
-const PLAN_PRICES={Single:"4,99",Compare:"9,79",Relocation:"19,49"};
+const PLAN_PRICES={Single:"5",Compare:"9,79",Relocation:"19,49"};
 function showCheckout(status) {
     const label=document.createElement("label"),email=document.createElement("input"),note=document.createElement("span"),row=document.createElement("div");
     label.textContent="Почта для чека и связи по платежу";
@@ -3590,7 +3590,7 @@ async function runProAnalysis(categories, test=false, reopen=false) {
         rentEl("new-analysis").disabled=false;
         document.getElementById("analyze-btn").disabled=false;
         btn.disabled = false;
-        btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">от €4,99</span>';
+        btn.innerHTML = '<span data-icon="chart"></span> Разбор района <span class="btn-tag tag-pro">от €5</span>';
         updateReportAccess();
         paintSvgIcons();
     }

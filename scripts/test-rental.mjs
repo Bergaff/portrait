@@ -344,7 +344,7 @@ const totals=(await (await worker.fetch(new Request('https://atlas.test/api/admi
 assert.equal(totals.sales,4)
 assert.equal(totals.credits,12)
 assert.equal(totals.expenses,4*60+12*135)
-assert.equal(totals.revenue,503*2+988+1968)
+assert.equal(totals.revenue,505*2+988+1968)
 console.log('Package ownership, concurrent retries, 3/7 credits, 30/70 questions and revenue OK')
 // The role is granted only by the signed Telegram login, never a body field.
 env.TELEGRAM_BOT_TOKEN='123456:mock'

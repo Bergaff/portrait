@@ -21,7 +21,7 @@ City Portrait · Проверьте район перед арендой | City 
 Найдите адрес или нажмите на карту. | Find an address or tap the map. | Suchen Sie eine Adresse oder tippen Sie auf die Karte.
 Сначала покажем заведения в самом доме, затем магазины, остановки, аптеки и парки рядом. Подходит и для аренды, и для покупки жилья. | First we show the businesses inside the building, then nearby shops, stops, pharmacies and parks. It works for renting and for buying. | Zuerst zeigen wir die Betriebe im Haus selbst, danach Geschäfte, Haltestellen, Apotheken und Parks in der Nähe. Für Miete und Kauf geeignet.
 Обзор бесплатный. | The overview is free. | Der Überblick ist kostenlos.
-Разбор с рейтингами и сводкой отзывов стоит от €4,99. | The full analysis with ratings and a review summary starts at €4.99. | Die Vollanalyse mit Bewertungen und Rezensionsübersicht kostet ab 4,99 €.
+Разбор с рейтингами и сводкой отзывов стоит от €5. | The full analysis with ratings and a review summary starts at €5. | Die Vollanalyse mit Bewertungen und Rezensionsübersicht kostet ab 5 €.
 Все тарифы и сравнение цен ↗ | All plans and prices ↗ | Alle Tarife und Preise ↗
 Радиус, м | Radius, m | Umkreis, m
 В этом доме | In this building | In diesem Haus
@@ -30,8 +30,8 @@ City Portrait · Проверьте район перед арендой | City 
 Бесплатно | Free | Kostenlos
 Бесплатный обзор покажет, сколько рядом магазинов, кафе, аптек и других мест, как плотно они расположены и как далеко до ближайших. Расстояния считаем по прямой. Сведения о некоторых заведениях могут быть устаревшими. | The free overview shows how many shops, cafés, pharmacies and other places are nearby, how densely they are packed and how far the closest ones are. Distances are in a straight line. Some place details may be out of date. | Der kostenlose Überblick zeigt, wie viele Geschäfte, Cafés, Apotheken und andere Orte in der Nähe liegen, wie dicht sie verteilt sind und wie weit die nächsten entfernt sind. Entfernungen gelten als Luftlinie. Einzelne Angaben können veraltet sein.
 Разбор района | Full analysis | Vollanalyse
-от €4,99 | from €4.99 | ab 4,99 €
-В платном разборе вы увидите рейтинги заведений и сводку отзывов без имён и фото. В стоимость входят PDF и 10 вопросов по отчёту в течение 24 часов. Один адрес — €4,99, три — €9,79, семь — €19,49. Для запуска войдите в аккаунт. | The paid analysis adds place ratings and a review summary without names or photos. The price includes a PDF and 10 questions about the report within 24 hours. One address costs €4.99, three cost €9.79, seven cost €19.49. Sign in to start. | Die kostenpflichtige Analyse enthält Bewertungen und eine Rezensionsübersicht ohne Namen und Fotos. Im Preis enthalten sind ein PDF und 10 Fragen zum Bericht innerhalb von 24 Stunden. Eine Adresse kostet 4,99 €, drei kosten 9,79 €, sieben 19,49 €. Zum Starten bitte anmelden.
+от €5 | from €5 | ab 5 €
+В платном разборе вы увидите рейтинги заведений и сводку отзывов без имён и фото. В стоимость входят PDF и 10 вопросов по отчёту в течение 24 часов. Один адрес — €5, три — €9,79, семь — €19,49. Для запуска войдите в аккаунт. | The paid analysis adds place ratings and a review summary without names or photos. The price includes a PDF and 10 questions about the report within 24 hours. One address costs €5, three cost €9.79, seven cost €19.49. Sign in to start. | Die kostenpflichtige Analyse enthält Bewertungen und eine Rezensionsübersicht ohne Namen und Fotos. Im Preis enthalten sind ein PDF und 10 Fragen zum Bericht innerhalb von 24 Stunden. Eine Adresse kostet 5 €, drei kosten 9,79 €, sieben 19,49 €. Zum Starten bitte anmelden.
 Полный отчёт | Full report | Vollständiger Bericht
 На просмотре | At the viewing | Bei der Besichtigung
 Шум | Noise | Lärm
@@ -54,7 +54,7 @@ City Portrait · Проверьте район перед арендой | City 
 Вопросов ИИ | AI questions | KI-Fragen
 Чат по каждому адресу | Chat per address | Chat pro Adresse
 24 часа | 24 hours | 24 Stunden
-€4,99 | €4.99 | 4,99 €
+€5 | €5 | 5 €
 €9,79 | €9.79 | 9,79 €
 €19,49 | €19.49 | 19,49 €
 €3,26 | €3.26 | 3,26 €

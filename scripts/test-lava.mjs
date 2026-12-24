@@ -25,12 +25,12 @@ global.fetch=async(target,init={})=>{
     // The second page proves that paging works; another product has the same price.
     if(url.pathname==='/api/v2/products') return Response.json(url.searchParams.has('beforeCreatedAt')
       ?{items:[product('City Portrait Relocation',offers.Relocation,19.49)],nextPage:null}
-      :{items:[product('Other course',crypto.randomUUID(),4.99),product('City Portrait Single',offers.Single,4.99),product('City Portrait Compare',offers.Compare,9.79),{type:'POST',data:{title:'News'}}],
+      :{items:[product('Other course',crypto.randomUUID(),5),product('City Portrait Single',offers.Single,5),product('City Portrait Compare',offers.Compare,9.79).data,{type:'POST',data:{title:'News'}}],
         nextPage:strange||'https://gate.lava.top/api/v2/products?beforeCreatedAt=2026-01-01'})
     if(url.pathname==='/api/v3/invoice') {
       const body=JSON.parse(init.body),id=crypto.randomUUID()
       sent.push(body)
-      const cents={[offers.Single]:4.99,[offers.Compare]:9.79,[offers.Relocation]:19.49}[body.offerId]
+      const cents={[offers.Single]:5,[offers.Compare]:9.79,[offers.Relocation]:19.49}[body.offerId]
       invoices.set(id,{id,type:'INVOICE',status:'IN_PROGRESS',receipt:{amount:cents,currency:'EUR',fee:+(cents*0.08).toFixed(2)}})
       return Response.json({id,status:'in-progress',paymentUrl:'https://app.lava.top/pay/'+id},{status:201})
     }
@@ -133,6 +133,8 @@ invoices.get(lost).status='COMPLETED'
 const check=await (await post('admin',{action:'lava-check'},boss)).json()
 assert.deepEqual([check.api,check.webhook,check.error,check.offers.length,check.open.length],[true,true,'',3,3])
 assert.equal(check.payments[0].status,'paid')
+assert.equal(check.products,4)
+assert(check.seen.includes('City Portrait Compare · City Portrait Compare · 9.79 EUR'))
 assert.deepEqual([check.hint,check.mode],['short',1])
 env.LAVA_API_KEY=HOOK
 const swapped=await (await post('admin',{action:'lava-check'},boss)).json()
