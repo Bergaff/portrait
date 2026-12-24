@@ -3172,39 +3172,23 @@ async function accountBalance() {
     if (!r.ok || !user || user!==currentUser?.id || !Number.isInteger(data.credits)) throw Error();
     return data;
 }
-function showPlans() {
-    const dialog = document.getElementById("plans");
-    const next = document.getElementById("plan-next");
-    const buyer = document.getElementById("buyer-start");
-    const status = document.getElementById("buyer-status");
+const PLAN_CARDS={
+    Single:{price:"5",text:"1 разбор"},
+    Compare:{price:"9,79",text:"3 разбора · по €3,26"},
+    Relocation:{price:"19,49",text:"7 разборов · по €2,78"}
+};
+let chosenPlan="Compare";
+const euro=price=>LANG==="en" ? "€"+price.replace(",",".") : LANG==="de" ? price+" €" : "€"+price;
+/* `paid` hides the packages: right after a payment the next step is the analysis. */
+function showPlans(paid=false) {
+    const dialog=document.getElementById("plans"),next=document.getElementById("plan-next"),buy=document.getElementById("plan-buy");
+    const status=document.getElementById("buyer-status"),note=document.getElementById("plan-note");
+    const admin=telegramTester(),selling=!admin && !paid,user=currentUser?.id;
     status.hidden=true;
-    buyer.hidden=!currentUser || telegramTester();
-    document.getElementById("purchase-note").hidden=telegramTester();
-    buyer.onclick=async()=>{
-        if (!currentUser) { dialog.close(); toggleAuth(); return; }
-        const user=currentUser.id;
-        buyer.disabled=true;
-        status.hidden=false;
-        status.textContent="Проверяем аккаунт…";
-        try {
-            const data=await accountBalance();
-            if(user!==currentUser?.id) return;
-            if (data.checkout) { showCheckout(status); buyer.hidden=true; return; }
-            status.replaceChildren("Выберите пакет. Запрос придёт нам в Telegram. После подтверждения оплаты разборы появятся в профиле.");
-            for (const plan of ["Single","Compare","Relocation"]) {
-                const link=document.createElement("button");
-                link.className="btn-outline";
-                link.textContent=plan;
-                link.onclick=()=>{dialog.close();openSupport("purchase",tr("Хочу приобрести "+plan+". Номер покупателя "+data.buyer+". Пришлите условия оплаты."));};
-                status.append(" ",link);
-            }
-            status.append(document.createElement("br"),"Номер покупателя · "+data.buyer);
-            buyer.hidden=true;
-        } catch { status.textContent="Не удалось проверить аккаунт. Войдите заново перед оплатой."; }
-        finally { buyer.disabled=false; }
-    };
-    next.textContent = !currentUser ? "Войти для оплаты" : !state.bbox ? "Выбрать адрес" : telegramTester() ? "Разбор без оплаты" : "Перейти к разбору";
-    next.onclick = () => {
+    note.textContent="";
+    next.disabled=false;
+    document.getElementById("purchase-note").hidden=!selling || !!currentUser;
+    const start=()=>{
         dialog.close();
         if (!currentUser) return toggleAuth();
         if (!state.bbox) {
@@ -3212,41 +3196,81 @@ function showPlans() {
             document.getElementById("search-input").focus();
         } else openAnalyzeModal("pro");
     };
-    dialog.showModal();
+    const startText=!state.bbox ? "Выбрать адрес" : admin ? "Разбор без оплаты" : "Перейти к разбору";
+    buy.replaceChildren();
+    if (!selling) { next.textContent=startText; next.onclick=start; }
+    else {
+        const cards=document.createElement("div");
+        cards.className="plan-cards";
+        cards.setAttribute("role","radiogroup");
+        cards.setAttribute("aria-label","Тарифы");
+        const title=()=>{ next.textContent=currentUser ? "Оплатить "+chosenPlan+" · "+euro(PLAN_CARDS[chosenPlan].price) : "Войти для оплаты"; };
+        for (const [plan,{price,text}] of Object.entries(PLAN_CARDS)) {
+            const card=document.createElement("label"),radio=document.createElement("input"),name=document.createElement("strong"),sum=document.createElement("b"),about=document.createElement("small");
+            Object.assign(radio,{type:"radio",name:"plan-choice",value:plan,checked:plan===chosenPlan});
+            radio.onchange=()=>{ chosenPlan=plan; title(); };
+            name.textContent=plan;
+            sum.textContent=euro(price);
+            about.textContent=text;
+            card.append(radio,name,sum,about);
+            cards.append(card);
+        }
+        buy.append(cards);
+        title();
+        next.onclick=start;
+        if (currentUser) {
+            const field=(text,options)=>{
+                const label=document.createElement("label"),input=document.createElement("input");
+                label.textContent=text;
+                Object.assign(input,options);
+                label.append(input);
+                return [label,input];
+            };
+            const fields=document.createElement("div"),help=document.createElement("p");
+            const [mailLabel,email]=field("Почта для чека и связи по платежу",{type:"email",id:"pay-email",autocomplete:"email",maxLength:120,required:true,value:currentUser.email||""});
+            const [promoLabel,promo]=field("Промокод, если есть",{type:"text",id:"pay-promo",autocomplete:"off",maxLength:36,spellcheck:false});
+            fields.className="pay-fields";
+            fields.append(mailLabel,promoLabel);
+            help.textContent="Оплата пройдёт на странице lava.top. Потом вы вернётесь сюда, и разборы появятся на балансе.";
+            buy.append(fields,help);
+            next.onclick=()=>pay(email,promo.value.trim(),next,note);
+            accountBalance().then(data=>{
+                if (user!==currentUser?.id || !fields.isConnected) return;
+                if (data.credits) {
+                    const line=document.createElement("p"),link=document.createElement("button");
+                    line.className="plan-balance";
+                    link.className="plans-link";
+                    link.textContent=startText;
+                    link.onclick=start;
+                    line.append("Доступно разборов · "+data.credits," ",link);
+                    buy.prepend(line);
+                }
+                if (data.checkout) return;
+                fields.remove();
+                help.textContent="Запрос придёт нам в Telegram. После подтверждения оплаты разборы появятся в профиле.";
+                next.onclick=()=>{dialog.close();openSupport("purchase",tr("Хочу приобрести "+chosenPlan+". Номер покупателя "+data.buyer+". Пришлите условия оплаты."));};
+            }).catch(()=>{ note.textContent="Не удалось проверить аккаунт. Войдите заново перед оплатой."; });
+        }
+    }
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop=0;
 }
 
-const PLAN_PRICES={Single:"5",Compare:"9,79",Relocation:"19,49"};
-function showCheckout(status) {
-    const label=document.createElement("label"),email=document.createElement("input"),note=document.createElement("span"),row=document.createElement("div");
-    label.textContent="Почта для чека и связи по платежу";
-    Object.assign(email,{type:"email",id:"pay-email",autocomplete:"email",maxLength:120,required:true,value:currentUser?.email||""});
-    label.append(email);
-    row.className="pay-row";
-    note.setAttribute("role","alert");
-    for (const [plan,price] of Object.entries(PLAN_PRICES)) {
-        const button=document.createElement("button");
-        button.className="btn-outline";
-        button.textContent="Оплатить "+plan+" · €"+(LANG==="en"?price.replace(",","."):price);
-        button.onclick=async()=>{
-            if (!email.value.trim() || !email.checkValidity()) {
-                note.textContent="Укажите почту. На неё придёт подтверждение оплаты.";
-                return email.focus();
-            }
-            const buttons=[...row.children];
-            buttons.forEach(b=>b.disabled=true);
-            note.textContent="Открываем оплату…";
-            try {
-                const r=await fetch("/api/checkout",{method:"POST",headers:await atlasAuthHeaders(),body:JSON.stringify({plan,email:email.value.trim()})});
-                const data=await safeJson(r);
-                if (!r.ok || !/^https:/.test(data.url||"")) throw Error(data.error||"Не удалось открыть оплату. Деньги не списаны. Попробуйте позже или напишите на support@cityportrait.app.");
-                // The selected home comes back after the payment and is never sent to lava.top.
-                try { sessionStorage.setItem("cp_return",location.hash); } catch { /* optional */ }
-                location.href=data.url;
-            } catch(e) { note.textContent=e.message; buttons.forEach(b=>b.disabled=false); }
-        };
-        row.append(button);
+async function pay(email,promo,button,note) {
+    if (!email.value.trim() || !email.checkValidity()) {
+        note.textContent="Укажите почту. На неё придёт подтверждение оплаты.";
+        return email.focus();
     }
-    status.replaceChildren("Нажмите на пакет, чтобы оплатить. Откроется защищённая страница lava.top. После оплаты вы вернётесь сюда, и разборы появятся на балансе.",label,row,note);
+    button.disabled=true;
+    note.textContent="Открываем оплату…";
+    try {
+        const r=await fetch("/api/checkout",{method:"POST",headers:await atlasAuthHeaders(),body:JSON.stringify({plan:chosenPlan,email:email.value.trim(),promo})});
+        const data=await safeJson(r);
+        if (!r.ok || !/^https:/.test(data.url||"")) throw Error(data.error||"Не удалось открыть оплату. Деньги не списаны. Попробуйте позже или напишите на support@cityportrait.app.");
+        // The selected home comes back after the payment and is never sent to lava.top.
+        try { sessionStorage.setItem("cp_return",location.hash); } catch { /* optional */ }
+        location.href=data.url;
+    } catch(e) { note.textContent=e.message; button.disabled=false; }
 }
 
 // The address says only which payment to check. The Worker asks lava.top about the result.
@@ -3255,13 +3279,11 @@ function showCheckout(status) {
     if (!result) return;
     for (const key of ["payment","invoiceId","status"]) url.searchParams.delete(key);
     history.replaceState(null,"",url.pathname+url.search+url.hash);
-    const show=text=>{
+    const show=(text,retry=false)=>{
+        showPlans(!retry);
         const status=document.getElementById("buyer-status");
-        if (!document.getElementById("plans").open) showPlans();
-        document.getElementById("buyer-start").hidden=true;
         status.hidden=false;
         status.textContent=text;
-        status.scrollIntoView({block:"center"});
     };
     const pause=ms=>new Promise(done=>setTimeout(done,ms));
     if (!/^[a-f0-9-]{36}$/.test(invoice||"")) return;
@@ -3286,10 +3308,7 @@ function showCheckout(status) {
         pending:"Платёж ещё обрабатывается. Разборы появятся на балансе сами, повторно платить не нужно. Если их нет через сутки, напишите на support@cityportrait.app. Номер платежа "+invoice+"."
     };
     const state=data?.status==="pending" && result!=="done" ? "failed" : data?.status;
-    // The dialog is built again: its buttons depend on the account, which may have loaded meanwhile.
-    document.getElementById("plans").close();
-    show(texts[state] || "Не удалось проверить оплату. Войдите в тот аккаунт, с которого платили, или напишите на support@cityportrait.app. Номер платежа "+invoice+".");
-    if (state==="failed" && currentUser) document.getElementById("buyer-start").hidden=false;
+    show(texts[state] || "Не удалось проверить оплату. Войдите в тот аккаунт, с которого платили, или напишите на support@cityportrait.app. Номер платежа "+invoice+".",state==="failed");
     if (state==="paid") loadUserStats();
 })();
 
@@ -3352,6 +3371,8 @@ function openAnalyzeModal(mode) {
         runBtn.disabled=true;
         accountBalance().then(data=>{
             runBtn.disabled=false;
+            // Zero says nothing here: the button below already offers to buy.
+            balance.hidden=!data.credits;
             balance.textContent="Доступно разборов · "+data.credits;
             if(!data.credits) {
                 runBtn.textContent="Купить разбор";

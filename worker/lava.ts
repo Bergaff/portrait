@@ -64,16 +64,19 @@ async function findOffers(env:Env) {
   return {offers,products,seen:seen.slice(0,20)}
 }
 
+const BAD_PROMO='Промокод не подошёл. Проверьте код или оставьте поле пустым.'
 export async function checkout(env:Env,req:Request,user:string):Promise<Response> {
   const origin=new URL(req.url).origin
   if(req.headers.get('origin')!==origin) return fail(403,'Недопустимый источник запроса.')
   if(!user) return fail(401,'Войдите перед оплатой.')
   if(!lavaReady(env)) return fail(503,'Оформление временно недоступно.')
-  const body=await req.json().catch(()=>null) as {plan?:unknown;email?:unknown}|null
+  const body=await req.json().catch(()=>null) as {plan?:unknown;email?:unknown;promo?:unknown}|null
   const plan=plans.find(p=>p.name===body?.plan)
   const email=typeof body?.email==='string'?body.email.trim():''
+  const promo=typeof body?.promo==='string'?body.promo.trim():''
   if(!plan) return fail(400,'Неизвестный тариф')
   if(email.length>120 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) return fail(400,'Проверьте адрес почты.')
+  if(promo && !/^[\w-]{3,36}$/.test(promo)) return fail(400,BAD_PROMO)
   const db=env.LEDGER!
   // Stop before the payment, never after it.
   if(!await salesOpen(db,plan)) return fail(503,'Продажи временно остановлены. Деньги не списаны.')
@@ -81,14 +84,18 @@ export async function checkout(env:Env,req:Request,user:string):Promise<Response
     const offerId=(await findOffers(env)).offers[plan.name]
     if(!offerId) throw Error('no offer '+plan.name)
     const back=origin.replace(/^http:/,'https:')+'/?lang='+(env.UI_LANG||'en')+'&payment='
-    const invoice=await lava<{id?:string;paymentUrl?:string|null}>(env,'/api/v3/invoice',{email,offerId,currency:'EUR',
+    const invoice=await lava<{id?:string;paymentUrl?:string|null}>(env,'/api/v3/invoice',{email,offerId,currency:'EUR',...(promo?{promoCode:promo}:{}),
       buyerLanguage:env.UI_LANG==='ru'?'RU':'EN',successful_return_url:back+'done',failure_return_url:back+'failed',cancel_return_url:back+'cancelled'})
-    if(!invoice.id || !ID.test(invoice.id) || !invoice.paymentUrl || new URL(invoice.paymentUrl).protocol!=='https:') throw Error('bad invoice')
+    if(!invoice.id || !ID.test(invoice.id)) throw Error('bad invoice')
+    // There is nothing to pay after a 100% code, so lava.top gives no payment page.
+    const url=invoice.paymentUrl || (promo?back+'done&invoiceId='+invoice.id:'')
+    if(!url || new URL(url).protocol!=='https:') throw Error('bad invoice')
     await table(db)
     // The buyer gets the payment address only after the invoice is tied to the account.
     await db.prepare('INSERT INTO payments(invoice,owner,plan) VALUES(?,?,?)').bind(invoice.id,await digest(user),plan.name).run()
-    return json({url:invoice.paymentUrl},{headers:{'cache-control':'no-store'}})
+    return json({url},{headers:{'cache-control':'no-store'}})
   } catch(e) {
+    if(promo && e instanceof Error && /^HTTP (400|404|409|422)$/.test(e.message)) return fail(400,BAD_PROMO)
     console.error('checkout failed: '+(e instanceof Error?e.message:'error'))
     return fail(502,'Не удалось открыть оплату. Деньги не списаны. Попробуйте позже или напишите на support@cityportrait.app.')
   }
@@ -102,7 +109,12 @@ const notifier=(env:Env,ctx:WorkerContext):Notify=>text=>ctx.waitUntil(notifyOwn
 async function settle(env:Env,row:Payment,notify:Notify):Promise<State> {
   if(row.status!=='new') return row.status
   const db=env.LEDGER!,plan=plans.find(p=>p.name===row.plan)!
-  const real=await lava<{id?:string;status?:string;receipt?:{amount?:number;currency?:string;fee?:number}}>(env,'/api/v2/invoices/'+row.invoice)
+  type Real={id?:string;status?:string;receipt?:{amount?:number;currency?:string;fee?:number}}
+  // The newer method sometimes answers 404 for an invoice that the older one returns.
+  const real=await lava<Real>(env,'/api/v2/invoices/'+row.invoice).catch((e:Error)=>{
+    if(e.message!=='HTTP 404') throw e
+    return lava<Real>(env,'/api/v1/invoices/'+row.invoice)
+  })
   if(real.id!==row.invoice) throw Error('wrong invoice')
   if(real.status==='FAILED') return 'failed'
   if(real.status!=='COMPLETED') return 'pending'

@@ -468,12 +468,17 @@ City Portrait · Отчёт о районе | City Portrait · Area report | Cit
 PDF готов: {} | PDF ready: {} | PDF fertig: {}
 PDF не собрался: {} | The PDF could not be created: {} | Das PDF konnte nicht erstellt werden: {}
 Проверяем аккаунт… | Checking your account… | Konto wird geprüft…
-Выберите пакет. Запрос придёт нам в Telegram. После подтверждения оплаты разборы появятся в профиле. | Choose a package. We receive the request in Telegram. Analyses appear in your profile once the payment is confirmed. | Wählen Sie ein Paket. Die Anfrage erreicht uns über Telegram. Nach Bestätigung der Zahlung erscheinen die Analysen in Ihrem Profil.
 Хочу приобрести {}. Номер покупателя {}. Пришлите условия оплаты. | I would like to buy {}. Buyer number {}. Please send me the payment details. | Ich möchte {} kaufen. Käufernummer {}. Bitte senden Sie mir die Zahlungsinformationen.
 Номер покупателя | Buyer number | Käufernummer
-Оплатить {} · €{} | Pay for {} · €{} | {} bezahlen · €{}
+Оплатить {} · {} | Pay for {} · {} | {} bezahlen · {}
+1 разбор | 1 analysis | 1 Analyse
+3 разбора · по €3,26 | 3 analyses · €3.26 each | 3 Analysen · je 3,26 €
+7 разборов · по €2,78 | 7 analyses · €2.78 each | 7 Analysen · je 2,78 €
+Промокод, если есть | Promo code, if you have one | Aktionscode, falls vorhanden
+Промокод не подошёл. Проверьте код или оставьте поле пустым. | This promo code does not work. Check it or leave the field empty. | Dieser Aktionscode funktioniert nicht. Prüfen Sie ihn oder lassen Sie das Feld leer.
+Оплата пройдёт на странице lava.top. Потом вы вернётесь сюда, и разборы появятся на балансе. | You pay on the lava.top page. Then you come back here and the analyses appear in your balance. | Sie zahlen auf der Seite von lava.top. Danach kehren Sie hierher zurück und die Analysen erscheinen in Ihrem Guthaben.
+Запрос придёт нам в Telegram. После подтверждения оплаты разборы появятся в профиле. | We receive the request in Telegram. Analyses appear in your profile once the payment is confirmed. | Die Anfrage erreicht uns über Telegram. Nach Bestätigung der Zahlung erscheinen die Analysen in Ihrem Profil.
 Почта для чека и связи по платежу | Email for the receipt and payment questions | E-Mail für den Beleg und Fragen zur Zahlung
-Нажмите на пакет, чтобы оплатить. Откроется защищённая страница lava.top. После оплаты вы вернётесь сюда, и разборы появятся на балансе. | Click a package to pay. The secure lava.top page opens. After the payment you come back here and the analyses appear in your balance. | Klicken Sie zum Bezahlen auf ein Paket. Die sichere Seite von lava.top öffnet sich. Nach der Zahlung kehren Sie hierher zurück und die Analysen erscheinen in Ihrem Guthaben.
 Укажите почту. На неё придёт подтверждение оплаты. | Enter your email. The payment confirmation goes there. | Geben Sie Ihre E-Mail an. Dorthin geht die Zahlungsbestätigung.
 Открываем оплату… | Opening the payment page… | Zahlungsseite wird geöffnet…
 Проверяем оплату… | Checking your payment… | Zahlung wird geprüft…

@@ -14,7 +14,7 @@ const env={LEDGER,ADMIN_TOKEN:crypto.randomUUID(),LAVA_API_KEY:'lava-key',LAVA_W
 const offers={Single:crypto.randomUUID(),Compare:crypto.randomUUID(),Relocation:crypto.randomUUID()}
 const product=(title,id,amount,currency='EUR')=>({type:'PRODUCT',data:{title,offers:[{id,name:title,prices:[{amount,currency,periodicity:'ONE_TIME'}]}]}})
 const invoices=new Map(),messages=[],sent=[]
-let down=false,who='buyer',strange=''
+let down=false,who='buyer',strange='',old=false
 global.fetch=async(target,init={})=>{
   const url=new URL(target)
   if(url.hostname==='api.telegram.org') { messages.push(JSON.parse(init.body).text); return Response.json({ok:true}) }
@@ -29,11 +29,17 @@ global.fetch=async(target,init={})=>{
         nextPage:strange||'https://gate.lava.top/api/v2/products?beforeCreatedAt=2026-01-01'})
     if(url.pathname==='/api/v3/invoice') {
       const body=JSON.parse(init.body),id=crypto.randomUUID()
+      if(body.promoCode==='WRONG') return Response.json({error:'x'},{status:400})
       sent.push(body)
+      if(body.promoCode==='FREE100') {
+        invoices.set(id,{id,status:'COMPLETED',receipt:{amount:0,currency:'EUR',fee:0}})
+        return Response.json({id,status:'completed',paymentUrl:null},{status:201})
+      }
       const cents={[offers.Single]:5,[offers.Compare]:9.79,[offers.Relocation]:19.49}[body.offerId]
       invoices.set(id,{id,type:'INVOICE',status:'IN_PROGRESS',receipt:{amount:cents,currency:'EUR',fee:+(cents*0.08).toFixed(2)}})
       return Response.json({id,status:'in-progress',paymentUrl:'https://app.lava.top/pay/'+id},{status:201})
     }
+    if(old && url.pathname.includes('/v2/')) return new Response(null,{status:404})
     const found=invoices.get(url.pathname.split('/').pop())
     return found?Response.json(found):new Response(null,{status:404})
   }
@@ -51,7 +57,7 @@ const order={plan:'Compare',email:'pay@example.org'}
 const credits=async h=>(await (await post('buyer',{},h)).json()).credits
 const hook=(body,key=HOOK)=>post('lava/webhook',body,{'x-api-key':key})
 const paid=id=>({eventType:'payment.success',contractId:id,amount:9.79,currency:'EUR',status:'completed',product:{id:crypto.randomUUID(),title:'x'},buyer:{email:'pay@example.org'}})
-const buy=async(plan='Compare',h=user)=>{ const r=await post('checkout',{...order,plan},h); assert.equal(r.status,200,await r.clone().text()); return (await r.json()).url.split('/').pop() }
+const buy=async(plan='Compare',h=user)=>{ for(const k of store.keys()) if(/^rl/.test(k)) store.delete(k); const r=await post('checkout',{...order,plan},h); assert.equal(r.status,200,await r.clone().text()); return (await r.json()).url.split('/').pop() }
 
 // Before payment
 assert.equal((await post('checkout',order)).status,401)
@@ -94,7 +100,18 @@ await Promise.all([hook(paid(late)),hook(paid(late)),status(late)])
 assert.equal(await credits(user),10)
 db.exec('UPDATE limits_config SET enabled=1')
 
-// Seller's promo codes: free access and a discount
+// A promo code goes with the order. After free access there is no payment page.
+assert.equal((await post('checkout',{...order,promo:'a b'},user)).status,400)
+assert.match((await (await post('checkout',{...order,promo:'WRONG'},user)).json()).error,/Промокод/)
+const freeUrl=new URL((await (await post('checkout',{...order,plan:'Single',promo:'FREE100'},user)).json()).url)
+assert.equal(freeUrl.origin,origin)
+assert.equal(freeUrl.searchParams.get('payment'),'done')
+old=true // only the older method knows the invoice
+assert.equal(await status(freeUrl.searchParams.get('invoiceId')),'paid')
+old=false
+assert.equal(await credits(user),11)
+await hook({event_type:'refund.success',data:{parent_invoice_id:freeUrl.searchParams.get('invoiceId'),refund_type:'full'}})
+// Seller's promo codes entered on the lava.top page: free access and a discount
 const gift=await buy('Single')
 Object.assign(invoices.get(gift),{status:'COMPLETED',receipt:{amount:0,currency:'EUR',fee:0}})
 assert.equal((await hook({...paid(gift),amount:0})).status,200)
