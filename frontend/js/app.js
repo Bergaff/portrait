@@ -502,6 +502,8 @@ function openProfile() {
         tg.textContent="Telegram ID · "+currentUser.id.replace(/^telegram_/,"")+(currentUser.can_test_reports?" · Тариф «Админ» · 7 разборов в сутки на всех администраторов":"");
         container.appendChild(tg);
     }
+    const stored = document.createElement("section");
+    container.appendChild(stored);
     const history = JSON.parse(window.cpData.getItem(getHistoryKey()) || "[]");
     const histHeader = document.createElement("div");
     histHeader.style.cssText = "margin-top:16px;display:flex;justify-content:space-between;align-items:center;margin-bottom:8px";
@@ -544,6 +546,7 @@ function openProfile() {
             const paid = !!item.paid || /^pro/.test(item.mode || "");
             const histItem = document.createElement("div");
             histItem.className = "history-item " + (paid ? "is-paid" : "is-free");
+            if (item.paid?.id) histItem.dataset.run = item.paid.id;
             const itemContent = document.createElement("div");
             itemContent.className = "history-item-content";
             itemContent.style.cssText = "flex:1;cursor:pointer;min-width:0";
@@ -567,7 +570,84 @@ function openProfile() {
         });
         container.appendChild(list);
     }
+    showStoredReports(stored,container,histHeader.firstChild);
     document.getElementById("profile-modal").style.display = "flex";
+}
+
+// ---------- Paid reports kept on the server for 30 days, for any device of the account ----------
+async function reportRequest(path,body) {
+    const r = await fetch(path,{method:body ? "POST" : "GET",headers:await atlasAuthHeaders(),...(body ? {body:JSON.stringify(body)} : {})});
+    const d = await safeJson(r);
+    if (!r.ok) throw Error(d.error || d.detail || "Отчёт временно недоступен. Повторите попытку.");
+    return d;
+}
+async function showStoredReports(box,container,historyTitle) {
+    const line = (parent,tag,text,name) => parent.appendChild(Object.assign(document.createElement(tag),{textContent:text,className:name||""}));
+    const user = currentUser.id;
+    let reports;
+    try { ({reports} = await reportRequest("/api/reports")); }
+    catch {
+        if (box.isConnected) line(box,"p","Не удалось загрузить оплаченные отчёты. Откройте профиль ещё раз.","history-empty");
+        return;
+    }
+    if (!box.isConnected || user !== currentUser?.id || !Array.isArray(reports) || !reports.length) return;
+    line(box,"p","Оплаченные отчёты: "+reports.length,"profile-label stored-title");
+    line(box,"p","Хранятся 30 дней и открываются на любом устройстве после входа.","stored-note");
+    const list = line(box,"div","","history-list");
+    for (const item of reports) {
+        const row = line(list,"div","","history-item is-paid"), open = line(row,"button","","history-item-content");
+        const title = line(open,"strong",item.name || "Дом из истории");
+        if (item.name) title.dataset.raw = "";
+        line(open,"span",(item.radius ? "радиус "+formatRadius(item.radius) : "свой участок карты")+", индекс: "+item.score+"/100, мест: "+item.places,"history-item-title");
+        const meta = line(open,"span","","history-item-meta"), day = at => new Date(at).toLocaleDateString(uiLocale());
+        line(meta,"span",day(item.at)+" · хранится до "+day(item.until));
+        line(meta,"span",item.plan === "Тест" ? "Тест" : "Платный","history-tag");
+        const status = line(open,"span","","stored-status");
+        status.setAttribute("role","status");
+        open.onclick = async () => {
+            open.disabled = true;
+            loadingText(status,"Открываем отчёт");
+            try { await openStoredReport(item); }
+            catch (e) { status.textContent = e.message; open.disabled = false; }
+        };
+        const remove = line(row,"button","×","history-item-del");
+        remove.title = "Удалить запись";
+        remove.setAttribute("aria-label","Удалить запись");
+        remove.onclick = async () => {
+            if (!confirm(tr("Удалить оплаченный отчёт на всех устройствах? Вернуть его не получится."))) return;
+            remove.disabled = true;
+            try {
+                await reportRequest("/api/reports",{run_id:item.run_id,off:true});
+                forgetReport(item.run_id);
+                // The storage list may lag for a minute, so the row goes away here.
+                row.remove();
+                box.firstChild.textContent = "Оплаченные отчёты: "+list.childElementCount;
+                if (!list.childElementCount) box.replaceChildren();
+            } catch (e) { status.textContent = e.message; remove.disabled = false; }
+        };
+        // The same report in the browser history would be shown twice.
+        container.querySelector('.history-item[data-run="'+item.run_id+'"]')?.remove();
+    }
+    const left = container.querySelectorAll(".history-item").length - reports.length;
+    historyTitle.textContent = "История в этом браузере ("+left+")";
+}
+function forgetReport(run) {
+    try {
+        const key = getHistoryKey(), history = JSON.parse(window.cpData.getItem(key) || "[]");
+        window.cpData.setItem(key,JSON.stringify(history.filter(h=>h.paid?.id !== run)));
+    } catch { /* storage is optional */ }
+}
+async function openStoredReport(item) {
+    if (paidPending) throw Error("Дождитесь готовности текущего отчёта.");
+    const user = currentUser.id, d = await reportRequest("/api/scrape/status/"+item.run_id);
+    if (user !== currentUser?.id || paidPending) return;
+    const circle = d.area?.circle;
+    restoreAnalysis({
+        address:d.name, bbox:d.area.bbox, areaShape:circle ? "circle" : "rectangle", circle, mode:"pro+ai", date:d.created,
+        places:d.data.length, scores:{...d.scores,ratingsByCategory:d.ratingsByCategory}, categories:d.categories,
+        organizations:d.data.concat(d.infrastructure || []), scrapedData:d.data, report:d.report,
+        paid:{plan:d.plan,capacity:d.capacity,id:d.run_id,left:d.questions_left,expires:d.expires,user,compare:comparisonFacts(d,d.selected || [])}
+    });
 }
 // Requests about the account are delivered to the owner's Telegram by the Worker.
 function openSupport(kind="other",text="") {
@@ -662,8 +742,10 @@ function loadFromHistory(idx) {
     if (!currentUser) return;
     const key = getHistoryKey();
     const history = JSON.parse(window.cpData.getItem(key) || "[]");
-    if (!history[idx]) return;
-    const h = history[idx];
+    if (history[idx]) restoreAnalysis(history[idx]);
+}
+/** Puts a finished analysis back on the page: from this browser or from the account. */
+function restoreAnalysis(h) {
     previewRequest?.abort();
     clearAreaLayers();
     if (h.circle && [400,800,1200].includes(h.circle.radius)) {
@@ -3588,7 +3670,7 @@ async function runProAnalysis(categories, test=false, reopen=false, comparing=fa
     tick();
     const ticking=setInterval(tick,1000);
     try {
-        const selection=Object.assign(areaBody(),{categories,test,reopen,house:houseNumber(rental?.name)});
+        const selection=Object.assign(areaBody(),{categories,test,reopen,house:houseNumber(rental?.name),name:rental?.name || state.areaName || ""});
         const owner=currentUser.id;
         let r,d,errors=0;
         let headers=await atlasAuthHeaders(),renewed=false;
@@ -3632,7 +3714,7 @@ async function runProAnalysis(categories, test=false, reopen=false, comparing=fa
                     document.getElementById("rent-save").hidden = !comparisonLimit();
                     if (d.capacity > 1 || comparing) addToComparison();
                 }
-                addBotMessage(state.paidReport.plan + (d.partial ? " · Отчёт готов. За отведённое время удалось проверить часть мест." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
+                addBotMessage(state.paidReport.plan + (d.partial ? " · Отчёт готов. За отведённое время удалось проверить часть мест." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа. Отчёт хранится в профиле 30 дней." +
                     (rental?.bbox === state.bbox && comparisons.includes(rental) ? " Адрес добавлен в сравнение." : ""));
             }
             if (d.summary) addBotMessage("Выводы по отзывам добавлены в полный отчёт.");

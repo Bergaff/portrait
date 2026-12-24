@@ -260,10 +260,10 @@ export async function claim(env:Env,user:string,selection:string,reopen=false) {
     RETURNING digest,ref`).bind(area,run,owner,owner,area).first<{digest:string,ref:string}>()
   if(!credit){
     const prior=await db.prepare(`SELECT run FROM orders WHERE owner=? AND area=? AND ref NOT LIKE 'test:%'
-      AND status='done' AND started>=datetime('now','-24 hours') ORDER BY started DESC LIMIT 1`)
-      .bind(owner,area).first<{run:string}>()
+      AND status='done' AND started>=datetime('now',?) ORDER BY started DESC LIMIT 1`)
+      .bind(owner,area,reopen?'-30 days':'-24 hours').first<{run:string}>()
     if(prior) return {run:prior.run,replay:true} as const
-    if(reopen) return {error:"За последние 24 часа нет готового разбора с такими параметрами."}
+    if(reopen) return {error:"За последние 30 дней нет готового разбора с такими параметрами."}
     const ready=await db.prepare("SELECT 1 FROM orders WHERE owner=? AND status='ready' AND ref NOT LIKE 'test:%' LIMIT 1").bind(owner).first()
     if(!ready) return {error:'Нет доступных разборов. Выберите тариф.',empty:true}
     return null

@@ -2358,3 +2358,13 @@ body { --frame:color-mix(in srgb,var(--foreground) 55%,var(--background)) }
 .history-item.is-paid { --history:#c46d50; }
 .history-item.is-free { --history:#6f9a8d; }
 .history-tag { color:var(--foreground); background:color-mix(in srgb,var(--history) 28%,transparent); padding:1px 7px; font-weight:700; }
+
+/* Paid reports kept on the server */
+.stored-title { margin:16px 0 4px; font-weight:600; }
+.stored-note { margin:0 0 8px; font-size:12px; text-align:left; }
+button.history-item-content { flex:1; min-width:0; display:block; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+button.history-item-content > span { display:block; }
+button.history-item-content > .history-item-meta { display:flex; }
+#profile-modal .history-item-content { text-align:left; }
+.stored-status { font-size:12px; }
+.history-tag { align-self:flex-start; flex:none; }

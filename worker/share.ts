@@ -1,4 +1,5 @@
 import type { Env } from './env'
+import { cleanName } from './reports'
 
 /* A paid report opened by link. The copy holds the report text, its numbers and the address
    the owner sees, never the account, the order or the chat. */
@@ -25,9 +26,9 @@ export async function shareReport(env: Env, req: Request, user: string | null | 
   if (known && known.until > Date.now()) return reply(known)
   const raw = await env.PORTRAIT_KV.get('run:' + user + ':' + body.run_id)
   const run = JSON.parse(raw || 'null') as Run | null
-  if (!run?.report) return reply({ error: 'Срок хранения отчёта истёк. Ссылку можно создать в течение 24 часов после разбора.' }, 404)
+  if (!run?.report) return reply({ error: 'Срок хранения отчёта истёк. Ссылку можно создать в течение 30 дней после разбора.' }, 404)
   const link = { id: crypto.randomUUID(), until: Date.now() + TTL * 1000 }
-  const name = typeof body.name === 'string' ? body.name.replace(/[\p{C}<>]/gu, ' ').trim().slice(0, 160) : ''
+  const name = cleanName(body.name)
   await env.PORTRAIT_KV.put('share:' + link.id, JSON.stringify({
     report: run.report, scores: run.scores, categories: run.categories, name,
     radius: [400, 800, 1200].includes(Number(body.radius)) ? Number(body.radius) : 0, until: link.until,

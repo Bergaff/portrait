@@ -77,7 +77,7 @@ export interface KVNamespaceLike {
   ): Promise<void>
   delete(key: string): Promise<void>
   list(options?: { prefix?: string; limit?: number; cursor?: string }): Promise<{
-    keys: { name: string }[]
+    keys: { name: string; metadata?: unknown }[]
     list_complete: boolean
     cursor?: string
   }>

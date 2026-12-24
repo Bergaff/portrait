@@ -20,9 +20,11 @@ import assert from 'node:assert/strict'
 import worker from '../worker/standalone.js'
 
 const store = new Map()
+const kvOptions=new Map()
 const env = {
   LEDGER:ledger, ADMIN_TOKEN:crypto.randomUUID(), DEEPSEEK_API_KEY:'fake',
-  PORTRAIT_KV:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,v),delete:async k=>{store.delete(k)}},
+  PORTRAIT_KV:{get:async k=>store.get(k),put:async(k,v,o)=>{store.set(k,v);kvOptions.set(k,o)},delete:async k=>{store.delete(k)},
+    list:async({prefix})=>({keys:[...store.keys()].filter(k=>k.startsWith(prefix)).map(name=>({name,metadata:kvOptions.get(name)?.metadata})),list_complete:true})},
   SUPABASE_URL:'https://test.supabase.co', SUPABASE_SERVICE_KEY:'test',
   VIP_EMAILS:'owner@example.org', APIFY_TOKEN:'mock', GOOGLE_PLACES_API_KEY:'mock',
   AI:{run:async()=>({response:'Проверьте шум вечером.'})}
@@ -282,6 +284,30 @@ assert.equal(requests.filter(x=>x.startsWith('https://hoodmaps.com/')).length,1)
 const follow={run_id:pro.run_id,question:'Транспорт?'}
 assert.equal(pro.questions_left,10)
 assert(Math.abs(pro.expires-now()-86400000)<60000)
+// The report outlives the questions: 30 days in the account, visible and removable by its owner only.
+{
+  const reports=(headers={},body)=>worker.fetch(new Request('https://atlas.test/api/reports',{method:body?'POST':'GET',
+    headers:{'content-type':'application/json','cf-connecting-ip':'9.9.9.9',...headers},body:body&&JSON.stringify(body)}),env,{})
+  const mine={authorization:'Bearer '+token}, key=[...store.keys()].find(k=>k.startsWith('run:') && k.endsWith(pro.run_id))
+  assert.equal(kvOptions.get(key).expirationTtl,30*86400)
+  assert.equal((await reports()).status,401)
+  const item=(await (await reports(mine)).json()).reports.find(r=>r.run_id===pro.run_id)
+  assert.equal(item.until-item.at,30*86400000)
+  assert.equal(item.places,pro.data.length)
+  assert(pro.area.bbox && pro.selected.length)
+  const original=global.fetch, saved=store.get(key)
+  global.fetch=async (url,init)=>String(url).includes('/auth/v1/user')?Response.json({id:'thief',email:'t@example.org'}):original(url,init)
+  const thief={authorization:'Bearer '+(await (await post('auth/session',{access_token:'thief'})).json()).token}
+  assert.deepEqual((await (await reports(thief)).json()).reports,[])
+  await reports(thief,{run_id:pro.run_id,off:true})
+  global.fetch=original
+  assert.equal(store.get(key),saved)
+  assert.equal((await reports({...mine,cookie:'a=b',origin:'https://evil.test'},{run_id:pro.run_id,off:true})).status,403)
+  const shared=await (await post('share',{run_id:pro.run_id,name:'x'},token)).json()
+  assert.equal((await reports(mine,{run_id:pro.run_id,off:true})).status,200)
+  assert(!store.has(key) && !store.has('share:'+shared.id))
+  store.set(key,saved)
+}
 Date.now=()=>pro.expires
 const fresh=(await (await post('auth/session',{access_token:'test'})).json()).token
 assert.equal((await (await post('chat',follow,fresh)).json()).questions_left,undefined)

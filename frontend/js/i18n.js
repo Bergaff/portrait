@@ -634,7 +634,7 @@ OpenStreetMap (бесплатно). | OpenStreetMap (free). | OpenStreetMap (kos
 Использованы все 7 разборов администратора. Лимит обновится в 03:00 UTC+3. | All 7 administrator analyses have been used. The limit resets at 03:00 UTC+3. | Alle 7 Administratoranalysen wurden verwendet. Das Limit wird um 03:00 UTC+3 zurückgesetzt.
 Общий дневной лимит исчерпан ({n} из {n}). | The shared daily limit is reached ({} of {}). | Das gemeinsame Tageslimit ist erreicht ({} von {}).
 Обновление в 03:00 UTC+3. | It resets at 03:00 UTC+3. | Zurücksetzung um 03:00 UTC+3.
-За последние 24 часа нет готового разбора с такими параметрами. | There is no finished analysis with these settings from the last 24 hours. | Aus den letzten 24 Stunden gibt es keine fertige Analyse mit diesen Einstellungen.
+За последние 30 дней нет готового разбора с такими параметрами. | There is no finished analysis with these settings from the last 30 days. | Aus den letzten 30 Tagen gibt es keine fertige Analyse mit diesen Einstellungen.
 Нет доступных разборов. Выберите тариф. | No analyses available. Choose a plan. | Keine Analysen verfügbar. Wählen Sie einen Tarif.
 Ответы ИИ по этому отчёту приостановлены после повторных сбоев. | AI answers for this report are paused after repeated failures. | KI-Antworten zu diesem Bericht sind nach wiederholten Fehlern pausiert.
 Вопрос не списан. | No question was charged. | Es wurde keine Frage abgezogen.
@@ -831,7 +831,7 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Ссылка отключена. У тех, кто открыл её недавно, она может проработать ещё минуту. | The link is off. It may work for another minute for those who opened it recently. | Der Link ist deaktiviert. Wer ihn kürzlich geöffnet hat, kann ihn eventuell noch eine Minute nutzen.
 Не удалось создать ссылку. Попробуйте позже. | Could not create the link. Please try later. | Der Link konnte nicht erstellt werden. Bitte versuchen Sie es später.
 Отчёт не найден. | Report not found. | Bericht nicht gefunden.
-Срок хранения отчёта истёк. Ссылку можно создать в течение 24 часов после разбора. | The report is no longer stored. A link can be created within 24 hours of the analysis. | Der Bericht ist nicht mehr gespeichert. Ein Link lässt sich innerhalb von 24 Stunden nach der Analyse erstellen.
+Срок хранения отчёта истёк. Ссылку можно создать в течение 30 дней после разбора. | The report is no longer stored. A link can be created within 30 days of the analysis. | Der Bericht ist nicht mehr gespeichert. Ein Link lässt sich innerhalb von 30 Tagen nach der Analyse erstellen.
 Ссылка больше не работает: срок истёк или владелец её отключил. | This link no longer works: it has expired or the owner turned it off. | Dieser Link funktioniert nicht mehr: Er ist abgelaufen oder wurde deaktiviert.
 Этим отчётом с вами поделились по ссылке. | This report was shared with you by link. | Dieser Bericht wurde per Link mit Ihnen geteilt.
 Проверить свой адрес | Check your own address | Eigene Adresse prüfen
@@ -902,6 +902,17 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Лучшие места рядом | Best places nearby | Beste Orte in der Nähe
 Бесплатный | Free | Kostenlos
 Платный | Paid | Bezahlt
+Хранение отчёта в профиле | Report kept in the profile | Bericht im Profil gespeichert
+30 дней | 30 days | 30 Tage
+Отчёт хранится в профиле 30 дней. | The report stays in your profile for 30 days. | Der Bericht bleibt 30 Tage in Ihrem Profil.
+Отчёт временно недоступен. Повторите попытку. | The report is unavailable right now. Please try again. | Der Bericht ist gerade nicht verfügbar. Bitte versuchen Sie es erneut.
+Не удалось загрузить оплаченные отчёты. Откройте профиль ещё раз. | Could not load your paid reports. Open the profile again. | Ihre bezahlten Berichte konnten nicht geladen werden. Öffnen Sie das Profil erneut.
+Оплаченные отчёты: {n} | Paid reports: {} | Bezahlte Berichte: {}
+Хранятся 30 дней и открываются на любом устройстве после входа. | Kept for 30 days. Sign in on any device to open them. | 30 Tage gespeichert. Nach der Anmeldung auf jedem Gerät abrufbar.
+хранится до {} | kept until {} | gespeichert bis {}
+Открываем отчёт | Opening the report | Bericht wird geöffnet
+Удалить оплаченный отчёт на всех устройствах? Вернуть его не получится. | Delete this paid report on all devices? It cannot be restored. | Diesen bezahlten Bericht auf allen Geräten löschen? Er lässt sich nicht wiederherstellen.
+Дождитесь готовности текущего отчёта. | Wait until the current report is ready. | Warten Sie, bis der aktuelle Bericht fertig ist.
 `;
 
 const LANGS = ["en","ru","de"];

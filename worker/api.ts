@@ -5,6 +5,7 @@ import {saveSample,syncVenues,venueKind} from './venue-sync'
 import {recordReport,activeReport,buyerReference,claimTest,claim,metric,deepReportIn,followUp,CHAT_LIMIT,CHAT_SECONDS} from './budget'
 import { briefSection, collectFacts, daySection, ratedPlaces, teaser, viewingChecklist } from './insights'
 import { openShared, shareReport } from './share'
+import { REPORT_SECONDS, cleanName, deleteReport, listReports, type ReportCard } from './reports'
 import { nearbyReport, reviewReport, sunParagraph, type countTopics } from './rental-report'
 /**
  * HTTP-роутер воркера. Контракты старых эндпоинтов сохранены:
@@ -411,7 +412,7 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
   if (!apifyConfigured(env)) return fail(503, 'Сбор Google Maps пока не подключён')
   if (!req.headers.get('content-type')?.includes('application/json')) return fail(415, 'Ожидается JSON')
   const body = await req.json().catch(() => null) as {
-    test?: boolean; resume?:boolean; reopen?:boolean; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; house?: string
+    test?: boolean; resume?:boolean; reopen?:boolean; bbox?: string; circle?: {lat:number;lon:number;radius:number}; categories?: string[]; house?: string; name?: string
   } | null
   if (!body || typeof body.bbox !== 'string') return fail(400, 'Укажите область')
   const c = body.circle
@@ -598,7 +599,9 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
     if(!facts.radius) facts.mapKnown=false
     const report = tidy(warning + briefSection(facts) + houseSection + overview + summary + ratingSection + sunParagraph(bbox).replace('**Солнце.** ','## Солнце\n') + daySection(facts) + await nearby + (ai.text || viewing) + '\n\n' + viewingChecklist(facts) +
       (rated?'\n\n## Лучшие места рядом по отзывам\n'+rated:''))
+    const created=Date.now(), name=cleanName(body.name)
     const payload = {
+      created, name, selected:categories, area:{bbox:body.bbox,circle:area.kind==='circle'?{lat:area.lat,lon:area.lon,radius:area.radius}:null},
       expires:Date.now()+CHAT_SECONDS*1000, questions_left:CHAT_LIMIT, report, plan:ticket.plan, capacity:ticket.capacity, run_id:runId, status:'SUCCEEDED', from_cache:res.cached, data,
       infrastructure:toOrganizations(extra),scores,categories:categoriesAll,
       ratingsByCategory,chatFacts:{places:inventory.length,kinds,categories:namedCategories(categoriesAll,lang),routes,ratingsByCategory,reviews:summary},
@@ -606,7 +609,8 @@ async function handleScrapeStart(env: Env, req: Request): Promise<Response> {
       freshness:buildFreshness({asOf:res.asOf,source:'apify',cached:res.cached,ttlMin:15,changes:0})
     }
     stage='сохранение отчёта в KV'
-    await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:CHAT_SECONDS})
+    await env.PORTRAIT_KV.put('run:'+status.user_id+':'+runId,JSON.stringify(payload),{expirationTtl:REPORT_SECONDS,
+      metadata:{at:created,name,radius:area.kind==='circle'?area.radius:0,score:Number(scores.overall)||0,places:data.length,plan:ticket.plan} satisfies ReportCard})
     stage="запись готового отчёта в D1"
     await env.LEDGER.prepare("UPDATE orders SET status='done',cached=?,places=?,reviews=?,actor_usd=?,ai=? WHERE digest=?")
       .bind(+res.cached,places.length,review_count,res.cached?0:res.usageTotalUsd??null,ai.model,ticket.key).run()
@@ -942,6 +946,13 @@ export async function handleApi(
     return response
   }
   if (path.startsWith('/api/scrape/status/')) return handleScrapeStatus(env, req, path.split('/').pop() || '')
+
+  // --- finished paid reports of the account ---
+  if (path === '/api/reports' && (method === 'GET' || method === 'POST')) {
+    if (!(await rateLimit(env, req, 'reports', 120, 3600))) return fail(429, 'Слишком много запросов, подождите минуту')
+    const user = (await planStatus(env, req)).user_id
+    return method === 'GET' ? listReports(env, user) : deleteReport(env, req, user)
+  }
 
   // --- report by link ---
   if (path === '/api/share' && method === 'POST') {
