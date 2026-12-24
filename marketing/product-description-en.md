@@ -52,11 +52,15 @@ Questions: support@cityportrait.app
 
 # After payment
 
-Thank you for choosing City Portrait!
+Thank you for choosing City Portrait! Here is how to get your analyses:
 
-1. Sign in at https://cityportrait.app
-2. Open Plans, select Buy and copy your buyer reference.
-3. Email the reference, the package you bought and your payment email to support@cityportrait.app.
-4. We will confirm the payment and add the analyses to your account.
+1. Go to https://cityportrait.app and sign in.
+2. Open "Plans" and click "Buy". Your buyer number appears under the package buttons. Copy it. You do not need to pay again.
+3. Email support@cityportrait.app with your buyer number, the package you bought (Single, Compare or Relocation) and the email address you used to pay.
+4. We check the payment and add the analyses to your account. We will reply when they are ready to use.
+5. Find a home on the map and start the full analysis.
 
-Save each report as a PDF when it is ready. Never send us your password, login codes or card details.
+Save each report as a PDF. The 10 questions for an address are available for 24 hours after its report is ready.
+
+Need help? Write to support@cityportrait.app.
+Please never send us passwords, login codes or card details.
