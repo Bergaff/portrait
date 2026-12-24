@@ -52,6 +52,8 @@
 | `SUPABASE_SERVICE_KEY` | **да**, если нужен вход/PRO | Supabase → Project Settings → API → `service_role` | проверка сессии Supabase, VIP/PRO, OAuth |
 | `YANDEX_GEOCODER_KEY` | нет | Яндекс.Разработчики → Геокодер | геокодинг для РФ/СНГ (Бали работает и без него) |
 | `OPENROUTER_API_KEY` | нет | openrouter.ai → Keys | LLM вне Workers AI (если упёрлись в лимит) |
+| `LAVA_API_KEY` | для оплаты | lava.top → Интеграции → API | создание и проверка платежей |
+| `LAVA_WEBHOOK_KEY` | для оплаты | придумайте сами, 24–80 символов | этим ключом lava.top подписывает уведомления. Подключение: [LAVA.md](LAVA.md) |
 | `RESEND_API_KEY` | нет | resend.com → API Keys | рассылка еженедельного дайджеста на почту |
 | `MAILRU_SECRET` | нет | Mail.ru для бизнеса → приложение | вход через Mail.ru |
 

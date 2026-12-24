@@ -61,6 +61,7 @@ import type { Provider } from './signin'
 import { buildingAt, insideBuilding } from './building'
 import { langNames, namedCategories, questionLang, requestLang, writeIn } from './lang'
 import { countLang, logQuestion, visit } from './stats'
+import {checkout,checkoutStatus,lavaWebhook} from './lava'
 import { supportRequest } from './support'
 
 const LEGACY_SLUG: Record<string, string> = {
@@ -961,6 +962,15 @@ export async function handleApi(
 
   // --- auth / plans ---
   if (path === '/api/buyer' && method === 'POST') return buyerReference(env,(await planStatus(env,req)).user_id)
+  if (path === '/api/checkout' && method === 'POST') {
+    if (!(await rateLimit(env, req, 'checkout', 15, 3600))) return fail(429, 'Слишком много запросов')
+    return checkout(env, req, (await planStatus(env, req)).user_id)
+  }
+  if (path === '/api/checkout/status' && method === 'POST') {
+    if (!(await rateLimit(env, req, 'checkout-status', 120, 3600))) return fail(429, 'Слишком много запросов')
+    return checkoutStatus(env, req, (await planStatus(env, req)).user_id, ctx)
+  }
+  if (path === '/api/lava/webhook' && method === 'POST') return lavaWebhook(env, req, ctx)
   if (path === '/api/auth/status') return handleStatus(env, req)
   if (path === '/api/auth/session' && method === 'POST') return handleSession(env, req)
   if (path === '/api/auth/trial' && method === 'POST') return handleTrial(env, req)

@@ -9,6 +9,10 @@ export interface Env {
   PUBLIC_AI?: string
   ADMIN_TOKEN?: string
   DEEPSEEK_API_KEY?: string
+  /** Ключ API из кабинета lava.top */
+  LAVA_API_KEY?: string
+  /** Наш ключ, которым lava.top подписывает уведомления об оплате (24–80 символов) */
+  LAVA_WEBHOOK_KEY?: string
   // --- bindings ---
   ASSETS: { fetch(request: Request): Promise<Response> }
   PORTRAIT_KV: KVNamespaceLike

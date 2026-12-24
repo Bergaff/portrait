@@ -54,11 +54,11 @@ Questions: support@cityportrait.app
 
 Thank you for choosing City Portrait! Here is how to get your analyses:
 
-1. Go to https://cityportrait.app and sign in.
-2. Open "Plans" and click "Buy". Your buyer number appears under the package buttons. Copy it. You do not need to pay again.
-3. Email support@cityportrait.app with your buyer number, the package you bought (Single, Compare or Relocation) and the email address you used to pay.
-4. We check the payment and add the analyses to your account. We will reply when they are ready to use.
-5. Find a home on the map and start the full analysis.
+1. Go to https://cityportrait.app and sign in to the account you used to order.
+2. Your analyses are already in your balance. This usually takes less than a minute.
+3. Find a home on the map and start the full analysis.
+
+Paid directly on lava.top, not through our site? Open "Plans" on the site and click "Buy" to see your buyer number, or simply write to support@cityportrait.app from the email address you paid with. We will add the analyses by hand.
 
 Save each report as a PDF. The 10 questions for an address are available for 24 hours after its report is ready.
 

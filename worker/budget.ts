@@ -1,7 +1,8 @@
 import {prepareSpend,spendStatus} from './apify-budget'
-import type {Env,Lang} from './env'
+import type {Env,Lang,WorkerContext} from './env'
 import {json, fail} from './http'
 import {langNames,wrongLanguage,withoutRussianLabels} from './lang'
+import {lavaCheck,lavaReady} from './lava'
 import {usageStats} from './stats'
 
 interface Statement {
@@ -18,13 +19,13 @@ const AI_CENTS=10, remaining=195
 // Existing orders store 500 USD cents. New purchases store EUR cents on the
 // first credit and zero on subsequent credits. No additional D1 columns.
 const FX=101 // minimum USD cents received per euro, checked at manual issue
-const plans = [
+export const plans = [
   {name:'Single',count:1,eur:499,target:198},
   {name:'Compare',count:3,eur:979,target:150},
   {name:'Relocation',count:7,eur:1949,target:175}
 ].map(plan=>({...plan,price:Math.floor(plan.eur*FX/100)}))
 
-async function digest(text:string) {
+export async function digest(text:string) {
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
   return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
 }
@@ -37,7 +38,29 @@ export async function buyerReference(env:Env,user:string) {
   const key='buyer:'+buyer
   if(!await env.PORTRAIT_KV.get(key)) await env.PORTRAIT_KV.put(key,owner)
   const balance=await env.LEDGER?.prepare("SELECT count(*) credits FROM orders WHERE owner=? AND status='ready' AND ref NOT LIKE 'test:%'").bind(owner).first<{credits:number}>()
-  return json({buyer,credits:balance?.credits??null},{headers:{'Cache-Control':'no-store'}})
+  return json({buyer,credits:balance?.credits??null,checkout:lavaReady(env)},{headers:{'Cache-Control':'no-store'}})
+}
+
+/** The same limits as the manual issue, checked before the buyer pays. */
+export async function salesOpen(db:Ledger,plan:typeof plans[number]) {
+  return !!await db.prepare('SELECT 1 ok FROM limits_config WHERE id=1 AND enabled=1 AND fee+other<=? AND fee+(other+?)*?<=?')
+    .bind(remaining,APIFY_CENTS+AI_CENTS,plan.count,plan.price-plan.target).first()
+}
+
+/**
+ * A confirmed payment is always credited, even if sales were switched off meanwhile.
+ * One statement: a repeated call or a refund that came first adds nothing.
+ */
+export async function creditPurchase(db:Ledger,owner:string,plan:typeof plans[number],invoice:string,feeEur=plan.eur*0.08/100) {
+  const ref='lava-'+invoice
+  const rows=Array.from({length:plan.count},(_,i)=>[i?ref+':'+(i+1):ref,crypto.randomUUID(),i?0:plan.eur])
+  const fee=Math.max(0,Math.round(feeEur*FX))
+  const res=await db.prepare(`WITH credits(ref,digest,price) AS (VALUES ${rows.map(()=>'(?,?,?)').join(',')})
+    INSERT INTO orders(ref,digest,price,fee,other,owner)
+    SELECT ref,digest,price,CASE WHEN price>0 THEN ? ELSE 0 END,other,? FROM credits CROSS JOIN limits_config
+    WHERE id=1 AND EXISTS(SELECT 1 FROM payments WHERE invoice=? AND status='new') AND NOT EXISTS(SELECT 1 FROM orders WHERE ref=?)`)
+    .bind(...rows.flat(),fee,owner,invoice,ref).run()
+  return res.meta.changes===plan.count
 }
 
 export async function metric(env:Env, field:'previews'|'blocked'|'reports') {
@@ -47,7 +70,7 @@ export async function metric(env:Env, field:'previews'|'blocked'|'reports') {
   } catch { /* telemetry must not break public maps */ }
 }
 
-export async function admin(req:Request,env:Env) {
+export async function admin(req:Request,env:Env,ctx:WorkerContext) {
   const token=env.ADMIN_TOKEN
   if(!token || token.length<32) return fail(401,'Нет доступа')
   const db=env.LEDGER
@@ -114,6 +137,7 @@ export async function admin(req:Request,env:Env) {
   }
   if(req.method!=='POST') return fail(405,'Метод недоступен')
   const b=await req.json().catch(()=>null) as (Settings & {action:string;ref:string;confirmed:boolean;plan?:string;buyer?:string;usd?:number})|null
+  if(b?.action==='lava-check') return json(await lavaCheck(env,ctx))
   if(b?.action==='record-cost'){
     if(typeof b.ref!=='string' || typeof b.usd!=='number' || !Number.isFinite(b.usd) || b.usd<0 || b.usd>100)
       return fail(400,'Проверьте сумму в долларах.')

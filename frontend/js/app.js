@@ -3189,6 +3189,7 @@ function showPlans() {
         try {
             const data=await accountBalance();
             if(user!==currentUser?.id) return;
+            if (data.checkout) { showCheckout(status); buyer.hidden=true; return; }
             status.replaceChildren("Выберите пакет. Запрос придёт нам в Telegram. После подтверждения оплаты разборы появятся в профиле.");
             for (const plan of ["Single","Compare","Relocation"]) {
                 const link=document.createElement("button");
@@ -3213,6 +3214,84 @@ function showPlans() {
     };
     dialog.showModal();
 }
+
+const PLAN_PRICES={Single:"4,99",Compare:"9,79",Relocation:"19,49"};
+function showCheckout(status) {
+    const label=document.createElement("label"),email=document.createElement("input"),note=document.createElement("span"),row=document.createElement("div");
+    label.textContent="Почта для чека и связи по платежу";
+    Object.assign(email,{type:"email",id:"pay-email",autocomplete:"email",maxLength:120,required:true,value:currentUser?.email||""});
+    label.append(email);
+    row.className="pay-row";
+    note.setAttribute("role","alert");
+    for (const [plan,price] of Object.entries(PLAN_PRICES)) {
+        const button=document.createElement("button");
+        button.className="btn-outline";
+        button.textContent="Оплатить "+plan+" · €"+(LANG==="en"?price.replace(",","."):price);
+        button.onclick=async()=>{
+            if (!email.value.trim() || !email.checkValidity()) {
+                note.textContent="Укажите почту. На неё придёт подтверждение оплаты.";
+                return email.focus();
+            }
+            const buttons=[...row.children];
+            buttons.forEach(b=>b.disabled=true);
+            note.textContent="Открываем оплату…";
+            try {
+                const r=await fetch("/api/checkout",{method:"POST",headers:await atlasAuthHeaders(),body:JSON.stringify({plan,email:email.value.trim()})});
+                const data=await safeJson(r);
+                if (!r.ok || !/^https:/.test(data.url||"")) throw Error(data.error||"Не удалось открыть оплату. Деньги не списаны. Попробуйте позже или напишите на support@cityportrait.app.");
+                // The selected home comes back after the payment and is never sent to lava.top.
+                try { sessionStorage.setItem("cp_return",location.hash); } catch { /* optional */ }
+                location.href=data.url;
+            } catch(e) { note.textContent=e.message; buttons.forEach(b=>b.disabled=false); }
+        };
+        row.append(button);
+    }
+    status.replaceChildren("Нажмите на пакет, чтобы оплатить. Откроется защищённая страница lava.top. После оплаты вы вернётесь сюда, и разборы появятся на балансе.",label,row,note);
+}
+
+// The address says only which payment to check. The Worker asks lava.top about the result.
+(async()=>{
+    const url=new URL(location.href),result=url.searchParams.get("payment"),invoice=url.searchParams.get("invoiceId");
+    if (!result) return;
+    for (const key of ["payment","invoiceId","status"]) url.searchParams.delete(key);
+    history.replaceState(null,"",url.pathname+url.search+url.hash);
+    const show=text=>{
+        const status=document.getElementById("buyer-status");
+        if (!document.getElementById("plans").open) showPlans();
+        document.getElementById("buyer-start").hidden=true;
+        status.hidden=false;
+        status.textContent=text;
+        status.scrollIntoView({block:"center"});
+    };
+    const pause=ms=>new Promise(done=>setTimeout(done,ms));
+    if (!/^[a-f0-9-]{36}$/.test(invoice||"")) return;
+    for (let i=0;i<20 && !currentUser;i++) await pause(300);
+    show("Проверяем оплату…");
+    let data=null;
+    for (let i=0;i<20;i++) {
+        try {
+            const r=await fetch("/api/checkout/status",{method:"POST",headers:await atlasAuthHeaders(),body:JSON.stringify({invoice})});
+            if (r.ok) data=await safeJson(r);
+            else if ([401,404].includes(r.status) && i>1) break;
+        } catch { /* try again */ }
+        if (data && data.status!=="pending" && !(data.status==="failed" && result==="done")) break;
+        if (result!=="done" && i>1) break;
+        await pause(3000);
+    }
+    const texts={
+        paid:"Оплата прошла. Разборов зачислено: "+data?.count+".",
+        refunded:"Этот платёж возвращён. Неиспользованные разборы сняты с баланса.",
+        review:"Платёж получен, но его нужно проверить вручную. Напишите на support@cityportrait.app и укажите номер платежа "+invoice+".",
+        failed:"Оплата не завершена. Разборы не зачислены. Попробуйте ещё раз или выберите другой способ оплаты.",
+        pending:"Платёж ещё обрабатывается. Разборы появятся на балансе сами, повторно платить не нужно. Если их нет через сутки, напишите на support@cityportrait.app. Номер платежа "+invoice+"."
+    };
+    const state=data?.status==="pending" && result!=="done" ? "failed" : data?.status;
+    // The dialog is built again: its buttons depend on the account, which may have loaded meanwhile.
+    document.getElementById("plans").close();
+    show(texts[state] || "Не удалось проверить оплату. Войдите в тот аккаунт, с которого платили, или напишите на support@cityportrait.app. Номер платежа "+invoice+".");
+    if (state==="failed" && currentUser) document.getElementById("buyer-start").hidden=false;
+    if (state==="paid") loadUserStats();
+})();
 
 function openAnalyzeModal(mode) {
     if (mode === "pro" && !currentUser) return toggleAuth();

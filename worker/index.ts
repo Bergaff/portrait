@@ -78,7 +78,7 @@ export default {
 
     if(path==='/api/admin'){
       try {
-        const response=await admin(request,env)
+        const response=await admin(request,env,ctx)
         response.headers.set('cache-control','no-store')
         return response
       } catch { return new Response('{"error":"Проверьте D1 и миграции"}',{status:503}) }

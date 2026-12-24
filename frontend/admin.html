@@ -59,6 +59,11 @@
 <p>Повторный запуск с теми же параметрами возвращает готовый результат в течение 24 часов. После сбоя проверьте расходы в Apify вручную.</p>
 </section>
 </div>
+<section><h2>Оплата Lava</h2>
+<p>Проверяет ключ, находит товары по цене €4,99, €9,79 и €19,49 и ещё раз сверяет незавершённые платежи за 7 дней. Денег не списывает.</p>
+<button id="lava" class="secondary">Проверить Lava</button>
+<div id="lava-state"></div><div id="lava-payments"></div>
+</section>
 <div class="split">
 <section><h2>Языки · 30 дней</h2><div id="langs"></div>
 <small>Открытия — сколько раз открыли сайт на этом языке. Выбрали — сколько раз переключились на него вручную. Браузер — основной язык браузера гостей. Он подсказывает, какой перевод добавить следующим. Счётчики без имён и IP-адресов, учёт с момента установки этой версии.</small></section>
@@ -177,7 +182,7 @@ async function refresh(){
    const title=document.createElement('strong')
    const add=text=>box.append(Object.assign(document.createElement('small'),{textContent:text}))
    const done=r.status==='done'
-   title.textContent=done?(r.reason?'Готов частично':'Готов'):r.stale?'Нет подтверждения':({failed:'Сбой',running:'Начат',ready:'Выдан'}[r.status]||'—')
+   title.textContent=done?(r.reason?'Готов частично':'Готов'):r.stale?'Нет подтверждения':({failed:'Сбой',running:'Начат',ready:'Выдан',refunded:'Возврат'}[r.status]||'—')
    title.dataset.tone=r.status==='failed'?'bad':r.stale||r.reason||r.ai==='template'?'warn':done?'ok':''
    box.append(title)
    if(r.reason) add(r.reason)
@@ -218,6 +223,21 @@ function bind(id,event,fn){
 }
 bind('auth','submit',async()=>{const key=el('key').value;el('key').value='';await request({},'login',key);await refresh()})
 bind('refresh','click',refresh)
+bind('lava','click',async()=>{
+ const d=await request({action:'lava-check'})
+ const errors={'HTTP 401':'Lava не принимает ключ. Проверьте LAVA_API_KEY.','HTTP 403':'Lava закрыла доступ. Проверьте ключ и проверку аккаунта.'}
+ const missing=['Single','Compare','Relocation'].filter(p=>!d.offers.includes(p)),stopped=['Single','Compare','Relocation'].filter(p=>!d.open.includes(p))
+ const lines=[
+  [d.api,'LAVA_API_KEY задан','Добавьте секрет LAVA_API_KEY.'],
+  [d.webhook,'LAVA_WEBHOOK_KEY задан','Добавьте секрет LAVA_WEBHOOK_KEY длиной от 24 до 80 символов.'],
+  ...(d.api?[[!d.error,'Lava отвечает и принимает ключ',errors[d.error]||'Lava не ответила ('+d.error+'). Повторите позже.']]:[]),
+  ...(d.api&&!d.error?[[!missing.length,'Все три цены найдены','Нет товара с точной ценой в евро: '+missing.join(', ')+'. Проверьте цену в EUR и слова City Portrait в названии.']]:[]),
+  [!stopped.length,'Продажа пакетов разрешена','Продажа остановлена лимитами: '+stopped.join(', ')+'. Проверьте режим запуска, комиссию и прочие расходы.']
+ ]
+ el('lava-state').replaceChildren(...lines.map(([ok,yes,no])=>Object.assign(document.createElement('p'),{textContent:(ok?'✓ '+yes:'✗ '+no)})))
+ const states={new:'Не завершён',paid:'Оплачен',review:'Проверьте сумму',refunded:'Возврат'}
+ table('lava-payments',['Создан','Пакет','Состояние','Номер в Lava'],d.payments.map(p=>[localTime(p.created),p.plan,states[p.status]||p.status,p.invoice]))
+})
 bind('logout','click',async()=>{await request({},'logout');location.reload()})
 refresh().catch(err=>{if(err.message!=='Войдите в админку') el('notice').textContent=err.message})
 el('settings').oninput=calculate
