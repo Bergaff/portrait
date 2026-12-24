@@ -37,6 +37,10 @@ global.fetch=async(target,init={})=>{
         invoices.set(id,{id,status:'COMPLETED',receipt:{amount:0,currency:'EUR',fee:0}})
         return Response.json({id,status:'completed',paymentUrl:null},{status:201})
       }
+      if(body.promoCode==='FREEPAGE') {
+        invoices.set(id,{id,status:'COMPLETED',receipt:{amount:0,currency:'EUR',fee:0}})
+        return Response.json({id,status:'completed',amountTotal:{amount:0,currency:'EUR'},paymentUrl:'https://app.lava.top/pay/'+id},{status:201})
+      }
       const cents={[offers.Single]:5,[offers.Compare]:9.79,[offers.Relocation]:19.49}[body.offerId]
       invoices.set(id,{id,type:'INVOICE',status:'IN_PROGRESS',receipt:{amount:cents,currency:'EUR',fee:+(cents*0.08).toFixed(2)}})
       return Response.json({id,status:'in-progress',paymentUrl:'https://app.lava.top/pay/'+id},{status:201})
@@ -117,6 +121,17 @@ assert.equal(await status(freeUrl.searchParams.get('invoiceId')),'paid')
 old=false
 assert.equal(await credits(user),11)
 await hook({event_type:'refund.success',data:{parent_invoice_id:freeUrl.searchParams.get('invoiceId'),refund_type:'full'}})
+// The purchase is complete at once, yet lava.top still gives a page that leads nowhere
+const spent=new URL((await (await post('checkout',{...order,plan:'Single',promo:'FREEPAGE'},user)).json()).url)
+assert.equal(spent.origin,origin)
+assert.equal(await credits(user),11)
+await hook({event_type:'refund.success',data:{parent_invoice_id:spent.searchParams.get('invoiceId'),refund_type:'full'}})
+// The buyer closed that page and the webhook was lost: opening the account is enough
+const stuck=await buy('Single')
+Object.assign(invoices.get(stuck),{status:'COMPLETED',receipt:{amount:0,currency:'EUR',fee:0}})
+assert.equal(await credits(user),11)
+assert.equal(await credits(user),11)
+await hook({event_type:'refund.success',data:{parent_invoice_id:stuck,refund_type:'full'}})
 // Saved offers: no product list on the way to the payment, but a replaced price is found again
 listed=0
 await buy('Single')

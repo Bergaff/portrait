@@ -102,7 +102,7 @@ export async function checkout(env:Env,req:Request,user:string,ctx:WorkerContext
     const offer=known || (await findOffers(env)).offers[plan.name]
     if(!offer) throw Error('no offer '+plan.name)
     const back=origin.replace(/^http:/,'https:')+'/?lang='+(env.UI_LANG||'en')+'&payment='
-    const create=(offerId:string)=>lava<{id?:string;paymentUrl?:string|null}>(env,'/api/v3/invoice',{email,offerId,currency:'EUR',...(promo?{promoCode:promo}:{}),
+    const create=(offerId:string)=>lava<{id?:string;paymentUrl?:string|null;amountTotal?:{amount?:number}|null}>(env,'/api/v3/invoice',{email,offerId,currency:'EUR',...(promo?{promoCode:promo}:{}),
       buyerLanguage:env.UI_LANG==='ru'?'RU':'EN',successful_return_url:back+'done',failure_return_url:back+'failed',cancel_return_url:back+'cancelled'})
     asked=Date.now()
     const invoice=await create(offer).catch(async e=>{
@@ -113,11 +113,17 @@ export async function checkout(env:Env,req:Request,user:string,ctx:WorkerContext
       return create(fresh)
     })
     if(!invoice.id || !ID.test(invoice.id)) throw Error('bad invoice')
-    // There is nothing to pay after a 100% code, so lava.top gives no payment page.
-    const url=invoice.paymentUrl || (promo?back+'done&invoiceId='+invoice.id:'')
+    // After a 100% code there may be no payment page at all.
+    let url=invoice.paymentUrl || (promo?back+'done&invoiceId='+invoice.id:'')
     if(!url || new URL(url).protocol!=='https:') throw Error('bad invoice')
     // The buyer gets the payment address only after the invoice is tied to the account.
     await db.prepare('INSERT INTO payments(invoice,owner,plan) VALUES(?,?,?)').bind(invoice.id,await digest(user),plan.name).run()
+    // Or there is a page, but the purchase is already complete: it says "already purchased"
+    // and never returns the buyer. Such a purchase is credited here and the page is skipped.
+    if(promo && !((invoice.amountTotal?.amount??0)>0)) {
+      const state=await settle(env,(await find(db,invoice.id))!,notifier(env,ctx)).catch(()=>'pending')
+      if(state==='paid' || state==='review') url=back+'done&invoiceId='+invoice.id
+    }
     log('')
     return json({url},{headers:{'cache-control':'no-store'}})
   } catch(e) {
@@ -160,6 +166,21 @@ async function settle(env:Env,row:Payment,notify:Notify):Promise<State> {
   if(issued && r.meta.changes) notify((free?'Бесплатно по промокоду · '+plan.name:'Оплачен '+plan.name+' · €'+(cents/100).toFixed(2)+(cents<plan.eur?' со скидкой':''))+'. Зачислено разборов: '+plan.count+'. Продажа '+row.invoice+'.')
   const now=(await find(db,row.invoice))!.status
   return now==='new'?'pending':now
+}
+
+/** Credits purchases whose buyer never came back to the site and whose webhook was lost. */
+export async function settleOpen(env:Env,user:string,ctx:WorkerContext) {
+  if(!lavaReady(env)) return
+  const work=(async()=>{
+    const rows=(await env.LEDGER!.prepare("SELECT invoice,owner,plan,status FROM payments WHERE owner=? AND status='new' AND created>=datetime('now','-7 days') ORDER BY created DESC,rowid DESC LIMIT 5")
+      .bind(await digest(user)).all()).results as Payment[]
+    await Promise.all(rows.map(row=>settle(env,row,notifier(env,ctx)).catch(()=>null)))
+  })().catch(()=>{}) // before the first payment there is no table yet
+  ctx.waitUntil(work)
+  // A slow answer must not hold the page: the credit is then there at the next opening.
+  let timer:ReturnType<typeof setTimeout>|undefined
+  await Promise.race([work,new Promise(done=>{ timer=setTimeout(done,4000) })])
+  clearTimeout(timer)
 }
 
 export async function checkoutStatus(env:Env,req:Request,user:string,ctx:WorkerContext):Promise<Response> {

@@ -61,7 +61,7 @@ import type { Provider } from './signin'
 import { buildingAt, insideBuilding } from './building'
 import { langNames, namedCategories, questionLang, requestLang, writeIn } from './lang'
 import { countLang, logQuestion, visit } from './stats'
-import {checkout,checkoutStatus,lavaWebhook,warmOffers} from './lava'
+import {checkout,checkoutStatus,lavaWebhook,settleOpen,warmOffers} from './lava'
 import { supportRequest } from './support'
 
 const LEGACY_SLUG: Record<string, string> = {
@@ -963,7 +963,10 @@ export async function handleApi(
   // --- auth / plans ---
   if (path === '/api/buyer' && method === 'POST') {
     const user = (await planStatus(env, req)).user_id
-    if (user) ctx.waitUntil(warmOffers(env))
+    if (user) {
+      ctx.waitUntil(warmOffers(env))
+      await settleOpen(env, user, ctx)
+    }
     return buyerReference(env, user)
   }
   if (path === '/api/checkout' && method === 'POST') {
