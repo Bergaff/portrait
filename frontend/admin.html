@@ -225,14 +225,18 @@ bind('auth','submit',async()=>{const key=el('key').value;el('key').value='';awai
 bind('refresh','click',refresh)
 bind('lava','click',async()=>{
  const d=await request({action:'lava-check'})
- const errors={'HTTP 401':'Lava не принимает ключ. Проверьте LAVA_API_KEY.','HTTP 403':'Lava закрыла доступ. Проверьте ключ и проверку аккаунта.'}
+ const errors={'HTTP 401':'Lava не принимает ключ. '+({
+  same:'В LAVA_API_KEY и LAVA_WEBHOOK_KEY одно и то же значение. В LAVA_API_KEY нужен ключ, который создала Lava.',
+  extra:'В LAVA_API_KEY попали лишние символы: кавычки, пробел или название заголовка. Вставьте только сам ключ.',
+  short:'Значение LAVA_API_KEY короче обычного ключа Lava. Похоже, оно скопировано не полностью.'
+ }[d.hint]||'Создайте в Lava новый ключ (Интеграции → API) и замените LAVA_API_KEY. Проверьте, что ключи не перепутаны местами.'),'HTTP 403':'Lava закрыла доступ. Проверьте ключ и проверку аккаунта.'}
  const missing=['Single','Compare','Relocation'].filter(p=>!d.offers.includes(p)),stopped=['Single','Compare','Relocation'].filter(p=>!d.open.includes(p))
  const lines=[
   [d.api,'LAVA_API_KEY задан','Добавьте секрет LAVA_API_KEY.'],
   [d.webhook,'LAVA_WEBHOOK_KEY задан','Добавьте секрет LAVA_WEBHOOK_KEY длиной от 24 до 80 символов.'],
   ...(d.api?[[!d.error,'Lava отвечает и принимает ключ',errors[d.error]||'Lava не ответила ('+d.error+'). Повторите позже.']]:[]),
   ...(d.api&&!d.error?[[!missing.length,'Все три цены найдены','Нет товара с точной ценой в евро: '+missing.join(', ')+'. Проверьте цену в EUR и слова City Portrait в названии.']]:[]),
-  [!stopped.length,'Продажа пакетов разрешена','Продажа остановлена лимитами: '+stopped.join(', ')+'. Проверьте режим запуска, комиссию и прочие расходы.']
+  [!stopped.length,'Продажа пакетов разрешена',d.mode!==1?'Продажи выключены. В «Экономике пакета» выберите режим «Продажи и тесты» и нажмите «Сохранить лимиты».':'Не проходит по расчёту: '+stopped.join(', ')+'. Уменьшите комиссию или прочие расходы.']
  ]
  el('lava-state').replaceChildren(...lines.map(([ok,yes,no])=>Object.assign(document.createElement('p'),{textContent:(ok?'✓ '+yes:'✗ '+no)})))
  const states={new:'Не завершён',paid:'Оплачен',review:'Проверьте сумму',refunded:'Возврат'}

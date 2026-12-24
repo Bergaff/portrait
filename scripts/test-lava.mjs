@@ -20,7 +20,7 @@ global.fetch=async(target,init={})=>{
   if(url.hostname==='api.telegram.org') { messages.push(JSON.parse(init.body).text); return Response.json({ok:true}) }
   if(url.pathname==='/auth/v1/user') return Response.json({id:who,email:who+'@example.org'})
   if(url.hostname==='gate.lava.top') {
-    assert.equal(init.headers['x-api-key'],'lava-key')
+    if(init.headers['x-api-key']!=='lava-key') return new Response(null,{status:401})
     if(down) return new Response(null,{status:500})
     // The second page proves that paging works; another product has the same price.
     if(url.pathname==='/api/v2/products') return Response.json(url.searchParams.has('beforeCreatedAt')
@@ -133,6 +133,12 @@ invoices.get(lost).status='COMPLETED'
 const check=await (await post('admin',{action:'lava-check'},boss)).json()
 assert.deepEqual([check.api,check.webhook,check.error,check.offers.length,check.open.length],[true,true,'',3,3])
 assert.equal(check.payments[0].status,'paid')
+assert.deepEqual([check.hint,check.mode],['short',1])
+env.LAVA_API_KEY=HOOK
+const swapped=await (await post('admin',{action:'lava-check'},boss)).json()
+assert.equal(swapped.hint,'same')
+assert(!JSON.stringify(swapped).includes(HOOK))
+env.LAVA_API_KEY='lava-key'
 assert.equal(await credits(user),1)
 strange='https://evil.test/api/v2/products?beforeCreatedAt=1' // the key never leaves lava.top
 assert.deepEqual((await (await post('admin',{action:'lava-check'},boss)).json()).offers,['Single','Compare'])

@@ -160,6 +160,10 @@ export async function lavaWebhook(env:Env,req:Request,ctx:WorkerContext):Promise
 /** Admin check: keys, products and payments that were left without an answer. */
 export async function lavaCheck(env:Env,ctx:WorkerContext) {
   const api=!!env.LAVA_API_KEY?.trim(),webhook=(env.LAVA_WEBHOOK_KEY||'').trim().length>=24,db=env.LEDGER!
+  // Tells what is wrong with the pasted value without showing any part of it.
+  const key=(env.LAVA_API_KEY||'').trim()
+  const hint=!key?'':key===(env.LAVA_WEBHOOK_KEY||'').trim()?'same':/^x-api-key|^bearer|["'\s:={}]/i.test(key)?'extra':key.length<40?'short':''
+  const mode=(await db.prepare('SELECT enabled FROM limits_config WHERE id=1').first<{enabled:number}>())?.enabled??0
   let error='',offers:Record<string,string>={}
   if(api) try { offers=await findOffers(env) } catch(e) { error=e instanceof Error?e.message:'error' }
   await table(db)
@@ -169,5 +173,5 @@ export async function lavaCheck(env:Env,ctx:WorkerContext) {
   }
   const open=(await Promise.all(plans.map(async p=>await salesOpen(db,p)?p.name:''))).filter(Boolean)
   const payments=(await db.prepare('SELECT invoice,plan,status,created FROM payments ORDER BY created DESC,rowid DESC LIMIT 15').all()).results
-  return {api,webhook,error,offers:plans.filter(p=>offers[p.name]).map(p=>p.name),open,payments}
+  return {api,webhook,error,hint,mode,offers:plans.filter(p=>offers[p.name]).map(p=>p.name),open,payments}
 }
