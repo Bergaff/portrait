@@ -36,10 +36,10 @@
 <small>Пустое поле — $1 на каждый разрешённый запуск. Ноль останавливает новые платные запросы к Apify, включая тестовые. До 03:00 UTC+3 резервируем весь лимит запуска даже при сбое.</small>
 <p id="apify-today"></p>
 <small>400 м · до 50 мест · $0,50 · 210 с<br>800 м · до 72 мест · $0,60 · 240 с<br>1200 м · до 120 мест · $1,00 · 300 с</small>
-<label>Комиссия за оплату, $ <input id="fee" type="number" step=".01" min="0" required></label>
 <label>Прочие расходы на один анализ, $ <input id="other" type="number" step=".01" min="0" required></label>
-<p>Комиссия учитывается один раз за пакет. На каждый анализ резерв на Apify $1 и DeepSeek $0,10. В прочие расходы включите привлечение, налоги, бесплатные проверки, хостинг и возвраты.</p>
-<div id="budget"></div><output id="margin"></output><p id="limit"></p>
+<p>Комиссия Lava 8% считается сама. На каждый анализ резерв на Apify $1 и DeepSeek $0,10. В прочие расходы включите привлечение, налоги, бесплатные проверки, хостинг и возвраты.</p>
+<div id="economy"></div><p id="limit"></p>
+<p>«Худший случай» — все анализы по 1200 м и полный резерв. «Обычно» — примерно $0,40 на анализ в 400 м, это оценка, сверяйте с Apify. Пакет продаётся, пока остаток в худшем случае не ниже минимума. Курс €1 = $1,01.</p>
 <button id="save">Сохранить лимиты</button>
 </form></section>
 <section><h2>Зачислить разборы</h2>
@@ -130,18 +130,27 @@ function actorCost(row){
 }
 const cents=id=>Math.round(Number(el(id).value)*100)
 function calculate(){
- const plan=stats.plans[el('plan').selectedIndex]
- const parts=[stats.actor*plan.count,stats.ai*plan.count,cents('fee'),cents('other')*plan.count]
  el('payment').textContent='Расчётный минимум при получении оплаты — '+usd(stats.fx)+' за €1. При меньшем курсе не выдавайте пакет.'
- const left=plan.price-parts.reduce((a,b)=>a+b,0)
- el('margin').textContent=usd(left)+' · '+(100*left/plan.price).toFixed(1)+'% остатка'
- el('margin').style.color=left<plan.target?'#ff9b88':''
- el('save').disabled=cents('fee')+cents('other')>stats.maxCosts
+ const other=cents('other')
+ const each=fn=>stats.plans.map(fn)
+ table('economy',['',...each(p=>p.name+' × '+p.count)],[
+  ['Цена по курсу',...each(p=>usd(p.price))],
+  ['Комиссия Lava 8%',...each(p=>'−'+usd(p.fee))],
+  ['Apify и ИИ, резерв',...each(p=>'−'+usd((stats.actor+stats.ai)*p.count))],
+  ['Прочие расходы',...each(p=>'−'+usd(other*p.count))],
+  ['Остаток, худший случай',...each(p=>{
+   const cell=Object.assign(document.createElement('b'),{textContent:usd(p.price-p.fee-(stats.actor+stats.ai+other)*p.count)})
+   cell.style.color=other>p.maxOther?'#ff9b88':'#b9dfa8'
+   return cell
+  })],
+  ['Нужно не меньше',...each(p=>usd(p.target))],
+  ['Остаток обычно ≈',...each(p=>usd(p.price-p.fee-(40+other)*p.count))],
+  ['Прочие не выше',...each(p=>usd(p.maxOther))],
+  ['Продажа по расчёту',...each(p=>other>p.maxOther?'Закрыта':'Можно')]
+ ])
+ el('save').disabled=other>stats.maxOther
  const apify=Math.min(el('daily').value*stats.actor,el('apify-cap').value===''?Infinity:cents('apify-cap'))
- el('limit').textContent='Минимум '+usd(plan.target)+'. Дневной резерв API до '+usd(apify+el('daily').value*stats.ai)+'.'
- el('budget').replaceChildren(...parts.concat(left).map((v,i)=>{
-  const bar=document.createElement('i');bar.style.flex=Math.max(0,v);bar.style.backgroundColor=['#ce865e','#e9c398','#a58c77','#716258','#a6c89e'][i];return bar
- }))
+ el('limit').textContent='Дневной резерв API до '+usd(apify+el('daily').value*stats.ai)+'.'
 }
 async function refresh(){
  stats=await request()
@@ -162,7 +171,7 @@ async function refresh(){
  el('apify-cap').value=spend?.configured==null?'':(spend.configured/100).toFixed(2)
  el('apify-today').textContent=spend?'За расчётные сутки зарезервировано '+usd(spend.reserved)+' из '+usd(spend.cap)+'. '+(spend.stopped?'Лимит запуска превышен. Новые сборы заблокированы.':'Доступно '+usd(Math.max(0,spend.cap-spend.reserved))+'.'):''
  el('daily').value=c.daily;el('enabled').value=c.enabled
- for(const k of ['fee','other']) el(k).value=(c[k]/100).toFixed(2)
+ el('other').value=(c.other/100).toFixed(2)
  calculate()
  const reasons={ok:'Ответ получен',missing:'Не задан ключ',401:'Проверьте ключ DeepSeek',402:'Недостаточно средств на балансе DeepSeek',403:'Доступ запрещён',400:'Ошибка параметров запроса',422:'Проверьте модель и параметры',429:'Превышен лимит запросов',503:'Сервис перегружен',timeout:'Нет ответа за 25 секунд',filtered:'Ответ отклонён фильтром',empty:'Пустой ответ',network:'Ошибка сети или формата ответа'}
  const describe=code=>(reasons[code]||'Ошибка сервиса')+(/^\d+$/.test(code)?' (HTTP '+code+')':'')
@@ -236,8 +245,9 @@ bind('lava','click',async()=>{
   [d.webhook,'LAVA_WEBHOOK_KEY задан','Добавьте секрет LAVA_WEBHOOK_KEY длиной от 24 до 80 символов.'],
   ...(d.api?[[!d.error,'Lava отвечает и принимает ключ',errors[d.error]||'Lava не ответила ('+d.error+'). Повторите позже.']]:[]),
   ...(d.api&&!d.error?[[!missing.length,'Все три цены найдены',!d.products?'Ключ подходит, но Lava не вернула ни одного товара. Опубликуйте товар в том же аккаунте Lava, где создан ключ.':'Нет точной цены в евро: '+missing.join(', ')+'. Lava вернула: '+(d.seen.join(' | ')||'товары без цен')+'.']]:[]),
-  [!stopped.length,'Продажа пакетов разрешена',d.mode!==1?'Продажи выключены. В «Экономике пакета» выберите режим «Продажи и тесты» и нажмите «Сохранить лимиты».':'Не проходит по расчёту: '+stopped.join(', ')+'. Уменьшите комиссию или прочие расходы.']
+  [!stopped.length,'Продажа пакетов разрешена',d.mode!==1?'Продажи выключены. В «Экономике пакета» выберите режим «Продажи и тесты» и нажмите «Сохранить лимиты».':'Не проходит по расчёту: '+stopped.join(', ')+'. Уменьшите «Прочие расходы»: для всех пакетов подходит до '+usd(Math.min(...stats.plans.map(p=>p.maxOther)))+'.']
  ]
+ if(d.webhook) lines.push([!!d.hook,'Уведомления от Lava приходят. Последнее: '+(d.hook&&d.hook.type+' · '+localTime(d.hook.at.slice(0,19).replace('T',' '))+' UTC+3'),'От Lava ещё не было ни одного уведомления. Оно придёт после первой покупки, в том числе бесплатной по промокоду.'])
  el('lava-state').replaceChildren(...lines.map(([ok,yes,no])=>Object.assign(document.createElement('p'),{textContent:(ok?'✓ '+yes:'✗ '+no)})))
  const states={new:'Не завершён',paid:'Оплачен',review:'Проверьте сумму',refunded:'Возврат'}
  table('lava-payments',['Создан','Пакет','Состояние','Номер в Lava'],d.payments.map(p=>[localTime(p.created),p.plan,states[p.status]||p.status,p.invoice]))
@@ -247,7 +257,7 @@ refresh().catch(err=>{if(err.message!=='Войдите в админку') el('n
 el('settings').oninput=calculate
 el('plan').onchange=()=>{el('paid').checked=false;calculate()}
 bind('settings','submit',async()=>{
- await request({action:'config',apifyCents:el('apify-cap').value===''?null:cents('apify-cap'),enabled:+el('enabled').value,daily:+el('daily').value,fee:cents('fee'),other:cents('other')})
+ await request({action:'config',apifyCents:el('apify-cap').value===''?null:cents('apify-cap'),enabled:+el('enabled').value,daily:+el('daily').value,other:cents('other')})
  await refresh();el('notice').textContent='Лимиты сохранены'
 })
 el('buyer').oninput=()=>{el('verified').textContent='';el('paid').checked=false}

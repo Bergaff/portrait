@@ -122,7 +122,7 @@ global.fetch=regularFetch
 console.log('District labels, radius changes, Photon fallback and empty reports OK')
 const {token} = await (await post('auth/session',{access_token:'test'})).json()
 assert(token)
-const config={action:'config',enabled:1,daily:1,fee:60,other:135}
+const config={action:'config',enabled:1,daily:1,other:120}
 assert.equal((await post('buyer',{})).status,401)
 const {buyer}=await (await post('buyer',{},token)).json()
 assert.match(buyer,/^[a-f0-9]{20}$/)
@@ -141,7 +141,7 @@ assert.equal((await browserAdmin('session',adminCookie)).status,401)
 const admin=body=>post('admin',body,env.ADMIN_TOKEN)
 assert.equal((await post('admin',config,token)).status,401)
 assert.equal((await admin(confirmed)).status,409)
-assert.equal((await admin({...config,fee:61})).status,400)
+assert.equal((await admin({...config,other:157})).status,400)
 assert.equal((await admin(config)).status,200)
 assert.equal((await admin({...confirmed,buyer:''})).status,400)
 assert.equal((await admin({action:'verify',buyer})).status,200)
@@ -343,7 +343,7 @@ for(const [plan,count] of [['Compare',3],['Relocation',7]]) {
 const totals=(await (await worker.fetch(new Request('https://atlas.test/api/admin',{headers:{authorization:'Bearer '+env.ADMIN_TOKEN}}),env,{})).json()).days[0]
 assert.equal(totals.sales,4)
 assert.equal(totals.credits,12)
-assert.equal(totals.expenses,4*60+12*135)
+assert.equal(totals.expenses,41*2+80+158+12*120)
 assert.equal(totals.revenue,505*2+988+1968)
 console.log('Package ownership, concurrent retries, 3/7 credits, 30/70 questions and revenue OK')
 // The role is granted only by the signed Telegram login, never a body field.

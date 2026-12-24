@@ -107,15 +107,18 @@ async function settle(env:Env,row:Payment,notify:Notify):Promise<State> {
   if(real.status==='FAILED') return 'failed'
   if(real.status!=='COMPLETED') return 'pending'
   const cents=Math.round((real.receipt?.amount??0)*100)
-  if(real.receipt?.currency!=='EUR' || cents<plan.eur) {
+  // The offer has a fixed price, so a lower sum means the seller's own promo code:
+  // either free access (0) or a discount, which lava.top never lets below 5 euro.
+  const free=real.receipt?.amount===0
+  if(!real.receipt || !free && (real.receipt.currency!=='EUR' || cents<500)) {
     const r=await db.prepare("UPDATE payments SET status='review' WHERE invoice=? AND status='new'").bind(row.invoice).run()
     if(r.meta.changes) notify('Сумма не совпала с тарифом '+plan.name+'. Разборы не зачислены. Проверьте продажу '+row.invoice+'.')
     return 'review'
   }
-  const issued=await creditPurchase(db,row.owner,plan,row.invoice,real.receipt.fee)
+  const issued=await creditPurchase(db,row.owner,plan,row.invoice,(real.receipt.fee??cents*0.0008)+Math.max(0,plan.eur-cents)/100)
   const r=await db.prepare("UPDATE payments SET status='paid' WHERE invoice=? AND status='new' AND EXISTS(SELECT 1 FROM orders WHERE ref=?)")
     .bind(row.invoice,'lava-'+row.invoice).run()
-  if(issued && r.meta.changes) notify('Оплачен '+plan.name+' · €'+(cents/100).toFixed(2)+'. Зачислено разборов: '+plan.count+'. Продажа '+row.invoice+'.')
+  if(issued && r.meta.changes) notify((free?'Бесплатно по промокоду · '+plan.name:'Оплачен '+plan.name+' · €'+(cents/100).toFixed(2)+(cents<plan.eur?' со скидкой':''))+'. Зачислено разборов: '+plan.count+'. Продажа '+row.invoice+'.')
   const now=(await find(db,row.invoice))!.status
   return now==='new'?'pending':now
 }
@@ -145,6 +148,8 @@ export async function lavaWebhook(env:Env,req:Request,ctx:WorkerContext):Promise
   const invoice=type==='payment.success'?body?.contractId:body?.data?.parent_invoice_id
   const valid=typeof invoice==='string' && ID.test(invoice)
   await table(db)
+  // Shown in the admin check: proves that lava.top reaches the site with the right key.
+  if(type) ctx.waitUntil(env.PORTRAIT_KV.put('lava:hook',JSON.stringify({type:type.slice(0,60),at:new Date().toISOString()})).catch(()=>{}))
   if(type==='payment.success' && valid) {
     const row=await find(db,invoice)
     if(!row) {
@@ -186,5 +191,6 @@ export async function lavaCheck(env:Env,ctx:WorkerContext) {
   }
   const open=(await Promise.all(plans.map(async p=>await salesOpen(db,p)?p.name:''))).filter(Boolean)
   const payments=(await db.prepare('SELECT invoice,plan,status,created FROM payments ORDER BY created DESC,rowid DESC LIMIT 15').all()).results
-  return {api,webhook,error,hint,mode,products:catalog.products,seen:catalog.seen,offers:plans.filter(p=>catalog.offers[p.name]).map(p=>p.name),open,payments}
+  const hook=JSON.parse(await env.PORTRAIT_KV.get('lava:hook')||'null') as {type:string;at:string}|null
+  return {api,webhook,error,hint,mode,hook,products:catalog.products,seen:catalog.seen,offers:plans.filter(p=>catalog.offers[p.name]).map(p=>p.name),open,payments}
 }

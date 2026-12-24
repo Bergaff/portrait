@@ -15,7 +15,7 @@ export interface Ledger { prepare(sql:string):Statement }
 type Settings = {enabled:number;daily:number;fee:number;other:number}
 export const APIFY_CENTS=100
 export const CHAT_LIMIT=10, CHAT_SECONDS=86400
-const AI_CENTS=10, remaining=195
+const AI_CENTS=10
 // Existing orders store 500 USD cents. New purchases store EUR cents on the
 // first credit and zero on subsequent credits. No additional D1 columns.
 const FX=101 // minimum USD cents received per euro, checked at manual issue
@@ -23,7 +23,13 @@ export const plans = [
   {name:'Single',count:1,eur:500,target:198},
   {name:'Compare',count:3,eur:979,target:150},
   {name:'Relocation',count:7,eur:1949,target:175}
-].map(plan=>({...plan,price:Math.floor(plan.eur*FX/100)}))
+].map(plan=>{
+  // lava.top keeps 8% of every sale. `maxOther` is the largest "other costs per analysis"
+  // that still leaves the target after the fee and the full Apify and AI reserve.
+  const price=Math.floor(plan.eur*FX/100),fee=Math.ceil(price*8/100)
+  return {...plan,price,fee,maxOther:Math.floor((price-fee-plan.target)/plan.count)-APIFY_CENTS-AI_CENTS}
+})
+const highestOther=Math.max(...plans.map(p=>p.maxOther))
 
 export async function digest(text:string) {
   const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text))
@@ -43,18 +49,20 @@ export async function buyerReference(env:Env,user:string) {
 
 /** The same limits as the manual issue, checked before the buyer pays. */
 export async function salesOpen(db:Ledger,plan:typeof plans[number]) {
-  return !!await db.prepare('SELECT 1 ok FROM limits_config WHERE id=1 AND enabled=1 AND fee+other<=? AND fee+(other+?)*?<=?')
-    .bind(remaining,APIFY_CENTS+AI_CENTS,plan.count,plan.price-plan.target).first()
+  return !!await db.prepare('SELECT 1 ok FROM limits_config WHERE id=1 AND enabled=1 AND other<=?')
+    .bind(plan.maxOther).first()
 }
 
 /**
  * A confirmed payment is always credited, even if sales were switched off meanwhile.
+ * `deductedEur` is the lava.top fee plus the discount: the price column holds the list
+ * price, because it also tells which plan the credit belongs to.
  * One statement: a repeated call or a refund that came first adds nothing.
  */
-export async function creditPurchase(db:Ledger,owner:string,plan:typeof plans[number],invoice:string,feeEur=plan.eur*0.08/100) {
+export async function creditPurchase(db:Ledger,owner:string,plan:typeof plans[number],invoice:string,deductedEur:number) {
   const ref='lava-'+invoice
   const rows=Array.from({length:plan.count},(_,i)=>[i?ref+':'+(i+1):ref,crypto.randomUUID(),i?0:plan.eur])
-  const fee=Math.max(0,Math.round(feeEur*FX))
+  const fee=Math.max(0,Math.round(deductedEur*FX))
   const res=await db.prepare(`WITH credits(ref,digest,price) AS (VALUES ${rows.map(()=>'(?,?,?)').join(',')})
     INSERT INTO orders(ref,digest,price,fee,other,owner)
     SELECT ref,digest,price,CASE WHEN price>0 THEN ? ELSE 0 END,other,? FROM credits CROSS JOIN limits_config
@@ -132,7 +140,7 @@ export async function admin(req:Request,env:Env,ctx:WorkerContext) {
       ORDER BY orders.rowid DESC LIMIT 25`).all()
     const aiStatus=(await db.prepare('SELECT channel,code,updated FROM ai_status').all()).results
     const usage=await usageStats(db)
-    return json({config,usage,aiStatus,spend:await spendStatus(db),days:days.results,recent:recent.results,plans,fx:FX,maxCosts:remaining,actor:APIFY_CENTS,ai:AI_CENTS,
+    return json({config,usage,aiStatus,spend:await spendStatus(db),days:days.results,recent:recent.results,plans,fx:FX,maxOther:highestOther,actor:APIFY_CENTS,ai:AI_CENTS,
       ready:!!(env.APIFY_TOKEN && (!env.APIFY_ACTOR_ID || env.APIFY_ACTOR_ID==="nwua9Gu5YrADL7ZDj") && env.PORTRAIT_KV && env.SUPABASE_SERVICE_KEY),deepseek:!!env.DEEPSEEK_API_KEY})
   }
   if(req.method!=='POST') return fail(405,'Метод недоступен')
@@ -148,13 +156,13 @@ export async function admin(req:Request,env:Env,ctx:WorkerContext) {
   if(b?.action==='config'){
     const limit=(b as {apifyCents?:number|null}).apifyCents
     if(limit!=null && (!Number.isInteger(limit)||limit<0||limit>10000)) return fail(400,'Лимит Apify должен быть от $0 до $100.')
-    if(![0,1,2].includes(b.enabled)||![b.daily,b.fee,b.other].every(Number.isInteger)||
-       b.daily<1||b.daily>100||b.fee<0||b.other<0||b.fee+b.other>remaining)
-      return fail(400,'Проверьте лимиты. Комиссия и прочие расходы вместе не должны превышать $1,95.')
+    if(![0,1,2].includes(b.enabled)||![b.daily,b.other].every(Number.isInteger)||
+       b.daily<1||b.daily>100||b.other<0||b.other>highestOther)
+      return fail(400,'Проверьте лимиты. Прочие расходы на один анализ не должны превышать $'+(highestOther/100).toFixed(2)+'.')
     if(limit===null) await db.prepare('DELETE FROM apify_cap WHERE id=1').run()
     else if(limit!==undefined) await db.prepare('INSERT OR REPLACE INTO apify_cap VALUES(1,?)').bind(limit).run()
-    await db.prepare('UPDATE limits_config SET enabled=?,daily=?,fee=?,other=? WHERE id=1')
-      .bind(b.enabled,b.daily,b.fee,b.other).run()
+    await db.prepare('UPDATE limits_config SET enabled=?,daily=?,other=? WHERE id=1')
+      .bind(b.enabled,b.daily,b.other).run()
     return json({ok:true})
   }
   let owner:string|null=null
@@ -174,10 +182,10 @@ export async function admin(req:Request,env:Env,ctx:WorkerContext) {
     ]))
     const res=await db.prepare(`WITH credits(ref,digest,price) AS (VALUES ${rows.map(()=>'(?,?,?)').join(',')})
       INSERT INTO orders(ref,digest,price,fee,other,owner)
-      SELECT ref,digest,price,CASE WHEN price>0 THEN fee ELSE 0 END,other,?
-      FROM credits CROSS JOIN limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
-      AND fee+(other+?)*?<=? AND NOT EXISTS(SELECT 1 FROM orders WHERE ref=?)`)
-      .bind(...rows.flat(),owner,remaining,APIFY_CENTS+AI_CENTS,plan.count,plan.price-plan.target,b.ref).run()
+      SELECT ref,digest,price,CASE WHEN price>0 THEN ? ELSE 0 END,other,?
+      FROM credits CROSS JOIN limits_config WHERE id=1 AND enabled=1 AND other<=?
+      AND NOT EXISTS(SELECT 1 FROM orders WHERE ref=?)`)
+      .bind(...rows.flat(),plan.fee,owner,plan.maxOther,b.ref).run()
     return res.meta.changes===plan.count ? json({plan:plan.name,credits:plan.count}) : fail(409,'Заказ уже существует или выдача выключена')
   }
   return fail(400,'Проверьте номер операции и подтверждение оплаты')
@@ -247,9 +255,9 @@ export async function claim(env:Env,user:string,selection:string,reopen=false) {
       ORDER BY issued,rowid LIMIT 1)
     AND NOT EXISTS(SELECT 1 FROM orders WHERE owner=? AND area=? AND ref NOT LIKE 'test:%'
       AND started>=datetime('now','-24 hours'))
-    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND enabled=1 AND fee+other<=?
+    AND EXISTS(SELECT 1 FROM limits_config WHERE id=1 AND enabled=1
       AND (SELECT count(*) FROM orders WHERE started>=date('now'))<daily)
-    RETURNING digest,ref`).bind(area,run,owner,owner,area,remaining).first<{digest:string,ref:string}>()
+    RETURNING digest,ref`).bind(area,run,owner,owner,area).first<{digest:string,ref:string}>()
   if(!credit){
     const prior=await db.prepare(`SELECT run FROM orders WHERE owner=? AND area=? AND ref NOT LIKE 'test:%'
       AND status='done' AND started>=datetime('now','-24 hours') ORDER BY started DESC LIMIT 1`)
