@@ -2348,3 +2348,13 @@ body { --frame:color-mix(in srgb,var(--foreground) 55%,var(--background)) }
 #user-info .btn-ghost { color:var(--foreground); font-size:13px }
 #user-info button.btn-ghost { min-height:32px; padding:0 12px; border:1px solid var(--frame) }
 #user-info button.btn-ghost:hover { border-color:var(--primary); color:var(--primary) }
+
+/* Address comparison offer, collection clock, free and paid analyses in the profile */
+.compare-homes { margin:0 0 12px; padding-left:20px; font-weight:700; }
+.compare-homes li { display:list-item; padding:3px 0; border:0; overflow-wrap:anywhere; }
+.compare-verdict > p { margin:8px 0; }
+.loading-clock { margin-left:8px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+#profile-modal .history-item { border-left:4px solid var(--history); padding-left:10px; }
+.history-item.is-paid { --history:#c46d50; }
+.history-item.is-free { --history:#6f9a8d; }
+.history-tag { color:var(--foreground); background:color-mix(in srgb,var(--history) 28%,transparent); padding:1px 7px; font-weight:700; }

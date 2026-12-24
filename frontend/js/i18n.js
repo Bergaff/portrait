@@ -862,6 +862,46 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Вывод зависит от выбранных критериев. Окончательное решение принимайте после просмотра. | The verdict depends on the chosen criteria. Make the final decision after a viewing. | Das Fazit hängt von den gewählten Kriterien ab. Entscheiden Sie endgültig erst nach der Besichtigung.
 Адрес добавлен в сравнение. | The address was added to the comparison. | Die Adresse wurde zum Vergleich hinzugefügt.
 Парк | Park | Park
+Подготовка отчёта | Each report ready in | Jeder Bericht fertig in
+мало оценок | too few ratings | zu wenige Bewertungen
+меньше минуты | under 1 minute | unter 1 Minute
+3–6 минут | 3–6 minutes | 3–6 Minuten
+Адресов в одном сравнении | Addresses in one comparison | Adressen in einem Vergleich
+до 3 | up to 3 | bis zu 3
+до 7 | up to 7 | bis zu 7
+Отчёт за 3–6 минут | Report in 3–6 minutes | Bericht in 3–6 Minuten
+Каждый отчёт за 3–6 минут | Each report in 3–6 minutes | Jeder Bericht in 3–6 Minuten
+Отчёт готовится 3–6 минут. Страницу лучше не закрывать. | The report takes 3–6 minutes. It is best to keep this page open. | Der Bericht dauert 3–6 Minuten. Lassen Sie die Seite am besten geöffnet.
+Сравниваю | Comparing | Vergleich läuft
+Сравниваем адреса | Comparing the addresses | Adressen werden verglichen
+Добавить второй адрес | Add a second address | Zweite Adresse hinzufügen
+Добавить следующий адрес | Add the next address | Nächste Adresse hinzufügen
+Выбрать второй адрес | Choose the second address | Zweite Adresse wählen
+Выбрать следующий адрес | Choose the next address | Nächste Adresse wählen
+Выберите второй адрес | Choose the second address | Wählen Sie die zweite Adresse
+Выберите следующий адрес | Choose the next address | Wählen Sie die nächste Adresse
+Найдите адрес в поиске или нажмите на дом на карте. Радиус и категории останутся такими же, как в первом разборе. | Search for an address or tap a building on the map. The radius and categories stay the same as in the first analysis. | Suchen Sie eine Adresse oder tippen Sie auf ein Haus auf der Karte. Umkreis und Kategorien bleiben wie in der ersten Analyse.
+Адрес выбран. Теперь сравните его с уже разобранным. Обычный разбор без сравнения запускается ниже кнопкой «Разбор района». | Address chosen. Now compare it with the one you have already analysed. For a plain analysis, use “Full analysis” below. | Adresse gewählt. Vergleichen Sie sie jetzt mit der bereits analysierten. Für eine einfache Analyse nutzen Sie unten „Vollanalyse“.
+Сравнить оба адреса | Compare both addresses | Beide Adressen vergleichen
+Сравнить адреса: {n} | Compare {} addresses | {} Adressen vergleichen
+Категории из первого разбора | Categories from the first analysis | Kategorien aus der ersten Analyse
+Спишется 1 разбор. | This uses 1 analysis. | Dafür wird 1 Analyse verwendet.
+Сравнение будет готово через 3–6 минут. | The comparison will be ready in 3–6 minutes. | Der Vergleich ist in 3–6 Minuten fertig.
+Адресов в сравнении: {n}. | Addresses in the comparison: {}. | Adressen im Vergleich: {}.
+Открыть отчёт-сравнение | Open the comparison report | Vergleichsbericht öffnen
+Сравнение адресов готово. Отчёт по этому адресу тоже сохранён, вопросы можно задать ниже. | The address comparison is ready. The report for this address is available too, and you can ask questions below. | Der Adressvergleich ist fertig. Der Bericht zu dieser Adresse ist ebenfalls verfügbar, Fragen können Sie unten stellen.
+Выше оценки | Better ratings | Bessere Bewertungen
+дальше {n} м | more than {} m away | mehr als {} m entfernt
+Чем отличаются адреса | How the addresses differ | Worin sich die Adressen unterscheiden
+Лучше остальных | Better than the rest | Besser als die anderen
+Уступает | Falls behind | Schwächer
+нет явных | nothing clear | nichts Eindeutiges
+Лучше | Better | Besser
+Итог | Result | Ergebnis
+О чём пишут в отзывах | What reviews mention | Themen in Rezensionen
+Лучшие места рядом | Best places nearby | Beste Orte in der Nähe
+Бесплатный | Free | Kostenlos
+Платный | Paid | Bezahlt
 `;
 
 const LANGS = ["en","ru","de"];

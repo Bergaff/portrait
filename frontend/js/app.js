@@ -541,14 +541,15 @@ function openProfile() {
             const dtStr = dt.toLocaleDateString(uiLocale()) + " " + dt.toLocaleTimeString(uiLocale(), {hour:'2-digit', minute:'2-digit'});
             const modeLabel = item.mode === "free" ? "обзор" : item.mode === "pro+ai" ? "с отзывами" : "премиум";
             const shapeLabel = item.circle?.radius ? "радиус " + formatRadius(Number(item.circle.radius)) : "свой участок карты";
+            const paid = !!item.paid || /^pro/.test(item.mode || "");
             const histItem = document.createElement("div");
-            histItem.className = "history-item";
+            histItem.className = "history-item " + (paid ? "is-paid" : "is-free");
             const itemContent = document.createElement("div");
             itemContent.className = "history-item-content";
             itemContent.style.cssText = "flex:1;cursor:pointer;min-width:0";
             itemContent.innerHTML =
                 '<div class="history-item-title">' + modeLabel + ', ' + shapeLabel + ', индекс: ' + (item.score || "?") + '/100, мест: ' + (item.places || 0) + '</div>' +
-                '<div class="history-item-meta"><span>' + dtStr + '</span><span>' + (item.mode || "free") + '</span></div>';
+                '<div class="history-item-meta"><span>' + dtStr + '</span><span class="history-tag">' + (paid ? "Платный" : "Бесплатный") + '</span></div>';
             if (item.address) {
                 const address=document.createElement("strong");
                 address.textContent=item.address;
@@ -3173,9 +3174,9 @@ async function accountBalance() {
     return data;
 }
 const PLAN_CARDS={
-    Single:{price:"5",text:"1 разбор"},
-    Compare:{price:"9,79",text:"3 разбора · по €3,26"},
-    Relocation:{price:"19,49",text:"7 разборов · по €2,78"}
+    Single:{price:"5",text:"1 разбор",wait:"Отчёт за 3–6 минут"},
+    Compare:{price:"9,79",text:"3 разбора · по €3,26",wait:"Каждый отчёт за 3–6 минут"},
+    Relocation:{price:"19,49",text:"7 разборов · по €2,78",wait:"Каждый отчёт за 3–6 минут"}
 };
 let chosenPlan="Compare";
 const euro=price=>LANG==="en" ? "€"+price.replace(",",".") : LANG==="de" ? price+" €" : "€"+price;
@@ -3205,14 +3206,15 @@ function showPlans(paid=false) {
         cards.setAttribute("role","radiogroup");
         cards.setAttribute("aria-label","Тарифы");
         const title=()=>{ next.textContent=currentUser ? "Оплатить "+chosenPlan+" · "+euro(PLAN_CARDS[chosenPlan].price) : "Войти для оплаты"; };
-        for (const [plan,{price,text}] of Object.entries(PLAN_CARDS)) {
-            const card=document.createElement("label"),radio=document.createElement("input"),name=document.createElement("strong"),sum=document.createElement("b"),about=document.createElement("small");
+        for (const [plan,{price,text,wait}] of Object.entries(PLAN_CARDS)) {
+            const card=document.createElement("label"),radio=document.createElement("input"),name=document.createElement("strong"),sum=document.createElement("b"),about=document.createElement("small"),time=document.createElement("small");
             Object.assign(radio,{type:"radio",name:"plan-choice",value:plan,checked:plan===chosenPlan});
             radio.onchange=()=>{ chosenPlan=plan; title(); };
             name.textContent=plan;
             sum.textContent=euro(price);
             about.textContent=text;
-            card.append(radio,name,sum,about);
+            time.textContent=wait;
+            card.append(radio,name,sum,about,time);
             cards.append(card);
         }
         buy.append(cards);
@@ -3314,7 +3316,7 @@ async function pay(email,promo,button,note) {
     if (state==="paid") loadUserStats();
 })();
 
-function openAnalyzeModal(mode) {
+function openAnalyzeModal(mode,comparing=false) {
     if (mode === "pro" && !currentUser) return toggleAuth();
     if (!state.bbox) {
         addBotMessage("Сначала найдите адрес или нажмите на дом на карте.");
@@ -3361,12 +3363,16 @@ function openAnalyzeModal(mode) {
     focus.className = "opt-hint";
     focus.textContent = "Чем меньше категорий вы выберете, тем больше мест и отзывов попадёт в отчёт по каждой из них.";
     catSection.appendChild(focus);
+    const wait = document.createElement("p");
+    wait.className = "opt-hint";
+    wait.textContent = "Отчёт готовится 3–6 минут. Страницу лучше не закрывать.";
+    catSection.appendChild(wait);
     container.appendChild(catSection);
     const runBtn = document.createElement("button");
     runBtn.className = "btn-primary";
     runBtn.textContent = telegramTester() ? "Запустить без оплаты" : "Использовать 1 разбор";
     const accountAtOpen=currentUser.id;
-    runBtn.onclick = function() { if(currentUser?.id===accountAtOpen) runAnalysis(); else closeAnalyzeModal(); };
+    runBtn.onclick = function() { if(currentUser?.id===accountAtOpen) runAnalysis(false,comparing); else closeAnalyzeModal(); };
     if(!telegramTester()){
         const balance=document.createElement("p");
         container.appendChild(balance);
@@ -3385,7 +3391,7 @@ function openAnalyzeModal(mode) {
                 reopen.onclick=()=>runAnalysis(true);
                 runBtn.after(reopen);
             }
-        }).catch(()=>{balance.textContent="Баланс временно недоступен.";runBtn.textContent="Повторить";runBtn.disabled=false;runBtn.onclick=()=>openAnalyzeModal("pro");});
+        }).catch(()=>{balance.textContent="Баланс временно недоступен.";runBtn.textContent="Повторить";runBtn.disabled=false;runBtn.onclick=()=>openAnalyzeModal("pro",comparing);});
     }
     container.appendChild(runBtn);
     document.getElementById("analyze-modal").style.display = "flex";
@@ -3395,12 +3401,12 @@ function closeAnalyzeModal() {
     document.getElementById("analyze-modal").style.display = "none";
 }
 
-async function runAnalysis(reopen=false) {
+async function runAnalysis(reopen=false,comparing=false) {
     const checked = Array.from(document.querySelectorAll('input[name="cat-opt"]:checked')).map(x => x.value);
     if (checked.length === 0) { alert(tr("Выберите хотя бы одну категорию")); return; }
     const test=telegramTester();
     closeAnalyzeModal();
-    return runProAnalysis(checked, test, reopen);
+    return runProAnalysis(checked, test, reopen, comparing);
 }
 
 // Only the free read is safe to retry. Paid launches always require confirmation.
@@ -3534,8 +3540,19 @@ async function atlasAuthHeaders() {
         return headers;
 }
 
+/** The part of a paid report that is needed to compare addresses later. */
+function comparisonFacts(d,categories) {
+    const ratings={};
+    for (const r of Array.isArray(d.ratingsByCategory) ? d.ratingsByCategory : [])
+        if (categories.includes(r.category)) ratings[r.category]={average:r.average,count:r.count};
+    return {categories,ratings,overall:d.scores?.overall,
+        topics:[...String(d.summary||"").matchAll(/^- \*\*(.+?)\.?\*\*/gm)].map(m=>m[1]).slice(0,3),
+        top:d.data.filter(p=>p.rating>=4.5 && p.reviews_count>=10 && p.status!=="CLOSED_PERMANENTLY" && categories.includes(p.category_ui))
+            .sort((a,b)=>b.reviews_count-a.reviews_count).slice(0,3).map(p=>p.name+" ★ "+p.rating)};
+}
+
 let paidPending=false;
-async function runProAnalysis(categories, test=false, reopen=false) {
+async function runProAnalysis(categories, test=false, reopen=false, comparing=false) {
     if(paidPending || (previewRequest && !previewRequest.signal.aborted)) return;
     // Authorization is checked by the Worker.
     if (!currentUser) {
@@ -3553,11 +3570,27 @@ async function runProAnalysis(categories, test=false, reopen=false) {
     btn.innerHTML = '<span data-icon="clock" class="spinning"></span> Собираю...';
     paintSvgIcons();
     addLoading("Собираю рейтинги и отзывы. Отчёт появится здесь. Это может занять до шести минут", "paid-loading");
+    drawComparison();
+    // The clock runs on its own: answers of the server come at uneven intervals.
+    let started=Date.now();
+    const clock=document.createElement("span");
+    clock.className="loading-clock";
+    clock.setAttribute("aria-hidden","true");
+    document.getElementById("paid-loading")?.append(clock);
+    const tick=()=>{
+        const total=Math.max(0,Math.floor((Date.now()-started)/1000));
+        const time=Math.floor(total/60)+":"+String(total%60).padStart(2,"0");
+        clock.textContent=time;
+        btn.textContent=(comparing ? "Сравниваю · " : "Собираю · ")+time;
+        const compareRun=document.getElementById("compare-run");
+        if(compareRun) compareRun.textContent="Сравниваем адреса · "+time;
+    };
+    tick();
+    const ticking=setInterval(tick,1000);
     try {
         const selection=Object.assign(areaBody(),{categories,test,reopen,house:houseNumber(rental?.name)});
         const owner=currentUser.id;
         let r,d,errors=0;
-        const started=Date.now();
         let headers=await atlasAuthHeaders(),renewed=false;
         for (;;) {
             if(state.bbox!==requestedArea || owner!==currentUser?.id) return;
@@ -3575,7 +3608,8 @@ async function runProAnalysis(categories, test=false, reopen=false) {
             selection.resume=true;
             const elapsed=Math.round((Date.now()-started)/1000);
             if(elapsed>440) {addBotMessage("Откройте тот же разбор повторно, чтобы проверить готовность.");return;}
-            btn.textContent="Собираю · "+Math.max(elapsed,d?.elapsed||0)+" с";
+            // A report resumed after a reload has been running for longer than this page.
+            if((d?.elapsed||0)>elapsed+5) started=Date.now()-d.elapsed*1000;
             await new Promise(resolve=>setTimeout(resolve,2000));
         }
         if (state.bbox !== requestedArea) return;
@@ -3587,7 +3621,7 @@ async function runProAnalysis(categories, test=false, reopen=false) {
             processApifyResults(d.data, d.from_cache, d.freshness, d.changes, d.alerts,d.ratingsByCategory,d);
             if (d.report) {
                 state.reportCache = d.report;
-                state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, left:d.questions_left??10, expires:d.expires, area:state.bbox, report:d.report, user:currentUser.id};
+                state.paidReport = {plan:d.plan || "Single", capacity:d.capacity || 1, id:d.run_id, left:d.questions_left??10, expires:d.expires, area:state.bbox, report:d.report, user:currentUser.id, compare:comparisonFacts(d,categories)};
                 updateChatInputState();
                 if (rental?.bbox === state.bbox) {
                     showRental(d.data.concat(d.infrastructure ?? rental.infrastructure ?? []), d);
@@ -3595,21 +3629,27 @@ async function runProAnalysis(categories, test=false, reopen=false) {
                     rental.rows["Всего объектов"] = state.scores.total_places;
                     rental.rows["Мест в выборке рейтингов"] = d.data.length;
                     document.getElementById("rent-save").disabled = false;
-                    document.getElementById("rent-save").hidden = !(d.capacity > 1);
-                    if (d.capacity > 1) addToComparison();
+                    document.getElementById("rent-save").hidden = !comparisonLimit();
+                    if (d.capacity > 1 || comparing) addToComparison();
                 }
                 addBotMessage(state.paidReport.plan + (d.partial ? " · Отчёт готов. За отведённое время удалось проверить часть мест." : " · Полный отчёт готов.") + " Скачайте PDF. На каждый адрес даём 10 вопросов на 24 часа." +
                     (rental?.bbox === state.bbox && comparisons.includes(rental) ? " Адрес добавлен в сравнение." : ""));
             }
             if (d.summary) addBotMessage("Выводы по отзывам добавлены в полный отчёт.");
             if (d.data.length) saveToHistory("pro+ai",d.data.length,state.scores?.overall);
+            if (comparing && comparisons.length>1 && comparisons.includes(rental)) {
+                addBotMessage("Сравнение адресов готово. Отчёт по этому адресу тоже сохранён, вопросы можно задать ниже.");
+                openComparison(compareAddresses(comparisons));
+            }
             return;
         }
         addBotMessage("Не удалось прочитать результат разбора.");
     } catch (e) { addBotMessage("Ошибка: " + e.message); }
     finally {
         paidPending=false;
+        clearInterval(ticking);
         removeLoading("paid-loading");
+        drawComparison();
         rentEl("new-analysis").disabled=false;
         document.getElementById("analyze-btn").disabled=false;
         btn.disabled = false;

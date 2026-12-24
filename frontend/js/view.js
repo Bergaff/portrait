@@ -72,10 +72,23 @@ async function openShared(id) {
 /** The comparison in the PDF: the answer first, then every address. */
 function openComparison(result) {
     const plain = t => String(t).replace(/[*#\n]/g," ");
-    let md = "## Вывод\n"+verdict(result).map(plain).join("\n")+"\n\n## По критериям\n"+
-        result.lines.map(l=>"- "+l.name+": "+(l.winner ? plain(l.winner)+" · " : "")+l.text).join("\n");
+    let md = "## Вывод\n"+verdict(result).map(plain).join("\n");
+    // What each home wins and loses, before the numbers.
+    md += "\n\n## Чем отличаются адреса";
+    for (const p of comparisons) {
+        const names = list => list.map(l=>l.name).join("; ") || "нет явных";
+        md += "\n\n**"+plain(shortName(p))+"**\n- Лучше остальных: "+names(result.lines.filter(l=>l.home===p))+
+            "\n- Уступает: "+names(result.lines.filter(l=>l.home && l.home!==p));
+    }
+    md += "\n\n## По критериям";
+    for (const l of result.lines) md += "\n\n**"+l.name+"**\n"+comparisons.map((p,i)=>"- "+plain(shortName(p))+" — "+l.all[i]).join("\n")+
+        "\n"+(l.winner ? "Лучше: "+plain(l.winner) : "Итог: "+l.text);
     for (const p of comparisons) md += "\n\n## "+plain(shortName(p))+"\n"+
-        [["Радиус",p.radius+" м"],...["Рейтинг мест",...Object.keys(needs)].map(k=>[k,p.rows[k] ?? "—"]),["Заведения в доме",houseCount(p) ?? "—"]]
+        [["Радиус",p.radius+" м"],["Индекс района",p.paid?.overall ? p.paid.overall+"/100" : "—"],
+            ...["Рейтинг мест",...Object.keys(needs)].map(k=>[k,p.rows[k] ?? "—"]),
+            ...(p.paid?.categories || []).map(k=>[k,categoryScore(p,k)]),["Заведения в доме",houseCount(p) ?? "—"],
+            ...(p.paid?.topics?.length ? [["О чём пишут в отзывах",p.paid.topics.join(", ")]] : []),
+            ...(p.paid?.top?.length ? [["Лучшие места рядом",p.paid.top.map(plain).join(", ")]] : [])]
             .map(([k,v])=>"- "+k+": "+v).join("\n");
     md += "\n\nВ каждой строке — число мест и расстояние по прямой до ближайшего. Прочерк означает, что данных нет.";
     openView({plain:true,title:"Сравнение адресов",file:"comparison",home:null,note:"Вывод зависит от выбранных критериев. Окончательное решение принимайте после просмотра.",

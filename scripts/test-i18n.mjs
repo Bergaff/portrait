@@ -137,6 +137,14 @@ assert.equal(en.tr("- MORANDI: Women's clothing store · ★4.9 · 71 отз. ·
   const small=home('Small, 3',0,400,90,99999,{radius:400})
   assert.equal(compareAddresses([small,home('Far, 4',0,400,90,600)]).lines.find(l=>l.name==='Ближе парк').text,'не хватает данных')
   assert(compareAddresses([quiet,{...busy,facts:null}]).leaders.length===0)
+  // Venue types of the first analysis take part, but two ratings are not enough for a winner.
+  const rated=(p,average,count)=>({...p,paid:{categories:['Еда'],ratings:{'Еда':{average,count}}}})
+  const food=list=>compareAddresses(list).lines.find(l=>l.name==='Выше оценки: Еда')
+  const [good,poor]=[rated(quiet,4.6,12),rated(busy,4.1,9)]
+  assert.equal(food([good,poor]).home,good)
+  assert.deepEqual(food([good,poor]).all,['★ 4.6','★ 4.1'])
+  assert.equal(food([good,rated(busy,3,2)]).home,undefined)
+  assert.equal(food([quiet,busy]),undefined)
   for(const list of [[quiet,busy],[quiet,{...quiet}],[quiet,home('B',0,100,90,900)]])
     for(const w of [en,de]) for(const t of [...verdict(compareAddresses(list)),...compareAddresses(list).lines.flatMap(l=>[l.name,l.text])]) assert.doesNotMatch(w.tr(t),cyr)
 }
