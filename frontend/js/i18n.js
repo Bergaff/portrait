@@ -752,7 +752,8 @@ OpenStreetMap временно недоступен | OpenStreetMap is temporari
 Ближайший к дому адрес находится в районе {}. | The nearest address is in {}. | Die nächste Adresse liegt in {}.
 Районы и жилые комплексы рядом | Districts and housing estates nearby | Stadtteile und Wohnanlagen in der Nähe
 Расстояния до меток или центров объектов указаны по прямой в радиусе 2 км. | Straight-line distances to labels or centres within 2 km. | Luftlinie zu Beschriftungen oder Mittelpunkten im Umkreis von 2 km.
-Листайте таблицу вправо → | Scroll the table to the right → | Tabelle nach rechts scrollen →
+До бара 176 м | Bar 176 m away | Bar in 176 m Entfernung
+В отзывах упоминают громкую музыку. В пятницу после 22 часов откройте окно в спальне и послушайте, что слышно с улицы. | Visitors mention loud music. On Friday after 10 pm, open the bedroom window and listen. | Gäste erwähnen laute Musik. Öffnen Sie am Freitag nach 22 Uhr das Schlafzimmerfenster und achten Sie auf den Straßenlärm.
 Характер района | Character of the area | Charakter der Gegend
 {n} м от дома | {} m from the home | {} m vom Haus
 Творческий район. Здесь обычно много кофеен, небольших студий и магазинов, а по вечерам на улицах людно. Уточните, не выходят ли окна на бары и летние веранды. | A creative area. It usually has many coffee shops, small studios and shops, and busy streets in the evening. Check whether the windows face bars or outdoor terraces. | Eine kreative Gegend. Meist gibt es viele Cafés, kleine Studios und Läden, und abends sind die Straßen belebt. Prüfen Sie, ob die Fenster zu Bars oder Außenterrassen zeigen.

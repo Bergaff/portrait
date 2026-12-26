@@ -2017,10 +2017,6 @@ body[data-theme="light"] .combined-card .combined-col .score-big { color:#873b22
 #plans tbody :is(td,th) { height:42px; padding-block:0; font-size:15px; line-height:20px; vertical-align:middle }
 @media(max-width:680px) {
     #plans { padding:16px; font-size:13px }
-    #plans :is(td,th) { padding:9px 7px }
-    #plans th:first-child { white-space:normal; min-width:88px }
-    #plans tbody :is(td,th) { padding-block:0; font-size:14px }
-    #plans .plans-scroll::before { content:"Scroll the table to the right →"; display:block; font-size:12px; margin-bottom:8px }
     .analyze-toolbar .btn-tag { letter-spacing:0; font-size:9px; padding:1px 3px }
 }
 
@@ -2169,11 +2165,6 @@ body:has(#cp-consent:not([hidden])) #geo-notice { display:none }
 
 #report-close { border:1.5px solid var(--primary); background:var(--background); color:var(--foreground); min-height:36px; padding:0 14px }
 #report-close:hover, #report-close:focus-visible { background:var(--primary); color:var(--primary-foreground) }
-
-@media(max-width:680px) {
-    :lang(ru) #plans .plans-scroll::before { content:"Листайте таблицу вправо →" }
-    :lang(de) #plans .plans-scroll::before { content:"Tabelle nach rechts scrollen →" }
-}
 
 #lang-select { height:34px; padding:0 4px; border:1px solid var(--border); background:var(--background); color:var(--foreground); font:600 13px system-ui; cursor:pointer }
 
@@ -2368,3 +2359,46 @@ button.history-item-content > .history-item-meta { display:flex; }
 #profile-modal .history-item-content { text-align:left; }
 .stored-status { font-size:12px; }
 .history-tag { align-self:flex-start; flex:none; }
+
+/* Each feature spans the full width above four aligned values on phones. */
+@media(max-width:820px) {
+    #plans { padding:12px }
+    #plans .plans-scroll { overflow:visible }
+    #plans :is(table,thead,tbody) { display:block }
+    #plans thead { position:sticky; top:-12px; z-index:1; background:var(--background) }
+    #plans tr { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)) }
+    #plans :is(td,th) {
+        display:grid; align-content:center; padding:8px 1px; white-space:normal;
+        overflow-wrap:anywhere; font-size:clamp(11px,3.2vw,14px); line-height:1.35;
+    }
+    #plans thead th:first-child { position:absolute; width:1px; height:1px; overflow:hidden; padding:0; clip-path:inset(50%) }
+    #plans tbody th:first-child {
+        position:static; grid-column:1/-1; height:auto; padding:12px 0 5px;
+        border:0; font-size:13px; font-weight:600; text-align:center;
+    }
+    #plans tbody td { height:auto; min-height:36px; font-size:clamp(12px,3.5vw,15px); line-height:1.35; padding:6px 1px }
+}
+
+#rent .preview-open, #map-section .preview-open {
+    display:grid; gap:5px; width:100%; text-align:left; color:var(--foreground);
+    background:color-mix(in srgb,var(--primary) 7%,var(--background));
+    padding:12px 14px; border:1px solid var(--border); border-left:3px solid var(--primary);
+    font:14px/1.4 system-ui,sans-serif; cursor:pointer;
+}
+#rent .preview-open:hover, #map-section .preview-open:hover { border-color:var(--primary) }
+.preview-head { display:flex; gap:6px; align-items:center; font-weight:600; text-decoration:underline; text-underline-offset:3px }
+.preview-fact { display:flex; align-items:center; gap:9px; font:22px/1.2 Georgia,serif }
+#rent .report-preview { margin:12px 0 6px }
+#map-section .report-preview, body:has(#rent-controls:not([hidden])) .report-preview { display:none }
+@media(max-width:920px) and (min-height:540px) {
+    body:not(:has(#map-problem,#search-input:focus,#search-results:not(:empty),#rent-controls:not([hidden]),.leaflet-popup,#cp-consent:not([hidden]),#geo-notice:not([hidden]))) #map-section .report-preview {
+        display:block; position:absolute; top:54px; left:50%; transform:translateX(-50%);
+        width:min(390px,calc(100% - 28px)); z-index:700; box-shadow:0 4px 16px #0003;
+    }
+    #map-section .preview-open { padding:10px 12px; font-size:13px }
+    #map-section .preview-head { padding-right:34px }
+    #map-section .report-preview > button:last-child {
+        position:absolute; top:0; right:0; width:44px; height:44px;
+        color:var(--foreground); font-size:22px; background:none; border:none; cursor:pointer;
+    }
+}

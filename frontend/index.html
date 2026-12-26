@@ -12,8 +12,8 @@
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon.png">
     <link rel="apple-touch-icon" href="/city-portrait.png">
     <link rel="icon" type="image/svg+xml" sizes="any" href="/city-portrait.svg">
-    <link rel="stylesheet" href="/css/style.css?v=77">
-    <link rel="stylesheet" href="/css/theme-print.css?v=77">
+    <link rel="stylesheet" href="/css/style.css?v=78">
+    <link rel="stylesheet" href="/css/theme-print.css?v=78">
     <!-- Библиотеки лежат локально (frontend/vendor), а не на unpkg/cdnjs.
          Внешние CDN часто недоступны (блокировщики, корпоративные сети), и тогда
          один непрогрузившийся скрипт останавливает весь интерфейс. -->
@@ -119,8 +119,17 @@
                 <section id="rent" aria-label="Home overview">
                     <div class="rent-label"><span>RENTING OR BUYING</span></div>
                     <h2 id="rent-title">What is around the home?</h2>
-                    <p id="rent-note" role="status">Find an address or tap the map.<br><br>First we show the businesses inside the building, then nearby shops, stops, pharmacies and parks. It works for renting and for buying.<br><br><b>The overview is free.</b> The full analysis with ratings and a review summary starts at €5.</p>
-                    <button class="plans-link" onclick="openSample()">Example report</button>
+                    <p id="rent-note" role="status">Find an address or tap the map. <b>The overview is free.</b> The full analysis with ratings and a review summary starts at €5.</p>
+                    <div class="report-preview">
+                        <button type="button" class="preview-open" onclick="openSample()">
+                            <span class="preview-head"><span>Example report</span><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13 13 3M4 3h9v9"/></svg></span>
+                            <span class="preview-fact">
+                                <svg aria-hidden="true" width="26" height="22" viewBox="0 0 26 22" stroke="var(--primary)" stroke-width="2" stroke-linecap="round"><path d="M1 10v2m4-6v10m4-14v18m4-12v6m4-10v14m4-11v8m4-5v2"/></svg>
+                                <span>Bar 176 m away</span>
+                            </span>
+                            <span>Visitors mention loud music. On Friday after 10 pm, open the bedroom window and listen.</span>
+                        </button>
+                    </div>
                     <button class="plans-link" onclick="showPlans()">All plans and prices ↗</button>
                     <div id="rent-controls" hidden>
                         <fieldset id="rent-radius"><legend>Radius, m</legend>
@@ -218,7 +227,7 @@
         </div>
         <p id="plan-note" role="alert"></p>
         <p class="cp-notice">The report uses AI-generated text. Check important facts before you commit. Before paying, read the <a href="/terms-en.html" target="_blank" rel="noopener">terms</a> and <a href="/refunds-en.html" target="_blank" rel="noopener">refund policy</a>.</p>
-        <div class="plans-scroll" tabindex="0">
+        <div class="plans-scroll">
             <table>
                 <thead><tr><th scope="col">Plan</th><th data-raw>Explorer</th><th data-raw>Single</th><th data-raw>Compare</th><th data-raw>Relocation</th></tr></thead>
                 <tbody>
@@ -416,12 +425,12 @@
     <button id="cp-save">Save choice</button>
     <a target="_blank" href="/cookies-en.html" rel="noopener">About cookies</a>
 </dialog>
-<script src="/js/i18n.js?v=77"></script>
-<script src="/js/preferences.js?v=77"></script>
-<script src="/js/app.js?v=77"></script>
-<script src="/js/rent.js?v=77"></script>
-<script src="/js/search.js?v=77"></script>
-<script src="/js/view.js?v=77"></script>
+<script src="/js/i18n.js?v=78"></script>
+<script src="/js/preferences.js?v=78"></script>
+<script src="/js/app.js?v=78"></script>
+<script src="/js/rent.js?v=78"></script>
+<script src="/js/search.js?v=78"></script>
+<script src="/js/view.js?v=78"></script>
 <script>paintSvgIcons();</script>
 </body>
 </html>

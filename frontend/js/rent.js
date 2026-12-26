@@ -6,6 +6,16 @@ const comparisons = [];
 // Set while the owner of a comparison is picking one more address for it.
 let addingAddress = false;
 const initialNote = rentEl("rent-note").innerHTML;
+// The sidebar is collapsed on phones. Reuse its example until a home is selected.
+const mapPreview = rentEl("rent").querySelector(".report-preview").cloneNode(true);
+const dismissPreview = document.createElement("button");
+dismissPreview.type = "button";
+dismissPreview.setAttribute("aria-label", "Close notice");
+dismissPreview.textContent = "×";
+dismissPreview.onclick = () => mapPreview.remove();
+mapPreview.append(dismissPreview);
+rentEl("map-section").append(mapPreview);
+
 const needs = {
     "Продукты": ["supermarket","convenience","greengrocer"],
     "Транспорт": ["bus_stop","station","subway_entrance","tram_stop"],
